@@ -2,6 +2,7 @@ package com.embedlab.circuit.sim;
 
 import com.embedlab.circuit.api.ComponentDefinition;
 import com.embedlab.circuit.api.ComponentModel;
+import com.embedlab.circuit.api.ModelContext;
 import com.embedlab.circuit.api.PinDef;
 import com.embedlab.circuit.api.SolutionView;
 import com.embedlab.circuit.api.Stamper;
@@ -76,9 +77,26 @@ public final class CircuitEngine {
     private final ConcurrentLinkedQueue<String> warnings = new ConcurrentLinkedQueue<>();
     private final List<LongConsumer> solveListeners = new ArrayList<>();
 
+    private final ModelContext.Services services;
+    private long horizon;
+    /** Minimum run-ahead granted to a model even when another component has an event right now (1 µs). */
+    private static final long MIN_QUANTUM = SimTime.US;
+
     public CircuitEngine(Schematic schematic, ComponentRegistry registry) {
+        this(schematic, registry, ModelContext.Services.NONE);
+    }
+
+    public CircuitEngine(Schematic schematic, ComponentRegistry registry, ModelContext.Services services) {
+        this.services = services;
         this.netlist = NetlistBuilder.build(schematic, registry);
         this.nodeCount = Math.max(1, netlist.netCount());
+        ModelContext ctx = new ModelContext() {
+            @Override public String source(String f) { return services.source(f); }
+            @Override public long horizon() { return horizon; }
+            @Override public com.embedlab.core.EventLog eventLog() { return services.eventLog(); }
+            @Override public void report(String c, String f, int l, boolean e, String m, String h) { services.report(c, f, l, e, m, h); }
+            @Override public <T> T service(Class<T> t) { return services.service(t); }
+        };
         for (PlacedComponent pc : schematic.components) {
             ComponentDefinition def = registry.find(pc.type).orElse(null);
             if (def == null) {
@@ -87,9 +105,27 @@ public final class CircuitEngine {
             }
             Map<String, Integer> pins = new HashMap<>();
             for (PinDef p : def.pins(pc)) pins.put(p.name(), netlist.netOf(pc.id, p.name()));
-            Slot s = new Slot(pc, def, def.createModel(pc), pins);
+            Slot s = new Slot(pc, def, def.createModel(pc, ctx), pins);
             slots.add(s);
             byId.put(pc.id, s);
+        }
+    }
+
+    public ModelContext.Services services() { return services; }
+
+    /** True once if any component asked the simulation to pause (breakpoint hit). */
+    public boolean consumePauseRequest() {
+        boolean p = false;
+        for (Slot s : slots) p |= s.model.consumePauseRequest();
+        return p;
+    }
+
+    /** Release model resources (CPU threads). The engine must not be used afterwards. */
+    public void dispose() {
+        for (Slot s : slots) {
+            try {
+                s.model.dispose();
+            } catch (RuntimeException ignored) { /* best effort */ }
         }
     }
 
@@ -169,13 +205,26 @@ public final class CircuitEngine {
     public void advanceTo(long target) {
         // changes made since the last solve (button press, property edit) take effect *now*, not at the target
         if (dirty) solve();
+        long[] nx = new long[slots.size()];
         while (true) {
-            long next = nextEventTime();
+            long next = Long.MAX_VALUE;
+            for (int i = 0; i < nx.length; i++) {
+                nx[i] = slots.get(i).model.nextEvent(now);
+                next = Math.min(next, nx[i]);
+            }
+            long tickAt = needsAnalogTicks() ? Math.max(now, lastSolve) + analogStepNs : Long.MAX_VALUE;
+            next = Math.min(next, tickAt);
             if (next > target) break;
             now = Math.max(now, next);
             boolean need = false;
-            for (Slot s : slots) {
-                if (s.model.nextEvent(now) <= now) need |= s.model.onTime(now);
+            for (int i = 0; i < nx.length; i++) {
+                if (nx[i] > now) continue;
+                // a model may run ahead until anything else in the circuit can happen
+                long h = Math.min(target, tickAt);
+                for (int j = 0; j < nx.length; j++) if (j != i) h = Math.min(h, nx[j]);
+                horizon = Math.max(h, now + MIN_QUANTUM);
+                need |= slots.get(i).model.onTime(now);
+                nx[i] = slots.get(i).model.nextEvent(now);
             }
             boolean tick = needsAnalogTicks() && now - Math.max(lastSolve, 0) >= analogStepNs;
             if (need || dirty || tick) solve();
@@ -392,6 +441,13 @@ public final class CircuitEngine {
         @Override public NetState state(String pin) {
             Integer n = slot.pins.get(pin);
             return n == null ? NetState.UNKNOWN : netState(n);
+        }
+
+        @Override public boolean connected(String pin) {
+            Integer n = slot.pins.get(pin);
+            if (n == null || n < 0 || n >= netlist.netCount()) return false;
+            Netlist.Net net = netlist.net(n);
+            return net.pins().size() > 1 || !net.wireIds().isEmpty() || net.named();
         }
     }
 }

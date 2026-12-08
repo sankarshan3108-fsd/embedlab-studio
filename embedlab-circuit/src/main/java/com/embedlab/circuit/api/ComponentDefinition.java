@@ -43,6 +43,9 @@ public interface ComponentDefinition {
     /** Create the simulation behaviour for one placed instance. */
     ComponentModel createModel(PlacedComponent pc);
 
+    /** Create the model with access to the practical (programs, services). Boards override this one. */
+    default ComponentModel createModel(PlacedComponent pc, ModelContext ctx) { return createModel(pc); }
+
     /** One-line description for the palette and hover tooltip. */
     default String summary() { return displayName(); }
 

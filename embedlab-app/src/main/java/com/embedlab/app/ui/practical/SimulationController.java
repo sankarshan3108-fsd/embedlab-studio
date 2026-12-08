@@ -9,7 +9,9 @@ import com.embedlab.circuit.render.SchematicRenderer;
 import com.embedlab.circuit.sim.CircuitEngine;
 import com.embedlab.circuit.sim.NetState;
 import com.embedlab.core.SimTime;
+import com.embedlab.workspace.sim.SimEnvironment;
 import com.embedlab.workspace.sim.SimulationRunner;
+import com.embedlab.workspace.sim.StimulusPlayer;
 import javafx.animation.AnimationTimer;
 
 import java.util.List;
@@ -83,18 +85,58 @@ public final class SimulationController implements SimControls.Handler {
         return issues;
     }
 
+    private final List<Runnable> pausedListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<SimulationRunner>> builtListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<SimEnvironment.Report>> reportListeners = new CopyOnWriteArrayList<>();
+
+    /** A board paused the simulation (breakpoint or finished step). Called on the FX thread. */
+    public void onPaused(Runnable r) { pausedListeners.add(r); }
+    /** A new simulation was built (before it starts running). */
+    public void onBuilt(Consumer<SimulationRunner> c) { builtListeners.add(c); }
+    /** Build/runtime problems reported by boards (compile errors, faults). */
+    public void onReport(Consumer<SimEnvironment.Report> c) { reportListeners.add(c); }
+
+    public void buildIfNeeded() { if (runner == null) build(); }
+
     private void build() {
         pc.view().flushAll();
         runErc(false);
-        runner = new SimulationRunner(pc.practical().schematic, pc.registry());
+        pc.view().codeTabClearProblems();
+        SimEnvironment env = new SimEnvironment(pc.practical());
+        env.onReport(r -> {
+            reportListeners.forEach(l -> l.accept(r));
+            javafx.application.Platform.runLater(() -> pc.app().console(
+                    r.error() ? AppContext.ConsoleLevel.ERROR : AppContext.ConsoleLevel.WARN, r.componentId(),
+                    r.file() + ":" + r.line() + "  " + r.message() + (r.hint() == null || r.hint().isBlank() ? "" : "  Hint: " + r.hint()),
+                    () -> pc.view().openCode(r.file(), r.line())));
+        });
+        StimulusPlayer stim = null;
+        try {
+            stim = StimulusPlayer.of(pc.practical().stimulus, env.serial());
+        } catch (RuntimeException e) {
+            pc.app().console(AppContext.ConsoleLevel.ERROR, "Stimulus", "The stimulus could not be used: " + e.getMessage()
+                    + " Fix it on the Stimulus tab.", () -> pc.view().select(PracticalView.STIMULUS));
+        }
+        runner = new SimulationRunner(pc.practical().schematic, pc.registry(), env, stim);
         runner.setSpeed(speed);
         runner.onWarning(w -> javafx.application.Platform.runLater(() ->
                 pc.app().console(AppContext.ConsoleLevel.WARN, "Simulation", w)));
+        runner.onPause(() -> javafx.application.Platform.runLater(() -> {
+            pc.window().simControls().runningProperty().set(false);
+            frameListeners.forEach(Runnable::run);
+            pausedListeners.forEach(Runnable::run);
+        }));
+        builtListeners.forEach(l -> l.accept(runner));
         pc.app().console(AppContext.ConsoleLevel.INFO, "Simulation",
-                "Started. SIMULATED — not real hardware. " + CircuitEngine.MODEL_NOTE);
+                "Started. SIMULATED — not real hardware. " + CircuitEngine.MODEL_NOTE
+                        + (hasBoards() ? " Board code uses approximate timing." : ""));
         timer.start();
         activeListeners.forEach(l -> l.accept(true));
         refreshDock();
+    }
+
+    private boolean hasBoards() {
+        return pc.practical().schematic.components.stream().anyMatch(c -> c.props.containsKey("program"));
     }
 
     @Override public void run() {
@@ -109,10 +151,23 @@ public final class SimulationController implements SimControls.Handler {
         pc.window().simControls().runningProperty().set(false);
     }
 
+    /** Step: with programmable boards, run one statement on each board; otherwise advance 1 ms of circuit time. */
     @Override public void step() {
-        if (runner == null) build();
-        runner.step(SimTime.MS);
-        pc.window().simControls().runningProperty().set(false);
+        boolean fresh = runner == null;
+        if (fresh) build();
+        List<com.embedlab.workspace.boards.VmcuBoardModel> boards = new java.util.ArrayList<>();
+        for (var s : runner.engine().slots()) if (s.model() instanceof com.embedlab.workspace.boards.VmcuBoardModel b && b.runner() != null) boards.add(b);
+        if (boards.isEmpty()) {
+            runner.step(SimTime.MS);
+            pc.window().simControls().runningProperty().set(false);
+            return;
+        }
+        for (var b : boards) {
+            if (fresh || b.runner().state() != com.embedlab.clang.interp.ProgramRunner.State.PAUSED) b.runner().requestPause();
+            else b.runner().stepOver();
+        }
+        runner.resume();
+        pc.window().simControls().runningProperty().set(true);
     }
 
     @Override public void reset() {

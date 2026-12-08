@@ -3,6 +3,7 @@ package com.embedlab.workspace.sim;
 import com.embedlab.circuit.model.Schematic;
 import com.embedlab.circuit.registry.ComponentRegistry;
 import com.embedlab.circuit.sim.CircuitEngine;
+import com.embedlab.core.SimEvent;
 import com.embedlab.core.SimTime;
 
 import java.util.List;
@@ -14,41 +15,52 @@ import java.util.function.Consumer;
 /**
  * Runs a {@link CircuitEngine} on its own thread, paced against wall-clock time at the chosen speed
  * (0 = as fast as possible). All interaction with the engine goes through {@link #post} so it happens on the
- * simulation thread. The engine works on a private copy of the schematic.
+ * simulation thread. The engine works on a private copy of the schematic. Stimulus actions are applied at their
+ * exact simulated times; a board hitting a breakpoint pauses the whole simulation.
  */
 public final class SimulationRunner {
 
     public enum State { RUNNING, PAUSED, STOPPED }
 
     private final CircuitEngine engine;
+    private final SimEnvironment env;
+    private final StimulusPlayer stimulus;
     private final Thread thread;
     private final LinkedBlockingQueue<Consumer<CircuitEngine>> commands = new LinkedBlockingQueue<>();
     private final List<Consumer<String>> warningListeners = new CopyOnWriteArrayList<>();
+    private final List<Runnable> pauseListeners = new CopyOnWriteArrayList<>();
     private volatile State state = State.PAUSED;
     private volatile double speed = 1.0;
     private volatile long simTime;
     private volatile double achievedSpeed;
     private volatile Throwable failure;
 
-    // pacing reference
     private long wallRef, simRef;
 
     public SimulationRunner(Schematic schematic, ComponentRegistry registry) {
-        this.engine = new CircuitEngine(schematic.deepCopy(), registry);
+        this(schematic, registry, new SimEnvironment(), null);
+    }
+
+    public SimulationRunner(Schematic schematic, ComponentRegistry registry, SimEnvironment env, StimulusPlayer stimulus) {
+        this.env = env;
+        this.stimulus = stimulus;
+        this.engine = new CircuitEngine(schematic.deepCopy(), registry, env);
         this.thread = new Thread(this::loop, "embedlab-sim");
         this.thread.setDaemon(true);
         this.thread.start();
-        post(e -> e.solve());
+        post(CircuitEngine::solve);
     }
 
     public CircuitEngine engine() { return engine; }
+    public SimEnvironment environment() { return env; }
     public State state() { return state; }
     public long simTime() { return simTime; }
-    /** Measured simulation speed relative to real time (1.0 = real time). */
     public double achievedSpeed() { return achievedSpeed; }
     public Throwable failure() { return failure; }
 
     public void onWarning(Consumer<String> l) { warningListeners.add(l); }
+    /** Called on the simulation thread when a board pauses the simulation (breakpoint / step finished). */
+    public void onPause(Runnable r) { pauseListeners.add(r); }
 
     /** Run a command on the simulation thread. */
     public void post(Consumer<CircuitEngine> cmd) { commands.add(cmd); }
@@ -67,7 +79,7 @@ public final class SimulationRunner {
     public void step(long ns) {
         post(e -> {
             state = State.PAUSED;
-            e.advanceTo(e.now() + ns);
+            advance(e.now() + ns);
             publish();
         });
     }
@@ -83,6 +95,31 @@ public final class SimulationRunner {
     public void stop() {
         state = State.STOPPED;
         thread.interrupt();
+        engine.dispose();
+    }
+
+    /** Advance the engine to {@code target}, applying stimulus actions at their exact times. Returns false if paused. */
+    private boolean advance(long target) {
+        while (stimulus != null && stimulus.nextTime() <= target) {
+            long t = stimulus.nextTime();
+            engine.advanceTo(Math.max(engine.now(), t));
+            if (checkPause()) return false;
+            for (String d : stimulus.applyDue(engine, engine.now())) {
+                env.eventLog().add(engine.now(), "Stimulus", SimEvent.Kind.STIMULUS, d);
+            }
+        }
+        engine.advanceTo(target);
+        return !checkPause();
+    }
+
+    private boolean checkPause() {
+        if (engine.consumePauseRequest()) {
+            state = State.PAUSED;
+            publish();
+            pauseListeners.forEach(Runnable::run);
+            return true;
+        }
+        return false;
     }
 
     private void publish() {
@@ -105,22 +142,20 @@ public final class SimulationRunner {
                     continue;
                 }
                 long now = System.nanoTime();
-                long target;
                 if (speed <= 0) {
-                    // "max": advance in chunks until ~15 ms of wall time is used
                     long deadline = now + 15_000_000L;
-                    while (System.nanoTime() < deadline && commands.isEmpty()) engine.advanceTo(engine.now() + SimTime.MS);
-                    target = engine.now();
+                    while (System.nanoTime() < deadline && commands.isEmpty() && state == State.RUNNING) {
+                        if (!advance(engine.now() + SimTime.MS)) break;
+                    }
                 } else {
-                    target = simRef + (long) ((now - wallRef) * speed);
+                    long target = simRef + (long) ((now - wallRef) * speed);
                     long maxChunk = Math.max(SimTime.MS, (long) (50 * SimTime.MS * speed));
                     if (target - engine.now() > maxChunk) {
-                        // cannot keep up: drop the backlog so the UI stays responsive
                         target = engine.now() + maxChunk;
                         wallRef = now;
                         simRef = target;
                     }
-                    engine.advanceTo(target);
+                    if (target > engine.now()) advance(target);
                 }
                 publish();
                 long wall = System.nanoTime();

@@ -2,7 +2,11 @@ package com.embedlab.app.ui.practical;
 
 import com.embedlab.app.AppContext;
 import com.embedlab.app.session.PracticalSession;
+import com.embedlab.app.ui.Dock;
 import com.embedlab.app.ui.MainWindow;
+import com.embedlab.app.ui.code.CodeTab;
+import com.embedlab.app.ui.workbench.WorkbenchTab;
+import com.embedlab.circuit.model.Schematic.PlacedComponent;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
@@ -30,12 +34,21 @@ public final class PracticalView {
     private final List<PracticalTab> contents = new ArrayList<>();
     private final PracticalContext pctx;
     private final Runnable flusher;
+    private final WorkbenchTab workbench;
+    private final CodeTab code;
 
     public PracticalView(AppContext ctx, MainWindow window, PracticalSession session) {
         this.pctx = new PracticalContext(ctx, window, session, this);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        workbench = new WorkbenchTab(pctx);
+        code = new CodeTab(pctx);
+        Map<String, PracticalTab> made = new LinkedHashMap<>();
+        made.put(CIRCUIT, workbench);
+        made.put(CODE, code);
+        made.put(STIMULUS, new StimulusTab(pctx));
+        made.put(RECORD, new RecordTab(pctx, workbench::schematicPng));
         for (String name : List.of(CIRCUIT, CODE, STIMULUS, INSTRUMENTS, GRAPHS, COMPARE, RECORD)) {
-            PracticalTab content = PracticalTabs.create(name, pctx);
+            PracticalTab content = made.get(name);
             Tab t = new Tab(name, content != null ? content.node() : placeholder(name));
             if (content != null) {
                 contents.add(content);
@@ -47,11 +60,13 @@ public final class PracticalView {
         flusher = () -> contents.forEach(PracticalTab::flush);
         window.fileActions().addBeforeSave(flusher);
         session.revisionProperty().addListener((o, a, b) -> contents.forEach(PracticalTab::reload));
+        window.dock().setContent(Dock.REGISTERS, new RegistersPane(pctx));
+        window.dock().setContent(Dock.MEMORY, new MemoryPane(pctx));
         pctx.start();
     }
 
     private static Node placeholder(String name) {
-        Label l = new Label(name + " — coming in a later build phase.");
+        Label l = new Label(name + " — available in a later version of EmbedLab.");
         l.getStyleClass().add("muted");
         return new StackPane(l);
     }
@@ -80,11 +95,31 @@ public final class PracticalView {
         }
     }
 
+    /** Open a source file at a line in the Code tab (console and error links). */
+    public void openCode(String file, int line) {
+        pctx.window().navigate(MainWindow.Nav.CODE);
+        code.openAt(file, line);
+    }
+
+    /** Board double-click: show its program. */
+    public void showBoardCode(PlacedComponent board) {
+        pctx.window().navigate(MainWindow.Nav.CODE);
+        code.showProgramOf(board);
+    }
+
+    void codeTabClearProblems() { code.clearProblems(); }
+
+    public WorkbenchTab workbench() { return workbench; }
+
+    public CodeTab codeTab() { return code; }
+
     public void flushAll() { flusher.run(); }
 
     public void dispose() {
         pctx.window().fileActions().removeBeforeSave(flusher);
         pctx.dispose();
         contents.forEach(PracticalTab::dispose);
+        pctx.window().dock().resetContent(Dock.REGISTERS);
+        pctx.window().dock().resetContent(Dock.MEMORY);
     }
 }

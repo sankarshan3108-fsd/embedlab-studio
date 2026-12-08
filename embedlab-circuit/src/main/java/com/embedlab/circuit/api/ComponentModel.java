@@ -43,5 +43,11 @@ public interface ComponentModel {
     /** Messages (warnings) produced since the last call, e.g. "LED D1 burnt out: 60 mA > 30 mA". */
     default List<String> drainWarnings() { return List.of(); }
 
+    /** True once when the model wants the whole simulation to pause (e.g. a breakpoint was hit). */
+    default boolean consumePauseRequest() { return false; }
+
+    /** Called when the simulation is discarded (stop threads, release resources). */
+    default void dispose() {}
+
     record Readout(String label, String value) {}
 }

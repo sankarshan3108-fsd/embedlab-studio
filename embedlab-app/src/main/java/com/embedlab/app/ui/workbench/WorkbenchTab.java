@@ -84,9 +84,7 @@ public final class WorkbenchTab implements PracticalTab, EditTarget {
         canvas.onStatus(status::setText);
         canvas.onInteractivePress((id, down) -> ctx.sim().post(e -> e.press(id, down)));
         canvas.onDoubleClick(c -> {
-            if (c.props.containsKey("program")) {
-                ctx.view().select(PracticalView.CODE);
-            }
+            if (c.props.containsKey("program")) ctx.view().showBoardCode(c);
         });
         canvas.focusedProperty().addListener((o, a, f) -> { if (f) ctx.window().setEditTarget(this); });
         ctx.sim().onFrame(() -> { canvas.redraw(); props.refreshLive(); });

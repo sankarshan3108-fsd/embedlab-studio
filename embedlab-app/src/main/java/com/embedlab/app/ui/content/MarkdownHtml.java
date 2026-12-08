@@ -37,9 +37,9 @@ public final class MarkdownHtml {
         String accent = dark ? "#58A6FF" : "#0969DA";
         String good = dark ? "#3FB950" : "#1A7F37";
         String bad = dark ? "#F85149" : "#CF222E";
-        String font = MarkdownHtml.class.getResource("/com/embedlab/app/fonts/SourceSans3-Regular.ttf").toExternalForm();
-        String fontB = MarkdownHtml.class.getResource("/com/embedlab/app/fonts/SourceSans3-Bold.ttf").toExternalForm();
-        String mono = MarkdownHtml.class.getResource("/com/embedlab/app/fonts/JetBrainsMono-Regular.ttf").toExternalForm();
+        String font = MarkdownHtml.class.getResource("/com/embedlab/fonts/SourceSans3-Regular.ttf").toExternalForm();
+        String fontB = MarkdownHtml.class.getResource("/com/embedlab/fonts/SourceSans3-Bold.ttf").toExternalForm();
+        String mono = MarkdownHtml.class.getResource("/com/embedlab/fonts/JetBrainsMono-Regular.ttf").toExternalForm();
         return "<!DOCTYPE html><html><head><meta charset='utf-8'><style>"
                 + "@font-face{font-family:'ELSans';src:url('" + font + "');}"
                 + "@font-face{font-family:'ELSans';font-weight:bold;src:url('" + fontB + "');}"

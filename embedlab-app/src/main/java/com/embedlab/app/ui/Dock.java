@@ -119,12 +119,25 @@ public final class Dock {
         tabs.getTabs().add(t);
     }
 
+    private final Map<String, Label> savedPlaceholders = new LinkedHashMap<>();
+
     /** Replace a tab's placeholder with live content (its placeholder text is no longer updated). */
     public void setContent(String name, Node content) {
         Tab t = byName.get(name);
         if (t != null) {
             t.setContent(content);
-            placeholders.remove(name);
+            Label l = placeholders.remove(name);
+            if (l != null) savedPlaceholders.put(name, l);
+        }
+    }
+
+    /** Put the explanatory placeholder back (the practical providing the content was closed). */
+    public void resetContent(String name) {
+        Tab t = byName.get(name);
+        Label l = savedPlaceholders.remove(name);
+        if (t != null && l != null) {
+            t.setContent(new StackPane(l));
+            placeholders.put(name, l);
         }
     }
 

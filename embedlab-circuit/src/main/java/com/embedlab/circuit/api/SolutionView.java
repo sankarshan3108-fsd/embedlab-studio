@@ -16,4 +16,7 @@ public interface SolutionView {
 
     /** Net state (voltage, floating, conflict) of a pin; valid in {@link ComponentModel#commit}. */
     com.embedlab.circuit.sim.NetState state(String pin);
+
+    /** True if anything else (wire, label or another pin) is connected to this pin. */
+    boolean connected(String pin);
 }

@@ -66,7 +66,7 @@ public class EmbedLabApp extends Application {
     private static void loadFonts() {
         for (String f : new String[]{"SourceSans3-Regular.ttf", "SourceSans3-Bold.ttf",
                 "JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf"}) {
-            try (var in = EmbedLabApp.class.getResourceAsStream("/com/embedlab/app/fonts/" + f)) {
+            try (var in = EmbedLabApp.class.getResourceAsStream("/com/embedlab/fonts/" + f)) {
                 if (in != null) Font.loadFont(in, 13);
             } catch (Exception e) {
                 LOG.warn("Could not load bundled font {}", f);

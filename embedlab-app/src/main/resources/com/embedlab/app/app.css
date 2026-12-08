@@ -130,8 +130,8 @@
 .code-area .register { -fx-fill: #116329; -fx-font-weight: bold; }
 .code-area .directive { -fx-fill: #953800; }
 .code-area .label { -fx-fill: #8250DF; -fx-font-weight: bold; }
-.code-area .error-line { -rtfx-background-color: rgba(220, 38, 38, 0.18); }
-.code-area .current-line { -rtfx-background-color: rgba(250, 204, 21, 0.35); }
+.code-area .paragraph-text.error-line { -fx-background-color: rgba(220, 38, 38, 0.16); }
+.code-area .paragraph-text.current-line { -fx-background-color: rgba(250, 204, 21, 0.40); }
 .theme-dark .code-area .keyword { -fx-fill: #FF7B72; }
 .theme-dark .code-area .type { -fx-fill: #D2A8FF; }
 .theme-dark .code-area .string { -fx-fill: #A5D6FF; }

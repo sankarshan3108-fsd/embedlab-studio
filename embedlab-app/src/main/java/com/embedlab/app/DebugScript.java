@@ -81,6 +81,12 @@ public final class DebugScript {
                     if (wv.practicalView() != null) wv.practicalView().context().focusComponent(arg);
                 }
                 case "dock" -> window.showDock(arg);
+                case "breakpoint" -> {
+                    var wv = (WorkspaceView) window.view(MainWindow.Nav.WORKSPACE);
+                    int c2 = arg.lastIndexOf(':');
+                    if (wv.practicalView() != null && c2 > 0)
+                        wv.practicalView().codeTab().toggleBreakpointAt(arg.substring(0, c2), Integer.parseInt(arg.substring(c2 + 1)));
+                }
                 case "run" -> window.simControls().run();
                 case "pause" -> window.simControls().pause();
                 case "shot" -> shot(arg);
