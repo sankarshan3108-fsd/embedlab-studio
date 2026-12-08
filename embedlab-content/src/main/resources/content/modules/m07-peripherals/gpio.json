@@ -1,0 +1,91 @@
+{
+  "id": "gpio",
+  "title": "GPIO — General-Purpose Input/Output",
+  "summary": "How a GPIO pin is configured as input or output and how pull-ups work.",
+  "tags": [
+    "peripheral:GPIO",
+    "register:GPIOA_DIR",
+    "register:GPIOA_IN",
+    "register:GPIOA_PUPD"
+  ],
+  "objectives": [
+    "Configure a pin as input or output.",
+    "Explain pull-up/pull-down resistors.",
+    "Read and write pins using registers and HAL functions."
+  ],
+  "diagrams": [],
+  "keyPoints": [
+    "Every pin has direction, output and input bits.",
+    "Never leave an input floating.",
+    "Internal pull-ups are typically 20–50 kΩ."
+  ],
+  "quiz": [
+    {
+      "q": "GPIOA_DIR bit = 1 means…",
+      "options": [
+        "input",
+        "output",
+        "analog",
+        "pull-up"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "A floating input reads…",
+      "options": [
+        "always 0",
+        "always 1",
+        "undefined/noisy",
+        "Vcc/2 exactly"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "With a pull-up and a button to GND, pressing gives…",
+      "options": [
+        "HIGH",
+        "LOW",
+        "Z",
+        "X"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Which register holds the pin levels?",
+      "options": [
+        "GPIOA_OUT",
+        "GPIOA_IN",
+        "GPIOA_DIR",
+        "GPIOA_PUPD"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Typical internal pull-up value is…",
+      "options": [
+        "10 Ω",
+        "40 kΩ",
+        "10 MΩ",
+        "1 GΩ"
+      ],
+      "answer": 1,
+      "explain": ""
+    }
+  ],
+  "viva": [
+    {
+      "q": "What is a floating input?",
+      "a": "An input with no defined driver; its voltage drifts with noise and leakage, so readings are random."
+    },
+    {
+      "q": "Why use a pull-up resistor instead of a wire to VCC?",
+      "a": "So that pressing a button to GND does not short VCC to GND; the resistor limits the current."
+    }
+  ],
+  "formulas": [],
+  "examples": []
+}

@@ -1,0 +1,101 @@
+{
+  "id": "logic-families",
+  "title": "Logic Families and Noise Margins",
+  "summary": "How TTL and CMOS define HIGH and LOW, and why noise margins matter when you connect chips together.",
+  "tags": [
+    "component:LEVEL_SHIFTER",
+    "topic:logic-levels"
+  ],
+  "objectives": [
+    "Read VIL, VIH, VOL and VOH from a datasheet.",
+    "Calculate high and low noise margins.",
+    "Decide whether a 3.3 V output can drive a 5 V input directly."
+  ],
+  "diagrams": [],
+  "keyPoints": [
+    "A logic input reads a voltage; thresholds come from the datasheet.",
+    "Noise margin = how much noise can be added before a valid output is misread.",
+    "3.3 V outputs can drive TTL-threshold inputs, not 5 V CMOS inputs.",
+    "Never drive a 3.3 V-only input from 5 V without conversion."
+  ],
+  "quiz": [
+    {
+      "q": "For 74LS TTL, VIH(min) is…",
+      "options": [
+        "0.8 V",
+        "2.0 V",
+        "2.7 V",
+        "3.5 V"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "NM_H for 74LS is…",
+      "options": [
+        "0.4 V",
+        "0.7 V",
+        "1.2 V",
+        "2.0 V"
+      ],
+      "answer": 1,
+      "explain": "2.7 − 2.0 = 0.7 V"
+    },
+    {
+      "q": "A voltage between VIL and VIH is…",
+      "options": [
+        "always LOW",
+        "always HIGH",
+        "undefined",
+        "high impedance"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "A 3.3 V CMOS output (VOH ≈ 2.9 V) driving a 74HC input at 5 V is…",
+      "options": [
+        "guaranteed HIGH",
+        "not guaranteed",
+        "always LOW",
+        "damaging"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Which part is a common bidirectional level shifter?",
+      "options": [
+        "LM35",
+        "BSS138 MOSFET",
+        "7805",
+        "ULN2003"
+      ],
+      "answer": 1,
+      "explain": ""
+    }
+  ],
+  "viva": [
+    {
+      "q": "What is noise margin?",
+      "a": "The difference between the worst-case output level of a driver and the worst-case input threshold of a receiver — the amount of noise the link tolerates."
+    },
+    {
+      "q": "Why do 74HCT parts exist?",
+      "a": "They run from 5 V but have TTL-compatible input thresholds (VIH = 2.0 V) so they can be driven by TTL or 3.3 V logic."
+    }
+  ],
+  "formulas": [
+    {
+      "name": "Noise margin high",
+      "expr": "NM_H = VOH − VIH",
+      "note": ""
+    },
+    {
+      "name": "Noise margin low",
+      "expr": "NM_L = VIL − VOL",
+      "note": ""
+    }
+  ],
+  "examples": []
+}

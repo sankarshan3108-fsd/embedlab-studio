@@ -1,0 +1,23 @@
+{
+  "id": "m07-peripherals",
+  "number": 7,
+  "title": "Embedded Peripherals & Communication Protocols",
+  "summary": "GPIO, ADC, DAC, PWM, timers, interrupts, DMA, UART, SPI, I2C, CAN and watchdog.",
+  "flashcards": [
+    {
+      "front": "UART frame (8N1)",
+      "back": "1 start + 8 data + 1 stop = 10 bits"
+    },
+    {
+      "front": "I2C lines",
+      "back": "SDA and SCL, open-drain with pull-ups"
+    },
+    {
+      "front": "SPI lines",
+      "back": "SCLK, MOSI, MISO, CS (active low)"
+    }
+  ],
+  "topicIds": [
+    "gpio"
+  ]
+}

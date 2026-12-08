@@ -1,0 +1,45 @@
+package com.embedlab.workspace.settings;
+
+import com.embedlab.core.Platform;
+import com.embedlab.workspace.io.Json;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** User settings stored in ~/.embedlab/settings.json. The record header comes from here. */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class AppSettings {
+    public String studentName = "";
+    public String registerNumber = "";
+    public String department = "";
+    public String course = "Embedded Systems Engineering";
+    public String institution = "";
+    /** "light" or "dark". */
+    public String theme = "light";
+    /** UI scale in percent, 100..200. */
+    public int uiScale = 100;
+    public boolean onboardingDone = false;
+    public String lastDirectory = "";
+    public int autosaveSeconds = 30;
+    public boolean showTooltips = true;
+    public double editorFontSize = 14;
+
+    private static Path file() { return Platform.appDataDir().resolve("settings.json"); }
+
+    public static AppSettings load() {
+        Path f = file();
+        try {
+            if (Files.exists(f)) return Json.read(f, AppSettings.class);
+        } catch (IOException ignored) { /* fall back to defaults */ }
+        return new AppSettings();
+    }
+
+    public void save() {
+        try {
+            uiScale = Math.max(100, Math.min(200, uiScale));
+            Json.write(file(), this);
+        } catch (IOException ignored) { /* settings are best-effort */ }
+    }
+}

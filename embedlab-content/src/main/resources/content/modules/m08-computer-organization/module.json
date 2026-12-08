@@ -1,0 +1,23 @@
+{
+  "id": "m08-computer-organization",
+  "number": 8,
+  "title": "Computer Organization & Architecture",
+  "summary": "Datapath, control unit, instruction formats, addressing modes, pipelining, memory hierarchy, cache, ISA design and RISC vs CISC philosophies.",
+  "flashcards": [
+    {
+      "front": "CPI",
+      "back": "Cycles per instruction = total cycles / instructions"
+    },
+    {
+      "front": "CPU time",
+      "back": "Instructions × CPI × clock period"
+    },
+    {
+      "front": "5-stage pipeline",
+      "back": "IF, ID, EX, MEM, WB"
+    }
+  ],
+  "topicIds": [
+    "performance"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "m02-analog-digital",
+  "number": 2,
+  "title": "Analog & Digital Circuits",
+  "summary": "Rectifiers, filters, regulators, op-amps, comparators, ADC/DAC principles, logic families and noise margins.",
+  "flashcards": [
+    {
+      "front": "Full-wave ripple",
+      "back": "Vr(p-p) ≈ I_load / (2·f·C)"
+    },
+    {
+      "front": "74LS TTL thresholds",
+      "back": "VIL(max) = 0.8 V, VIH(min) = 2.0 V, VOL(max) = 0.5 V, VOH(min) = 2.7 V"
+    },
+    {
+      "front": "Standard 74-series TTL thresholds",
+      "back": "VIL(max) = 0.8 V, VIH(min) = 2.0 V, VOL(max) = 0.4 V, VOH(min) = 2.4 V"
+    },
+    {
+      "front": "Noise margin high",
+      "back": "NM_H = VOH(min) − VIH(min)"
+    },
+    {
+      "front": "ADC LSB",
+      "back": "Vref / 2^N"
+    }
+  ],
+  "topicIds": [
+    "logic-families"
+  ]
+}

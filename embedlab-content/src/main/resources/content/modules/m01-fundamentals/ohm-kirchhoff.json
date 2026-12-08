@@ -1,0 +1,159 @@
+{
+  "id": "ohm-kirchhoff",
+  "title": "Ohm's Law and Kirchhoff's Laws",
+  "summary": "The three rules you use to analyse every embedded circuit.",
+  "tags": [
+    "component:RESISTOR",
+    "formula:ohm"
+  ],
+  "objectives": [
+    "State Ohm's law and apply it to find V, I or R.",
+    "Apply Kirchhoff's current law at a node and voltage law around a loop.",
+    "Calculate power dissipated in a resistor and choose a suitable wattage."
+  ],
+  "diagrams": [
+    {
+      "title": "Series loop for KVL",
+      "caption": "5 V = V_R + V_LED. With V_LED = 2 V and I = 20 mA, V_R = 3 V so R = 150 Ω.",
+      "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 160' width='320' height='160' font-family='sans-serif' font-size='12'>\n<rect x='0' y='0' width='320' height='160' fill='none'/>\n<line x1='40' y1='30' x2='40' y2='130' stroke='currentColor' stroke-width='2'/>\n<line x1='28' y1='70' x2='52' y2='70' stroke='currentColor' stroke-width='3'/><line x1='33' y1='80' x2='47' y2='80' stroke='currentColor' stroke-width='3'/>\n<text x='5' y='78'>5 V</text>\n<line x1='40' y1='30' x2='120' y2='30' stroke='currentColor' stroke-width='2'/>\n<rect x='120' y='22' width='60' height='16' fill='none' stroke='currentColor' stroke-width='2'/><text x='132' y='16'>R = ?</text>\n<line x1='180' y1='30' x2='260' y2='30' stroke='currentColor' stroke-width='2'/>\n<line x1='260' y1='30' x2='260' y2='65' stroke='currentColor' stroke-width='2'/>\n<polygon points='248,65 272,65 260,85' fill='none' stroke='currentColor' stroke-width='2'/><line x1='248' y1='85' x2='272' y2='85' stroke='currentColor' stroke-width='2'/>\n<text x='278' y='80'>LED 2 V</text>\n<line x1='260' y1='85' x2='260' y2='130' stroke='currentColor' stroke-width='2'/>\n<line x1='40' y1='130' x2='260' y2='130' stroke='currentColor' stroke-width='2'/>\n<text x='120' y='150'>I = 20 mA flows around the loop</text>\n</svg>"
+    }
+  ],
+  "workedExample": {
+    "problem": "A 3.3 V GPIO pin drives a red LED (Vf = 2.0 V) at 8 mA. Find the series resistor and its power.",
+    "solution": "KVL: 3.3 = V_R + 2.0 → V_R = 1.3 V.\n\nOhm: R = 1.3 / 0.008 = **162.5 Ω** → nearest E12 value **150 Ω** (gives 8.7 mA) or **180 Ω** (7.2 mA).\n\nPower: P = I²R = 0.008² × 162.5 ≈ **10 mW** → a ⅛ W resistor is plenty."
+  },
+  "tryIt": {
+    "title": "LED with series resistor",
+    "hint": "Press Run, then change the resistor value in the Properties panel and watch the LED current.",
+    "components": [
+      {
+        "type": "DC_SUPPLY",
+        "id": "V1",
+        "x": 120,
+        "y": 160,
+        "props": {
+          "voltage": "5"
+        }
+      },
+      {
+        "type": "RESISTOR",
+        "id": "R1",
+        "x": 280,
+        "y": 100,
+        "props": {
+          "resistance": "150"
+        }
+      },
+      {
+        "type": "LED",
+        "id": "D1",
+        "x": 420,
+        "y": 160,
+        "props": {
+          "color": "red"
+        }
+      },
+      {
+        "type": "GROUND",
+        "id": "GND1",
+        "x": 280,
+        "y": 300
+      }
+    ]
+  },
+  "keyPoints": [
+    "V = I·R applies to resistors; LEDs and diodes are non-linear.",
+    "KCL: currents into a node sum to zero. KVL: voltages round a loop sum to zero.",
+    "Always check resistor power: P = I²R, then pick a part rated ≥ 2× that.",
+    "Total current from a port must stay below the MCU's per-port and per-package limits."
+  ],
+  "quiz": [
+    {
+      "q": "A 1 kΩ resistor has 5 V across it. What current flows?",
+      "options": [
+        "0.5 mA",
+        "5 mA",
+        "50 mA",
+        "5 A"
+      ],
+      "answer": 1,
+      "explain": "I = V/R = 5/1000 = 5 mA."
+    },
+    {
+      "q": "Kirchhoff's current law is a statement of conservation of…",
+      "options": [
+        "energy",
+        "charge",
+        "power",
+        "momentum"
+      ],
+      "answer": 1,
+      "explain": "Charge cannot accumulate at a node."
+    },
+    {
+      "q": "Power dissipated in a 100 Ω resistor carrying 50 mA is…",
+      "options": [
+        "0.025 W",
+        "0.25 W",
+        "2.5 W",
+        "5 W"
+      ],
+      "answer": 1,
+      "explain": "P = I²R = 0.0025 × 100 = 0.25 W."
+    },
+    {
+      "q": "Around a closed loop, the algebraic sum of voltages is…",
+      "options": [
+        "equal to the supply",
+        "zero",
+        "equal to I·R",
+        "undefined"
+      ],
+      "answer": 1,
+      "explain": "KVL."
+    },
+    {
+      "q": "A 5 V supply, 2 V LED and 10 mA. The series resistor is…",
+      "options": [
+        "200 Ω",
+        "300 Ω",
+        "500 Ω",
+        "700 Ω"
+      ],
+      "answer": 1,
+      "explain": "(5 − 2)/0.01 = 300 Ω."
+    }
+  ],
+  "viva": [
+    {
+      "q": "Why can't you connect an LED directly to a 5 V supply?",
+      "a": "An LED is a diode: above Vf its current rises steeply, limited only by tiny internal resistance. Without a series resistor the current would exceed the LED's and the supply/GPIO's rating and destroy it."
+    },
+    {
+      "q": "State KVL and KCL.",
+      "a": "KVL: the algebraic sum of voltages around any closed loop is zero. KCL: the algebraic sum of currents at any node is zero."
+    },
+    {
+      "q": "How do you choose the power rating of a resistor?",
+      "a": "Compute P = I²R (or V²/R) and choose a standard rating at least twice that value for margin and lower temperature."
+    }
+  ],
+  "formulas": [
+    {
+      "name": "Ohm's law",
+      "expr": "V = I·R"
+    },
+    {
+      "name": "Power",
+      "expr": "P = V·I = I²R = V²/R"
+    },
+    {
+      "name": "Series resistance",
+      "expr": "R = R1 + R2 + …"
+    },
+    {
+      "name": "Parallel resistance",
+      "expr": "1/R = 1/R1 + 1/R2 + …"
+    }
+  ]
+}

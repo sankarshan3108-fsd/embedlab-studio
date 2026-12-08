@@ -1,0 +1,148 @@
+/* EmbedLab Studio application styles (on top of AtlantaFX Primer light/dark). */
+
+.root {
+    -fx-font-family: "Source Sans 3", "Source Sans 3 Regular", sans-serif;
+    -el-sidebar-bg: #F6F8FA;
+    -el-sidebar-sel: #DDF4FF;
+    -el-badge-bg: #FFF1E5;
+    -el-badge-fg: #9A3412;
+    -el-badge-border: #FB923C;
+    -el-panel-border: #D0D7DE;
+}
+
+.root.theme-dark {
+    -el-sidebar-bg: #161B22;
+    -el-sidebar-sel: #1F3A5F;
+    -el-badge-bg: #3B1D0A;
+    -el-badge-fg: #FDBA74;
+    -el-badge-border: #C2410C;
+    -el-panel-border: #30363D;
+}
+
+.mono, .code-area, .console-list {
+    -fx-font-family: "JetBrains Mono", monospace;
+}
+
+/* ---------- sidebar ---------- */
+.sidebar {
+    -fx-background-color: -el-sidebar-bg;
+    -fx-padding: 8 6 8 6;
+    -fx-spacing: 2;
+    -fx-border-color: transparent -el-panel-border transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+.sidebar .nav-button {
+    -fx-background-color: transparent;
+    -fx-alignment: center-left;
+    -fx-padding: 7 12 7 10;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+    -fx-max-width: infinity;
+}
+.sidebar .nav-button:hover { -fx-background-color: derive(-el-sidebar-sel, 30%); }
+.sidebar .nav-button:selected { -fx-background-color: -el-sidebar-sel; -fx-font-weight: bold; }
+.sidebar .nav-section { -fx-padding: 10 10 2 10; -fx-opacity: 0.6; -fx-font-size: 0.85em; }
+
+.app-title { -fx-font-size: 1.25em; -fx-font-weight: bold; -fx-padding: 4 10 10 10; }
+
+/* ---------- top bar ---------- */
+.top-bar { -fx-padding: 4 8 4 8; -fx-spacing: 6; -fx-alignment: center-left;
+    -fx-border-color: transparent transparent -el-panel-border transparent; -fx-border-width: 0 0 1 0; }
+.project-name { -fx-font-weight: bold; -fx-padding: 0 10 0 4; }
+.sim-time { -fx-font-family: "JetBrains Mono", monospace; -fx-padding: 0 8 0 8; }
+
+.sim-badge {
+    -fx-background-color: -el-badge-bg;
+    -fx-text-fill: -el-badge-fg;
+    -fx-border-color: -el-badge-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 2 10 2 10;
+    -fx-font-weight: bold;
+    -fx-font-size: 0.9em;
+}
+.assumption-note { -fx-opacity: 0.75; -fx-font-size: 0.9em; -fx-font-style: italic; }
+
+/* ---------- pages ---------- */
+.page { -fx-padding: 20 26 20 26; -fx-spacing: 14; }
+.page-title { -fx-font-size: 1.8em; -fx-font-weight: bold; }
+.page-subtitle { -fx-font-size: 1.05em; -fx-opacity: 0.75; }
+.section-title { -fx-font-size: 1.2em; -fx-font-weight: bold; -fx-padding: 8 0 2 0; }
+.muted { -fx-opacity: 0.7; }
+.hint { -fx-opacity: 0.75; -fx-font-style: italic; }
+
+.card {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -el-panel-border;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 14;
+    -fx-spacing: 6;
+}
+.card:hover { -fx-border-color: -color-accent-emphasis; }
+.card-title { -fx-font-weight: bold; -fx-font-size: 1.1em; }
+.clickable { -fx-cursor: hand; }
+
+.big-action { -fx-font-size: 1.1em; -fx-padding: 10 18 10 18; }
+
+/* ---------- dock ---------- */
+.dock .tab-pane { -fx-tab-min-height: 1.6em; }
+.console-list .list-cell { -fx-padding: 1 6 1 6; }
+.console-info { }
+.console-warn { -fx-text-fill: #B45309; }
+.console-error { -fx-text-fill: #DC2626; }
+.theme-dark .console-warn { -fx-text-fill: #FBBF24; }
+.theme-dark .console-error { -fx-text-fill: #F87171; }
+
+/* ---------- progress ---------- */
+.status-dot-completed { -fx-fill: #16A34A; }
+.status-dot-in_progress { -fx-fill: #F59E0B; }
+.status-dot-not_started { -fx-fill: transparent; -fx-stroke: #9CA3AF; }
+
+/* ---------- command palette ---------- */
+.palette { -fx-background-color: -color-bg-default; -fx-border-color: -el-panel-border; -fx-border-width: 1;
+    -fx-background-radius: 8; -fx-border-radius: 8; -fx-padding: 10; -fx-spacing: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 18, 0, 0, 4); }
+.palette .text-field { -fx-font-size: 1.15em; }
+.palette-kind { -fx-opacity: 0.6; -fx-font-size: 0.85em; }
+
+/* ---------- tour ---------- */
+.tour-box { -fx-background-color: -color-bg-default; -fx-border-color: -color-accent-emphasis; -fx-border-width: 2;
+    -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 18; -fx-spacing: 10;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 24, 0, 0, 6); }
+
+/* ---------- workbench ---------- */
+.palette-list .list-cell { -fx-padding: 4 8 4 8; }
+.properties-pane { -fx-padding: 10; -fx-spacing: 8; }
+.erc-warning { -fx-text-fill: #B45309; }
+.theme-dark .erc-warning { -fx-text-fill: #FBBF24; }
+.datasheet { -fx-padding: 8; -fx-spacing: 4; }
+
+/* ---------- code editor ---------- */
+.code-area { -fx-font-size: 1.05em; }
+.code-area .lineno { -fx-background-color: transparent; -fx-text-fill: #8B949E; -fx-padding: 0 8 0 4; }
+.code-area .keyword { -fx-fill: #CF222E; -fx-font-weight: bold; }
+.code-area .type { -fx-fill: #8250DF; }
+.code-area .string { -fx-fill: #0A3069; }
+.code-area .comment { -fx-fill: #6E7781; -fx-font-style: italic; }
+.code-area .number { -fx-fill: #0550AE; }
+.code-area .preproc { -fx-fill: #953800; }
+.code-area .register { -fx-fill: #116329; -fx-font-weight: bold; }
+.code-area .directive { -fx-fill: #953800; }
+.code-area .label { -fx-fill: #8250DF; -fx-font-weight: bold; }
+.code-area .error-line { -rtfx-background-color: rgba(220, 38, 38, 0.18); }
+.code-area .current-line { -rtfx-background-color: rgba(250, 204, 21, 0.35); }
+.theme-dark .code-area .keyword { -fx-fill: #FF7B72; }
+.theme-dark .code-area .type { -fx-fill: #D2A8FF; }
+.theme-dark .code-area .string { -fx-fill: #A5D6FF; }
+.theme-dark .code-area .comment { -fx-fill: #8B949E; }
+.theme-dark .code-area .number { -fx-fill: #79C0FF; }
+.theme-dark .code-area .preproc { -fx-fill: #FFA657; }
+.theme-dark .code-area .register { -fx-fill: #7EE787; }
+.theme-dark .code-area .directive { -fx-fill: #FFA657; }
+.theme-dark .code-area .label { -fx-fill: #D2A8FF; }
+.theme-dark .code-area .text { -fx-fill: #E6EDF3; }
+.theme-dark .code-area { -fx-background-color: #0D1117; }
+
+.register-table .bit-on { -fx-background-color: #2DA44E; -fx-text-fill: white; }
+.register-table .bit-off { -fx-background-color: transparent; }

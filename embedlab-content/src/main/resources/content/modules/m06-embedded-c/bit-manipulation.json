@@ -1,0 +1,113 @@
+{
+  "id": "bit-manipulation",
+  "title": "Bit Manipulation",
+  "summary": "Setting, clearing, toggling and testing individual bits of a register.",
+  "tags": [
+    "topic:bitwise",
+    "register:GPIOA_OUT"
+  ],
+  "objectives": [
+    "Use |, &, ^, ~, << and >> on registers.",
+    "Write set/clear/toggle/test macros.",
+    "Predict the register value after each bitwise statement."
+  ],
+  "diagrams": [],
+  "keyPoints": [
+    "OR sets, AND-NOT clears, XOR toggles, AND tests.",
+    "Use unsigned constants (1u).",
+    "Read-modify-write is not atomic."
+  ],
+  "quiz": [
+    {
+      "q": "Which statement clears bit 3 of REG?",
+      "options": [
+        "REG |= (1u<<3);",
+        "REG &= ~(1u<<3);",
+        "REG ^= (1u<<3);",
+        "REG = 3;"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "0x0F ^ 0xFF =",
+      "options": [
+        "0x00",
+        "0xF0",
+        "0xFF",
+        "0x0F"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "(0xA5 >> 4) & 0x0F =",
+      "options": [
+        "0x05",
+        "0x0A",
+        "0xA0",
+        "0x5A"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Why write 1u << 31 instead of 1 << 31?",
+      "options": [
+        "It is faster",
+        "Shifting into the sign bit of a signed int is undefined",
+        "Style only",
+        "It uses less memory"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "REG = 0x10; REG |= 0x01; REG is",
+      "options": [
+        "0x01",
+        "0x10",
+        "0x11",
+        "0x00"
+      ],
+      "answer": 2,
+      "explain": ""
+    }
+  ],
+  "viva": [
+    {
+      "q": "Why is read-modify-write a problem with interrupts?",
+      "a": "If an ISR modifies the same register between the read and the write-back, the main code overwrites the ISR's change. Disable interrupts briefly or use atomic set/clear registers."
+    },
+    {
+      "q": "How do you test whether bit 7 of a byte is set?",
+      "a": "if (x & (1u << 7)) or if (x & 0x80)."
+    }
+  ],
+  "formulas": [
+    {
+      "name": "Set",
+      "expr": "REG |= (1u << n)",
+      "note": ""
+    },
+    {
+      "name": "Clear",
+      "expr": "REG &= ~(1u << n)",
+      "note": ""
+    },
+    {
+      "name": "Toggle",
+      "expr": "REG ^= (1u << n)",
+      "note": ""
+    }
+  ],
+  "examples": [
+    {
+      "title": "Toggle PA5 with register access",
+      "style": "register",
+      "language": "c",
+      "code": "#include \"vmcu.h\"\n\nint main(void) {\n    GPIOA_DIR |= (1u << 5);          // PA5 as output\n    while (1) {\n        GPIOA_OUT ^= (1u << 5);      // toggle PA5\n        delay(500);\n    }\n}\n",
+      "explain": ""
+    }
+  ]
+}

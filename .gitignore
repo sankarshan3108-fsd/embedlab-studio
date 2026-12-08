@@ -1,0 +1,14 @@
+# Build output (includes target/screenshots/ used for UI checks)
+target/
+**/target/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporary save files
+*.embl.saving
+*.tmp

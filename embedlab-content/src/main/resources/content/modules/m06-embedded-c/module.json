@@ -1,0 +1,31 @@
+{
+  "id": "m06-embedded-c",
+  "number": 6,
+  "title": "Embedded C Programming",
+  "summary": "Data types, bitwise operations, registers, pointers, volatile, ISRs and peripheral programming in C.",
+  "flashcards": [
+    {
+      "front": "Set bit n",
+      "back": "REG |= (1u << n);"
+    },
+    {
+      "front": "Clear bit n",
+      "back": "REG &= ~(1u << n);"
+    },
+    {
+      "front": "Toggle bit n",
+      "back": "REG ^= (1u << n);"
+    },
+    {
+      "front": "Test bit n",
+      "back": "if (REG & (1u << n))"
+    },
+    {
+      "front": "volatile",
+      "back": "Value may change outside the program's flow — always re-read"
+    }
+  ],
+  "topicIds": [
+    "bit-manipulation"
+  ]
+}

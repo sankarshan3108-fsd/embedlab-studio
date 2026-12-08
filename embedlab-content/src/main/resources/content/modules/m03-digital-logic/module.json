@@ -1,0 +1,27 @@
+{
+  "id": "m03-digital-logic",
+  "number": 3,
+  "title": "Digital Logic Design",
+  "summary": "Gates, Boolean algebra, K-maps, combinational and sequential circuits, flip-flops, counters, shift registers and FSMs.",
+  "flashcards": [
+    {
+      "front": "De Morgan",
+      "back": "(A·B)' = A' + B' ; (A + B)' = A'·B'"
+    },
+    {
+      "front": "Universal gates",
+      "back": "NAND and NOR can build any logic function"
+    },
+    {
+      "front": "D flip-flop",
+      "back": "Q takes D on the active clock edge"
+    },
+    {
+      "front": "Mod-N counter",
+      "back": "Needs ⌈log2 N⌉ flip-flops"
+    }
+  ],
+  "topicIds": [
+    "gates-boolean"
+  ]
+}

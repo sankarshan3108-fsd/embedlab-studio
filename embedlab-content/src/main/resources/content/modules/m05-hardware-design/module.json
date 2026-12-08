@@ -1,0 +1,23 @@
+{
+  "id": "m05-hardware-design",
+  "number": 5,
+  "title": "Embedded System Hardware Design",
+  "summary": "Power supplies, MCU support circuits, input/output interfacing, communication interfaces and the calculator toolbox.",
+  "flashcards": [
+    {
+      "front": "7805 minimum input",
+      "back": "≈ 7 V (≈ 2 V dropout)"
+    },
+    {
+      "front": "LM317 output",
+      "back": "Vout = 1.25·(1 + R2/R1) + I_ADJ·R2"
+    },
+    {
+      "front": "Decoupling",
+      "back": "100 nF ceramic at every VCC pin + bulk capacitor"
+    }
+  ],
+  "topicIds": [
+    "led-interfacing"
+  ]
+}

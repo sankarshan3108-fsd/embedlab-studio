@@ -1,0 +1,99 @@
+{
+  "id": "rtos-fundamentals",
+  "title": "RTOS Fundamentals",
+  "summary": "Tasks, task states, scheduling and why an RTOS gives predictable timing.",
+  "tags": [
+    "topic:rtos"
+  ],
+  "objectives": [
+    "Describe task states.",
+    "Contrast round-robin and priority-preemptive scheduling.",
+    "Explain hard vs soft real-time."
+  ],
+  "diagrams": [],
+  "keyPoints": [
+    "Ready/Running/Blocked/Suspended.",
+    "RMS bound for 3 tasks ≈ 0.78.",
+    "EDF is optimal on one CPU (U ≤ 1)."
+  ],
+  "quiz": [
+    {
+      "q": "RMS assigns higher priority to tasks with…",
+      "options": [
+        "longer periods",
+        "shorter periods",
+        "longer execution time",
+        "lower IDs"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "The RMS bound for 2 tasks is about…",
+      "options": [
+        "0.69",
+        "0.78",
+        "0.83",
+        "1.0"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "A task waiting for a semaphore is…",
+      "options": [
+        "Running",
+        "Ready",
+        "Blocked",
+        "Deleted"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "EDF can schedule any task set with utilisation…",
+      "options": [
+        "≤ 0.69",
+        "≤ 0.83",
+        "≤ 1",
+        "≤ 2"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "An airbag controller is a … real-time system.",
+      "options": [
+        "soft",
+        "hard",
+        "non",
+        "batch"
+      ],
+      "answer": 1,
+      "explain": ""
+    }
+  ],
+  "viva": [
+    {
+      "q": "What is context switching?",
+      "a": "Saving the CPU registers and stack pointer of the running task and restoring those of the next task so it continues where it left off."
+    },
+    {
+      "q": "What is priority inversion and a fix?",
+      "a": "A high-priority task blocks on a resource held by a low-priority task, which is itself preempted by medium-priority tasks. Fix: priority inheritance or priority ceiling."
+    }
+  ],
+  "formulas": [
+    {
+      "name": "Utilisation",
+      "expr": "U = Σ Ci / Ti",
+      "note": ""
+    },
+    {
+      "name": "RMS bound",
+      "expr": "U ≤ n(2^(1/n) − 1)",
+      "note": ""
+    }
+  ],
+  "examples": []
+}

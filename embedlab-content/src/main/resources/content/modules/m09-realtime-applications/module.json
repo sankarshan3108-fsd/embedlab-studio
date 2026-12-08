@@ -1,0 +1,23 @@
+{
+  "id": "m09-realtime-applications",
+  "number": 9,
+  "title": "Embedded Applications & Real-Time Systems",
+  "summary": "RTOS fundamentals, scheduling, real-time constraints and case studies.",
+  "flashcards": [
+    {
+      "front": "RMS bound",
+      "back": "U ≤ n(2^(1/n) − 1)"
+    },
+    {
+      "front": "EDF bound",
+      "back": "U ≤ 1"
+    },
+    {
+      "front": "Priority inversion",
+      "back": "A high-priority task waits for a low-priority one holding a resource"
+    }
+  ],
+  "topicIds": [
+    "rtos-fundamentals"
+  ]
+}

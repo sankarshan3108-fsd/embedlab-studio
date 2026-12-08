@@ -1,0 +1,82 @@
+{
+  "id": "using-workspace",
+  "title": "Working in the Practical Workspace",
+  "summary": "How to create, build, run, measure and document any practical your course asks for.",
+  "tags": [],
+  "objectives": [
+    "Create and save a practical file.",
+    "Attach a program to a board.",
+    "Capture graphs and export a lab record."
+  ],
+  "diagrams": [],
+  "keyPoints": [
+    "One practical = one .embl file you own.",
+    "Stimulus scripts make runs repeatable.",
+    "The record builder auto-fills components, connections, program and graphs."
+  ],
+  "quiz": [
+    {
+      "q": "A practical is saved as…",
+      "options": [
+        "a .c file",
+        "a .embl file",
+        "a database row",
+        "a PDF only"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Which tab makes inputs repeatable?",
+      "options": [
+        "Circuit",
+        "Stimulus",
+        "Record",
+        "Graphs"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Which board runs Embedded C in EmbedLab?",
+      "options": [
+        "8051",
+        "RV32I",
+        "VMCU",
+        "None"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "The record PDF is produced from…",
+      "options": [
+        "the Record tab",
+        "the Course page",
+        "Settings",
+        "the Stimulus tab"
+      ],
+      "answer": 0,
+      "explain": ""
+    },
+    {
+      "q": "Results in EmbedLab are…",
+      "options": [
+        "measurements of real chips",
+        "simulated approximations",
+        "random",
+        "copied from datasheets"
+      ],
+      "answer": 1,
+      "explain": ""
+    }
+  ],
+  "viva": [
+    {
+      "q": "Why script stimulus instead of clicking?",
+      "a": "A script reproduces exactly the same inputs at the same times on every run, so measurements and comparisons are repeatable."
+    }
+  ],
+  "formulas": [],
+  "examples": []
+}

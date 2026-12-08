@@ -1,0 +1,23 @@
+{
+  "id": "m04-mcu-architecture",
+  "number": 4,
+  "title": "Microprocessor & Microcontroller Architecture",
+  "summary": "MCU vs MPU, 8051, AVR, PIC, ARM Cortex-M, STM32, Arduino-compatible boards and ESP32.",
+  "flashcards": [
+    {
+      "front": "MCU",
+      "back": "CPU + memory + peripherals on one chip"
+    },
+    {
+      "front": "Harvard architecture",
+      "back": "Separate program and data memories/buses"
+    },
+    {
+      "front": "8051 machine cycle",
+      "back": "12 oscillator periods (classic 8051)"
+    }
+  ],
+  "topicIds": [
+    "intro-embedded"
+  ]
+}

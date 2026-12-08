@@ -1,0 +1,94 @@
+{
+  "id": "intro-embedded",
+  "title": "Introduction to Embedded Systems",
+  "summary": "What an embedded system is, how it differs from a general-purpose computer, and its typical characteristics.",
+  "tags": [
+    "topic:embedded-intro"
+  ],
+  "objectives": [
+    "Define an embedded system.",
+    "List the characteristics of embedded systems.",
+    "Contrast an embedded system with a general-purpose computer."
+  ],
+  "diagrams": [
+    {
+      "title": "Generic embedded system",
+      "caption": "Sensors feed the MCU; the MCU drives actuators and communicates.",
+      "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 220' width='560' height='220' font-family='sans-serif' font-size='12'><defs><marker id='ah' markerWidth='8' markerHeight='8' refX='7' refY='4' orient='auto'><path d='M0,0 L8,4 L0,8 z' fill='currentColor'/></marker></defs><rect x='10' y='80' width='100' height='50' rx='6' fill='none' stroke='currentColor' stroke-width='1.5'/><text x='60.0' y='109.0' text-anchor='middle' fill='currentColor'>Sensors</text><rect x='200' y='70' width='150' height='70' rx='6' fill='none' stroke='currentColor' stroke-width='1.5'/><text x='275.0' y='102.0' text-anchor='middle' fill='currentColor'>MCU</text><text x='275.0' y='116.0' text-anchor='middle' fill='currentColor'>(CPU+Memory+I/O)</text><rect x='440' y='80' width='100' height='50' rx='6' fill='none' stroke='currentColor' stroke-width='1.5'/><text x='490.0' y='109.0' text-anchor='middle' fill='currentColor'>Actuators</text><rect x='200' y='170' width='150' height='40' rx='6' fill='none' stroke='currentColor' stroke-width='1.5'/><text x='275.0' y='194.0' text-anchor='middle' fill='currentColor'>Power supply</text><rect x='200' y='10' width='150' height='40' rx='6' fill='none' stroke='currentColor' stroke-width='1.5'/><text x='275.0' y='34.0' text-anchor='middle' fill='currentColor'>Comms</text><line x1='110' y1='105' x2='198' y2='105' stroke='currentColor' stroke-width='1.5' marker-end='url(#ah)'/><line x1='350' y1='105' x2='438' y2='105' stroke='currentColor' stroke-width='1.5' marker-end='url(#ah)'/><line x1='275' y1='168' x2='275' y2='142' stroke='currentColor' stroke-width='1.5' marker-end='url(#ah)'/><line x1='275' y1='52' x2='275' y2='68' stroke='currentColor' stroke-width='1.5' marker-end='url(#ah)'/></svg>"
+    }
+  ],
+  "keyPoints": [
+    "Embedded = dedicated function inside a larger product.",
+    "Key constraints: real-time, power, cost, size, reliability.",
+    "Firmware often runs bare-metal or on an RTOS."
+  ],
+  "quiz": [
+    {
+      "q": "Which is an embedded system?",
+      "options": [
+        "A desktop PC",
+        "A car's engine control unit",
+        "A web server",
+        "A laptop"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "A hard real-time system…",
+      "options": [
+        "may occasionally miss deadlines",
+        "must never miss deadlines",
+        "has no deadlines",
+        "needs a GPU"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Embedded firmware usually runs on…",
+      "options": [
+        "Windows",
+        "bare metal or an RTOS",
+        "a hypervisor only",
+        "a browser"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Which is NOT a typical embedded constraint?",
+      "options": [
+        "Power",
+        "Cost",
+        "Unlimited memory",
+        "Size"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "A watchdog timer is used to…",
+      "options": [
+        "measure temperature",
+        "recover from software hangs",
+        "generate PWM",
+        "store data"
+      ],
+      "answer": 1,
+      "explain": ""
+    }
+  ],
+  "viva": [
+    {
+      "q": "Define an embedded system.",
+      "a": "A special-purpose computer system built into a larger device to perform a dedicated function, usually under real-time, power, size and cost constraints."
+    },
+    {
+      "q": "Give three differences between embedded and general-purpose computers.",
+      "a": "Dedicated vs multi-purpose function; constrained vs abundant resources; deterministic real-time behaviour vs best-effort scheduling."
+    }
+  ],
+  "formulas": [],
+  "examples": []
+}

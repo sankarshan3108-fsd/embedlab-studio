@@ -1,0 +1,10 @@
+{
+  "id": "m10-practical-lab",
+  "number": 10,
+  "title": "Practical Embedded Systems Laboratory",
+  "summary": "Delivered through the open Practical Workspace: create your own practicals, build, run, measure and record.",
+  "flashcards": [],
+  "topicIds": [
+    "using-workspace"
+  ]
+}

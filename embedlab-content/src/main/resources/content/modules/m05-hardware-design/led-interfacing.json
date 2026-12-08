@@ -1,0 +1,131 @@
+{
+  "id": "led-interfacing",
+  "title": "Interfacing an LED to a GPIO Pin",
+  "summary": "Choosing the series resistor, sourcing vs sinking, and staying within GPIO current limits.",
+  "tags": [
+    "component:LED"
+  ],
+  "objectives": [
+    "Calculate an LED series resistor.",
+    "Explain current sourcing and sinking.",
+    "Check GPIO current limits."
+  ],
+  "diagrams": [],
+  "keyPoints": [
+    "R = (Vs − Vf)/If.",
+    "Active-high = sourcing, active-low = sinking.",
+    "Respect per-pin and per-package current limits."
+  ],
+  "quiz": [
+    {
+      "q": "Vs = 5 V, Vf = 2 V, If = 15 mA → R =",
+      "options": [
+        "100 Ω",
+        "200 Ω",
+        "330 Ω",
+        "1 kΩ"
+      ],
+      "answer": 1,
+      "explain": "3/0.015 = 200 Ω"
+    },
+    {
+      "q": "In a sinking connection the LED lights when the pin is…",
+      "options": [
+        "HIGH",
+        "LOW",
+        "floating",
+        "PWM only"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Typical red LED Vf is about…",
+      "options": [
+        "0.3 V",
+        "0.7 V",
+        "1.9 V",
+        "3.3 V"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "A 200 mA lamp should be driven…",
+      "options": [
+        "directly from a GPIO",
+        "through a transistor/MOSFET switch",
+        "through a 1 MΩ resistor",
+        "from the ADC pin"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Brightness of an LED is mainly set by…",
+      "options": [
+        "voltage",
+        "current",
+        "frequency",
+        "resistance of the wire"
+      ],
+      "answer": 1,
+      "explain": ""
+    }
+  ],
+  "viva": [
+    {
+      "q": "Why does an LED need a resistor?",
+      "a": "To limit current: an LED's I–V curve is exponential, so a small voltage change gives a huge current change."
+    },
+    {
+      "q": "What is the difference between sourcing and sinking?",
+      "a": "Sourcing: the pin supplies current to the load (ON when HIGH). Sinking: the pin absorbs current from a load tied to VCC (ON when LOW)."
+    }
+  ],
+  "formulas": [
+    {
+      "name": "LED resistor",
+      "expr": "R = (Vs − Vf) / If",
+      "note": ""
+    }
+  ],
+  "examples": [],
+  "workedExample": {
+    "problem": "Find R for a yellow-green LED (Vf = 2.1 V, 10 mA) on a 3.3 V pin.",
+    "solution": "R = (3.3 − 2.1)/0.010 = **120 Ω** (E12 value 120 Ω)."
+  },
+  "tryIt": {
+    "title": "LED on a VMCU pin",
+    "hint": "Write a blink program on the Code tab.",
+    "boards": [
+      "VMCU"
+    ],
+    "components": [
+      {
+        "type": "RESISTOR",
+        "id": "R1",
+        "x": 420,
+        "y": 120,
+        "props": {
+          "resistance": "220"
+        }
+      },
+      {
+        "type": "LED",
+        "id": "D1",
+        "x": 540,
+        "y": 160,
+        "props": {}
+      },
+      {
+        "type": "GROUND",
+        "id": "GND1",
+        "x": 540,
+        "y": 300,
+        "props": {}
+      }
+    ],
+    "code": []
+  }
+}

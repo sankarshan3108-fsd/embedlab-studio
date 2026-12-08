@@ -1,0 +1,97 @@
+{
+  "id": "performance",
+  "title": "CPU Performance Equation",
+  "summary": "Instruction count, CPI and clock rate — the three factors of execution time.",
+  "tags": [],
+  "objectives": [
+    "State the CPU performance equation.",
+    "Compute CPI from cycle and instruction counts.",
+    "Compare two programs or processors fairly."
+  ],
+  "diagrams": [],
+  "keyPoints": [
+    "Time = IC × CPI / f.",
+    "Compare execution time, not a single factor.",
+    "CPI is an average over the instruction mix."
+  ],
+  "quiz": [
+    {
+      "q": "A program runs 2 million instructions with CPI 1.5 at 100 MHz. Time =",
+      "options": [
+        "15 ms",
+        "30 ms",
+        "3 ms",
+        "1.5 ms"
+      ],
+      "answer": 1,
+      "explain": "2e6 × 1.5 / 1e8 = 0.03 s"
+    },
+    {
+      "q": "CPI is…",
+      "options": [
+        "clock rate",
+        "instructions per second",
+        "average cycles per instruction",
+        "cache hit rate"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "Which factor does the compiler mainly affect?",
+      "options": [
+        "Clock rate",
+        "Instruction count",
+        "Transistor size",
+        "Supply voltage"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "1200 cycles for 800 instructions gives CPI =",
+      "options": [
+        "0.67",
+        "1.5",
+        "2",
+        "400"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "Halving CPI with the same IC and clock…",
+      "options": [
+        "doubles time",
+        "halves time",
+        "no change",
+        "quadruples time"
+      ],
+      "answer": 1,
+      "explain": ""
+    }
+  ],
+  "viva": [
+    {
+      "q": "State the CPU performance equation.",
+      "a": "CPU time = instruction count × CPI × clock cycle time."
+    },
+    {
+      "q": "Why is MIPS a misleading metric?",
+      "a": "It ignores how much work each instruction does; an ISA with simpler instructions can have higher MIPS but take longer for the same task."
+    }
+  ],
+  "formulas": [
+    {
+      "name": "CPU time",
+      "expr": "T = IC × CPI / f",
+      "note": ""
+    },
+    {
+      "name": "CPI",
+      "expr": "CPI = cycles / instructions",
+      "note": ""
+    }
+  ],
+  "examples": []
+}

@@ -1,0 +1,97 @@
+{
+  "id": "gates-boolean",
+  "title": "Logic Gates and Boolean Algebra",
+  "summary": "The basic gates, their truth tables, and the algebra used to simplify logic.",
+  "tags": [],
+  "objectives": [
+    "Write truth tables for NOT, AND, OR, NAND, NOR, XOR, XNOR.",
+    "Apply Boolean identities and De Morgan's theorems.",
+    "Implement any function using only NAND gates."
+  ],
+  "diagrams": [],
+  "keyPoints": [
+    "NAND and NOR are universal.",
+    "De Morgan: break the bar, change the sign.",
+    "Bitwise C operators are gates applied in parallel to every bit."
+  ],
+  "quiz": [
+    {
+      "q": "Output of NAND when both inputs are 1:",
+      "options": [
+        "0",
+        "1",
+        "X",
+        "Z"
+      ],
+      "answer": 0,
+      "explain": ""
+    },
+    {
+      "q": "(A + B)' equals…",
+      "options": [
+        "A' + B'",
+        "A'·B'",
+        "A·B",
+        "A ⊕ B"
+      ],
+      "answer": 1,
+      "explain": ""
+    },
+    {
+      "q": "A + AB simplifies to…",
+      "options": [
+        "B",
+        "AB",
+        "A",
+        "1"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "Which gate outputs 1 when inputs differ?",
+      "options": [
+        "AND",
+        "XNOR",
+        "XOR",
+        "NOR"
+      ],
+      "answer": 2,
+      "explain": ""
+    },
+    {
+      "q": "The C operator equivalent of XOR is…",
+      "options": [
+        "|",
+        "&",
+        "^",
+        "~"
+      ],
+      "answer": 2,
+      "explain": ""
+    }
+  ],
+  "viva": [
+    {
+      "q": "Why are NAND gates called universal?",
+      "a": "Any Boolean function can be built using only NAND gates: NOT = NAND with tied inputs, AND = NAND + NOT, OR = NAND of inverted inputs."
+    },
+    {
+      "q": "State De Morgan's theorems.",
+      "a": "(A·B)' = A' + B' and (A + B)' = A'·B'."
+    }
+  ],
+  "formulas": [
+    {
+      "name": "De Morgan 1",
+      "expr": "(A·B)' = A' + B'",
+      "note": ""
+    },
+    {
+      "name": "De Morgan 2",
+      "expr": "(A + B)' = A'·B'",
+      "note": ""
+    }
+  ],
+  "examples": []
+}

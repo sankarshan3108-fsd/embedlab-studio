@@ -1,0 +1,43 @@
+{
+  "id": "m01-fundamentals",
+  "number": 1,
+  "title": "Electrical & Electronic Fundamentals",
+  "summary": "Ohm's and Kirchhoff's laws, R/C/L, diodes, BJTs, MOSFETs, power and units.",
+  "flashcards": [
+    {
+      "front": "Ohm's law",
+      "back": "V = I·R"
+    },
+    {
+      "front": "KCL",
+      "back": "Sum of currents into a node = 0"
+    },
+    {
+      "front": "KVL",
+      "back": "Sum of voltages around a closed loop = 0"
+    },
+    {
+      "front": "Power in a resistor",
+      "back": "P = V·I = I²R = V²/R"
+    },
+    {
+      "front": "RC time constant",
+      "back": "τ = R·C; 63.2 % after one τ"
+    },
+    {
+      "front": "Silicon diode Vf",
+      "back": "≈ 0.6–0.7 V"
+    },
+    {
+      "front": "BJT saturation rule",
+      "back": "Drive I_B ≥ I_C/β_forced with β_forced ≈ 10–20"
+    },
+    {
+      "front": "Logic-level MOSFET",
+      "back": "R_DS(on) specified at V_GS = 4.5 V (or 2.5 V)"
+    }
+  ],
+  "topicIds": [
+    "ohm-kirchhoff"
+  ]
+}
