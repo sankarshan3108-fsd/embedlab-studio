@@ -50,12 +50,14 @@ public final class PracticalContext {
 
     void start() {
         window.simControls().setHandler(sim);
+        sim.refreshDock();
     }
 
     void dispose() {
         sim.dispose();
         if (window.simControls().handler() == sim) window.simControls().setHandler(null);
         window.simControls().simTimeProperty().set(0);
+        window.dock().updateContext(com.embedlab.app.ui.Dock.Context.NONE);
         disposers.forEach(Runnable::run);
     }
 }

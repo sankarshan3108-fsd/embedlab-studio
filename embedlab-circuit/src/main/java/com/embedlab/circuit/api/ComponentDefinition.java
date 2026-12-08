@@ -72,5 +72,13 @@ public interface ComponentDefinition {
      */
     default String globalNet(PlacedComponent pc, String pin) { return null; }
 
+    /** Capability tags used by the UI, e.g. {@link #CAP_SERIAL} or {@link #CAP_PROGRAMMABLE}. */
+    default java.util.Set<String> capabilities() { return java.util.Set.of(); }
+
+    /** The part produces/consumes UART text that the Serial Monitor can show. */
+    String CAP_SERIAL = "serial";
+    /** The part runs a program (has a Program property, registers and memory). */
+    String CAP_PROGRAMMABLE = "programmable";
+
     record Bounds(int x, int y, int w, int h) {}
 }

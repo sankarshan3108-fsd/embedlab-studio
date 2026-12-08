@@ -85,6 +85,32 @@ class Phase2AcceptanceTest {
         }
     }
 
+    /** The circuit a student tested by hand: 5 V → push-button (default NO) → 220 Ω → red LED → GND = 13.9 mA. */
+    @Test void pushButtonLedMatchesManualTest() throws Exception {
+        Practical p = new Practical();
+        p.title = "LED with push-button";
+        Schematic s = p.schematic;
+        s.components.add(comp("V1", "DC_SUPPLY", 0, 0, "voltage", "5"));
+        s.components.add(comp("B1", "PUSH_BUTTON", 100, -40));          // no contact property: default applies
+        s.components.add(comp("R1", "RESISTOR", 220, -40, "resistance", "220"));
+        s.components.add(comp("D1", "LED", 340, -40, "color", "red"));
+        s.components.add(comp("GND1", "GROUND", 0, 80));
+        wire(s, "V1", "+", "B1", "1");
+        wire(s, "B1", "2", "R1", "1");
+        wire(s, "R1", "2", "D1", "A");
+        wire(s, "D1", "K", "GND1", "GND");
+        wire(s, "V1", "-", "GND1", "GND");
+        PracticalIO.save(p, Path.of("target", "test-practicals", "led-button.embl"), null);
+
+        var engine = new com.embedlab.circuit.sim.CircuitEngine(PracticalIO.load(Path.of("target", "test-practicals", "led-button.embl")).practical().schematic, reg);
+        engine.advanceTo(SimTime.MS);
+        assertEquals(0.0, ((LedState) engine.model("D1")).averageCurrent(engine.now()), 1e-6, "released: LED off");
+        engine.press("B1", true);
+        engine.advanceTo(300 * SimTime.MS);
+        // (5 − 1.8) / (220 + 10 + 0.01 + 0.05) = 13.9 mA
+        assertEquals(13.9e-3, ((LedState) engine.model("D1")).averageCurrent(engine.now()), 0.05e-3);
+    }
+
     private static void waitFor(SimulationRunner r, long simNs) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 5000;
         while (r.simTime() < simNs && System.currentTimeMillis() < deadline) Thread.sleep(5);

@@ -94,6 +94,7 @@ public final class SimulationController implements SimControls.Handler {
                 "Started. SIMULATED — not real hardware. " + CircuitEngine.MODEL_NOTE);
         timer.start();
         activeListeners.forEach(l -> l.accept(true));
+        refreshDock();
     }
 
     @Override public void run() {
@@ -124,6 +125,7 @@ public final class SimulationController implements SimControls.Handler {
         pc.window().simControls().runningProperty().set(false);
         pc.window().simControls().simTimeProperty().set(0);
         activeListeners.forEach(l -> l.accept(false));
+        refreshDock();
         frameListeners.forEach(Runnable::run);
     }
 
@@ -138,6 +140,19 @@ public final class SimulationController implements SimControls.Handler {
             reset();
             pc.app().console(AppContext.ConsoleLevel.INFO, "Simulation", "The circuit was edited, so the simulation was reset.");
         }
+        refreshDock();
+    }
+
+    /** Tell the bottom dock which serial/programmable devices exist so empty tabs explain themselves. */
+    public void refreshDock() {
+        List<String> serial = new java.util.ArrayList<>(), boards = new java.util.ArrayList<>();
+        for (var c : pc.practical().schematic.components) {
+            pc.registry().find(c.type).ifPresent(d -> {
+                if (d.capabilities().contains(com.embedlab.circuit.api.ComponentDefinition.CAP_SERIAL)) serial.add(c.id);
+                if (d.capabilities().contains(com.embedlab.circuit.api.ComponentDefinition.CAP_PROGRAMMABLE)) boards.add(c.id);
+            });
+        }
+        pc.window().dock().updateContext(new com.embedlab.app.ui.Dock.Context(true, runner != null, serial, boards));
     }
 
     private void frame() {

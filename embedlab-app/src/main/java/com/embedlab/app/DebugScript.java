@@ -76,6 +76,11 @@ public final class DebugScript {
                         wv.practicalView().context().sim().post(e -> { e.press(arg, true); e.press(arg, false); });
                     }
                 }
+                case "select" -> {
+                    var wv = (WorkspaceView) window.view(MainWindow.Nav.WORKSPACE);
+                    if (wv.practicalView() != null) wv.practicalView().context().focusComponent(arg);
+                }
+                case "dock" -> window.showDock(arg);
                 case "run" -> window.simControls().run();
                 case "pause" -> window.simControls().pause();
                 case "shot" -> shot(arg);

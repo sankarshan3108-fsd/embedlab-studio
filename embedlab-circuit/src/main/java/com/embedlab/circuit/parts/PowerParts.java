@@ -171,6 +171,8 @@ public final class PowerParts {
         @Override public void commit(SolutionView sol, long t) {
             vout = sol.v("+") - sol.v("-");
             current = cc ? limit : (v - vout) / R;
+            // sub-nanoamp values are model leakage (open switches, off diodes), not a real load current
+            if (Math.abs(current) < 1e-9) current = 0;
             if (cc && !warnedCc) {
                 warnings.add(id + " is current-limiting at " + Units.format(limit, "A")
                         + " — the load is drawing too much (possible short circuit).");

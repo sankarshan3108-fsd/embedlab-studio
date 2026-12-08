@@ -68,10 +68,49 @@ public final class Dock {
         consolePane.setTop(new HBox(6, sp, clear));
         add(CONSOLE, consolePane);
         for (String n : new String[]{SERIAL, LOGIC, SCOPE, PLOTS, REGISTERS, MEMORY}) {
-            Label l = new Label("Open a practical and press Run ▶ to use the " + n + ".");
+            Label l = new Label();
             l.getStyleClass().add("muted");
+            l.setWrapText(true);
+            l.setMaxWidth(640);
+            l.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+            placeholders.put(n, l);
             add(n, new StackPane(l));
         }
+        updateContext(Context.NONE);
+    }
+
+    /** What the dock needs to know to explain an empty tab. */
+    public record Context(boolean practicalOpen, boolean simulating, java.util.List<String> serialDevices,
+                          java.util.List<String> programmableBoards) {
+        public static final Context NONE = new Context(false, false, java.util.List.of(), java.util.List.of());
+    }
+
+    private final Map<String, Label> placeholders = new LinkedHashMap<>();
+
+    /** Refresh the explanatory text of tabs that have no live content yet. */
+    public void updateContext(Context c) {
+        runFx(() -> placeholders.forEach((name, label) -> label.setText(placeholderText(name, c))));
+    }
+
+    static String placeholderText(String tab, Context c) {
+        if (!c.practicalOpen()) return "Open or create a practical to use the " + tab + ".";
+        return switch (tab) {
+            case SERIAL -> c.serialDevices().isEmpty()
+                    ? "No board with UART/Serial is in this circuit, so there is nothing to show here.\n"
+                    + "Add a VMCU, 8051 or RV32I board (or a USB-UART bridge) and print with Serial / UART in its "
+                    + "program — the text appears in this monitor."
+                    : c.simulating() ? "Waiting for serial output from " + String.join(", ", c.serialDevices()) + "…"
+                    : "Press Run ▶ to see serial output from " + String.join(", ", c.serialDevices()) + ".";
+            case REGISTERS, MEMORY -> c.programmableBoards().isEmpty()
+                    ? "No programmable board (VMCU, 8051 or RV32I) is in this circuit.\n"
+                    + "The " + tab.toLowerCase() + " view shows the board's internals while its program runs."
+                    : c.simulating() ? "Showing " + String.join(", ", c.programmableBoards()) + "…"
+                    : "Press Run ▶ or Step ⏭ to inspect " + String.join(", ", c.programmableBoards()) + ".";
+            default -> "The " + tab + " is not available in this version yet.\n"
+                    + (c.simulating() ? "Meanwhile, hover over a wire or pin, or place a Probe, Voltmeter or Multimeter on the "
+                    + "circuit to read live voltages." : "Meanwhile, place a Probe, Voltmeter or Multimeter on the circuit and "
+                    + "press Run ▶ to read live voltages.");
+        };
     }
 
     private void add(String name, Node content) {
@@ -80,9 +119,13 @@ public final class Dock {
         tabs.getTabs().add(t);
     }
 
+    /** Replace a tab's placeholder with live content (its placeholder text is no longer updated). */
     public void setContent(String name, Node content) {
         Tab t = byName.get(name);
-        if (t != null) t.setContent(content);
+        if (t != null) {
+            t.setContent(content);
+            placeholders.remove(name);
+        }
     }
 
     public void select(String name) {

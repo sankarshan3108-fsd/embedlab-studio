@@ -132,28 +132,20 @@ final class PropertiesPanel extends ScrollPane {
         sum.getStyleClass().add("muted");
         box.getChildren().add(sum);
 
-        GridPane g = new GridPane();
-        g.setHgap(8);
-        g.setVgap(6);
-        int row = 0;
+        // Each property: label on its own line, editor at full panel width, so values are never clipped.
+        VBox fields = new VBox(8);
         TextField idField = new TextField(c.id);
         idField.setTooltip(new Tooltip("Reference designator (unique name), e.g. R1, D2, U1."));
         Label idErr = new Label();
         idErr.getStyleClass().add("erc-warning");
         idField.setOnAction(e -> rename(c, idField, idErr));
         idField.focusedProperty().addListener((o, a, f) -> { if (!f) rename(c, idField, idErr); });
-        g.addRow(row++, new Label("Name"), idField);
-        g.add(idErr, 1, row++);
+        fields.getChildren().add(field("Name", null, idField, idErr));
         for (PropertyDef p : d.properties()) {
-            Label l = new Label(p.label() + (p.unit().isBlank() ? "" : " (" + p.unit() + ")"));
-            l.setWrapText(true);
-            l.setMaxWidth(110);
-            if (!p.help().isBlank()) l.setTooltip(new Tooltip(p.help()));
-            Node editor = editor(c, p);
-            g.addRow(row++, l, editor);
-            GridPane.setHgrow(editor, Priority.ALWAYS);
+            String label = p.label() + (p.unit().isBlank() ? "" : " (" + p.unit() + ")");
+            fields.getChildren().add(field(label, p.help(), editor(c, p)));
         }
-        box.getChildren().add(g);
+        box.getChildren().add(fields);
 
         // context hint: LED resistor calculator
         if (c.type.equals("LED")) box.getChildren().add(ledCalculator(c));
@@ -173,6 +165,25 @@ final class PropertiesPanel extends ScrollPane {
         });
         box.getChildren().add(learn);
         box.getChildren().add(datasheet(d.datasheet()));
+    }
+
+    /** A labelled property row: caption above, editor stretched to the full width. */
+    private static Node field(String caption, String help, Node... editors) {
+        Label l = new Label(caption);
+        l.setWrapText(true);
+        l.setStyle("-fx-font-weight: bold; -fx-font-size: 0.92em;");
+        if (help != null && !help.isBlank()) {
+            Tooltip tip = new Tooltip(help);
+            tip.setWrapText(true);
+            tip.setMaxWidth(340);
+            l.setTooltip(tip);
+        }
+        VBox v = new VBox(3, l);
+        for (Node e : editors) {
+            if (e instanceof Region r) r.setMaxWidth(Double.MAX_VALUE);
+            v.getChildren().add(e);
+        }
+        return v;
     }
 
     private void rename(PlacedComponent c, TextField f, Label err) {
