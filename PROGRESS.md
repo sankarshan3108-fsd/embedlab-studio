@@ -34,6 +34,32 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 - Character literals are `int` (C) but print as characters in `Serial.print(' ')` (Arduino behaviour).
 
 ## In progress / Next
+**Phase 3 committed as `16c0d4b`.** Phase 4 started: design fixed, NO Phase 4 code written yet (working tree clean).
+Resume at step 4.1.
+
+### Phase 4 plan (decided)
+4.1 VMCU peripherals (`Vmcu.java`): generalise `advanceTo`/`nextPeripheralEventCycle` to a `Periph` interface
+    (Timer, Adc, Uart×2). Registers:
+    - ADC @0x40012000: ADC_CTRL (EN b0, START b1 self-clear, CONT b2, EOCIE b3, CH b4-6, VREF b8: 0=VDD 1=2.5 V),
+      ADC_STAT (EOC b0 W1C, BUSY b1), ADC_DATA (12-bit). Channels CH0-3=PA0-PA3, CH4-7=PC0-PC3.
+      Conversion = 14 ADC clocks at f/8 = 112 CPU cycles; sample pin voltage at START (store pinVolts[] in sampleInput).
+    - DAC @0x40007400: DAC_CTRL (EN), DAC_DATA (10-bit) → PA4 analog drive (100 Ω).
+    - UART0 @0x40011000 (TX PA9, RX PA10), UART1 @0x40004400 (TX PB6, RX PB7): BAUD (divisor, baud = f/(16(BAUD+1)),
+      bit = 16(BAUD+1) cycles), CTRL (EN, TXEN, RXEN, RXIE, TXIE), STAT (TXE, TC, RXNE, ORE W1C, FE W1C), DATA,
+      FIFO (RX count b0-4, TX count b8-12). 16-byte FIFOs, 8N1 bit-level TX waveform on the pin (events per bit),
+      RX bit decoder on RX pin edges + injected bytes from SerialHub spaced one frame apart. IRQs UART0/UART1.
+      Listener `onTx(port, byte, cycle)` → board → SerialHub (replace Interpreter.output / SerialRx).
+4.2 HAL: Serial via UART registers (auto-begin 9600 with warning), printf→UART0, analogRead (A0-A7 macros,
+    analogReadResolution), analogWrite on PA4 → DAC. Update InterpreterTest printf test to capture via UART listener.
+4.3 Sensors (circuit parts): LDR, NTC, LM35, PIR, HC-SR04 (echo = 2d/343, 10 µs trigger), IR obstacle, Hall, reed,
+    rotary encoder, analog voltage source.
+4.4 `embedlab-instruments`: SignalRecorder, decoders (UART/SPI/I2C/CAN/pulse width), measurements
+    (freq/duty/Vpp/Vavg/Vrms/rise), CSV+SVG graph export, sweep generator, timing-diagram model.
+4.5 App: Logic analyzer, Oscilloscope, Serial Monitor (baud mismatch garbles), Serial Plotter, Plots (XY),
+    Graphs tab (edit/export/add to record), Instruments tab (channel setup, sweep, event timeline, timing diagrams).
+4.6 Tests (timer/PWM/ADC/UART frame bits), mvn clean verify, commit "Phase 4 complete".
+
+### Later phases
 - Phase 4: instruments & graphs (logic analyzer, scope, serial monitor/plotter, plots, sweep, timing diagrams,
   exports), ADC/DAC/PWM/UART peripherals in VMCU, sensors (LDR, NTC, LM35, HC-SR04, PIR, IR, Hall, reed, encoder,
   analog source), Graphs tab, event timeline.
