@@ -2,6 +2,7 @@ package com.embedlab.app;
 
 import com.embedlab.app.session.PracticalSession;
 import com.embedlab.assess.progress.ProgressStore;
+import com.embedlab.circuit.registry.ComponentRegistry;
 import com.embedlab.content.ContentRepository;
 import com.embedlab.workspace.io.RecentFiles;
 import com.embedlab.workspace.io.RecoveryStore;
@@ -29,6 +30,7 @@ public final class AppContext {
     private final ProgressStore progress;
     private final RecentFiles recent;
     private final RecoveryStore recovery;
+    private final ComponentRegistry registry;
     private final ObjectProperty<PracticalSession> session = new SimpleObjectProperty<>();
     private final List<Consumer<ConsoleMessage>> consoleListeners = new CopyOnWriteArrayList<>();
 
@@ -39,6 +41,7 @@ public final class AppContext {
         this.progress = new ProgressStore();
         this.recent = new RecentFiles();
         this.recovery = new RecoveryStore();
+        this.registry = ComponentRegistry.loadDefault();
         for (String problem : content.problems()) console(ConsoleLevel.WARN, "Content", problem);
     }
 
@@ -51,6 +54,7 @@ public final class AppContext {
     public ProgressStore progress() { return progress; }
     public RecentFiles recent() { return recent; }
     public RecoveryStore recovery() { return recovery; }
+    public ComponentRegistry registry() { return registry; }
 
     public ObjectProperty<PracticalSession> sessionProperty() { return session; }
     public PracticalSession session() { return session.get(); }

@@ -70,6 +70,12 @@ public final class DebugScript {
                     ctx.settings().theme = arg;
                     window.refreshTheme();
                 }
+                case "press" -> {
+                    var wv = (WorkspaceView) window.view(MainWindow.Nav.WORKSPACE);
+                    if (wv.practicalView() != null) {
+                        wv.practicalView().context().sim().post(e -> { e.press(arg, true); e.press(arg, false); });
+                    }
+                }
                 case "run" -> window.simControls().run();
                 case "pause" -> window.simControls().pause();
                 case "shot" -> shot(arg);

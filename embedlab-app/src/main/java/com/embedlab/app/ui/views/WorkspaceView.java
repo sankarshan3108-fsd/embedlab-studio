@@ -40,12 +40,16 @@ public final class WorkspaceView implements View {
     public WorkspaceView(AppContext ctx, MainWindow window) {
         this.ctx = ctx;
         this.window = window;
-        ctx.sessionProperty().addListener((o, a, b) -> {
-            if (practicalView != null) practicalView.dispose();
-            practicalView = b == null ? null : new PracticalView(ctx, window, b);
-            if (practicalView != null && pendingTab != null) practicalView.showTab(pendingTab);
-            refresh();
-        });
+        ctx.sessionProperty().addListener((o, a, b) -> sessionChanged(b));
+        // a practical may already be open (opened from Home, a file argument, or crash recovery)
+        if (ctx.session() != null) sessionChanged(ctx.session());
+    }
+
+    private void sessionChanged(PracticalSession b) {
+        if (practicalView != null) practicalView.dispose();
+        practicalView = b == null ? null : new PracticalView(ctx, window, b);
+        if (practicalView != null && pendingTab != null) practicalView.showTab(pendingTab);
+        refresh();
     }
 
     @Override public Node node() { return root; }

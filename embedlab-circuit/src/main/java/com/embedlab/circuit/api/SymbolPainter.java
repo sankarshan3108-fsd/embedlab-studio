@@ -38,6 +38,7 @@ public interface SymbolPainter {
     void pop();
     void translate(double dx, double dy);
     void rotate(double degrees);
+    void scale(double sx, double sy);
 
     // ---------------------------------------------------------------- convenience
 
