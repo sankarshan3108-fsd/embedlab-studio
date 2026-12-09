@@ -37,7 +37,8 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 
 ## In progress / Next
 **Phase 3 committed as `16c0d4b`.** Phase 4 in progress: 4.1 VMCU ADC/DAC/UART DONE (AnalogUartTest), 4.2 HAL Serial/printf via UART, analogRead/analogReadResolution/analogReference, analogWrite(PA4) → DAC DONE.
-4.3 sensors DONE (SensorTest, SensorBoardTest; pulseIn builtin; fixed board pin-change timing bug: apply pending pin change and solve BEFORE running the CPU further). Resume at step 4.4 (instruments core).
+4.3 sensors DONE (SensorTest, SensorBoardTest; pulseIn builtin; fixed board pin-change timing bug: apply pending pin change and solve BEFORE running the CPU further).
+4.4 instruments core DONE: Trace, SignalRecorder, Measurements (Vpp/avg/rms/freq/duty/rise), Decoders (UART, SPI modes 0–3, I2C, pulse widths), GraphExport (CSV, SVG), TimingDiagram (UART frame, SPI byte, I2C write, PWM), SweepRunner (workspace; one fresh simulation per point). Resume at step 4.5 (app instrument UI).
 
 ### Phase 4 plan (decided)
 4.1 VMCU peripherals (`Vmcu.java`): generalise `advanceTo`/`nextPeripheralEventCycle` to a `Periph` interface
