@@ -260,9 +260,37 @@ class InterpreterTest {
                 void loop() { }
                 """);
         StringBuilder out = new StringBuilder();
-        r.interpreter().setOutput(0, out::append);
-        runFor(r, 200_000);
+        r.mcu().setUartListener((port, v, c) -> { if (port == 0) out.append((char) v); });
+        runFor(r, 1_500_000);   // ~39 characters × 10 bits at 9600 baud ≈ 41 ms
         assertEquals("x=42 hex=00FF f=3.14 s=ok\n10 FF 2.50\r\n", out.toString());
+    }
+
+    @Test void analogReadAndSerialTiming() throws Exception {
+        ProgramRunner r = start("""
+                #include <Arduino.h>
+                int raw, raw10;
+                unsigned long t0, t1;
+                void setup() {
+                    Serial.begin(9600);
+                    raw = analogRead(A0);
+                    analogReadResolution(10);
+                    raw10 = analogRead(A0);
+                    t0 = micros();
+                    Serial.print("0123456789012345678901234");   /* 25 chars: FIFO holds 16, so it waits */
+                    t1 = micros();
+                    analogWrite(PA4, 128);
+                }
+                void loop() { }
+                """);
+        r.mcu().sampleInput(0, 2.475, false);                 // PA0 = 3/4 of 3.3 V
+        runFor(r, 400_000);
+        assertNull(r.fault(), () -> r.fault().toString());
+        assertEquals(3072, global(r, "raw"));                 // floor(2.475 / 3.3 × 4096)
+        assertEquals(768, global(r, "raw10"));
+        long waitedUs = global(r, "t1") - global(r, "t0");
+        // 25 − 16 = 9 bytes must leave the FIFO first: ≈ 9 frames × 1.04 ms
+        assertTrue(waitedUs > 8_000 && waitedUs < 11_000, "blocking time " + waitedUs + " µs");
+        assertEquals(512, reg(r, "DAC_DATA"));
     }
 
     // ------------------------------------------------------------------ debugger

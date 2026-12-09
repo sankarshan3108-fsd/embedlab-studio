@@ -29,6 +29,4 @@ public interface Runtime {
     /** A runtime warning shown in the console (once per message). */
     void warn(String message);
 
-    /** Write text produced by the program (Serial/printf) to the given port (0 = UART0). */
-    void output(int port, String text);
 }

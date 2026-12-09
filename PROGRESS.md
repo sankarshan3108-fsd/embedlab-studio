@@ -34,8 +34,8 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 - Character literals are `int` (C) but print as characters in `Serial.print(' ')` (Arduino behaviour).
 
 ## In progress / Next
-**Phase 3 committed as `16c0d4b`.** Phase 4 started: design fixed, NO Phase 4 code written yet (working tree clean).
-Resume at step 4.1.
+**Phase 3 committed as `16c0d4b`.** Phase 4 in progress: 4.1 VMCU ADC/DAC/UART DONE (AnalogUartTest), 4.2 HAL Serial/printf via UART, analogRead/analogReadResolution/analogReference, analogWrite(PA4) → DAC DONE.
+Resume at step 4.3 (sensors).
 
 ### Phase 4 plan (decided)
 4.1 VMCU peripherals (`Vmcu.java`): generalise `advanceTo`/`nextPeripheralEventCycle` to a `Periph` interface

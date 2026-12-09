@@ -68,14 +68,14 @@ public final class VmcuBoardModel implements ComponentModel {
             for (Diagnostic d : program.warnings()) report(d.file(), d.line(), false, id + ": " + d.message(), d.hint());
             runner = new ProgramRunner(program, mcu);
             SerialHub hub = ctx == null ? null : ctx.service(SerialHub.class);
-            for (int port = 0; port < 2; port++) {
-                int p = port;
-                runner.interpreter().setOutput(port, text -> {
-                    if (hub != null) hub.transmit(mcu.timeNs(), id, p, text);
-                    else consoleLines(p, text);
-                });
-            }
-            if (hub != null) hub.registerReceiver(id, (port, text) -> runner.interpreter().state(VmcuHal.SerialRx.class).receive(port, text));
+            mcu.setUartListener((port, value, cycle) -> {
+                String text = String.valueOf((char) value);
+                if (hub != null) hub.transmit(mcu.cyclesToNs(cycle), id, port, text);
+                else consoleLines(port, text);
+            });
+            // text typed in the Serial Monitor / sent by a stimulus arrives at the UART receiver (simulation thread)
+            if (hub != null) hub.registerReceiver(id, (port, text) ->
+                    mcu.uartReceive(port, text.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
             mcu.log().add(0, id, SimEvent.Kind.RESET, "Reset; running " + programFile);
         } catch (CompileException e) {
             buildError = "Build failed";

@@ -31,7 +31,7 @@ public final class VmcuHal {
     public static final class State {
         final Ast.Function[] handlers = new Ast.Function[16];
         Random random = new Random(1);
-        long serialBaud;
+        int adcBits = 12;
         boolean dispatcherInstalled;
     }
 
@@ -57,6 +57,7 @@ public final class VmcuHal {
         timing(b);
         interrupts(b);
         pwm(b);
+        analog(b);
         mathAndUtil(b);
         text(b);
         unsupported(b);
@@ -193,6 +194,11 @@ public final class VmcuHal {
                 (rt, a) -> {
                     int pin = checkPin(rt, a[0].i, "analogWrite");
                     long duty = Math.max(0, Math.min(255, a[1].i));
+                    if (pin == Vmcu.DAC_PIN) {             // PA4 has a real DAC: 0–255 → DAC_DATA 0–1020
+                        rt.store(reg("DAC_DATA"), 4, duty * 4);
+                        rt.store(reg("DAC_CTRL"), 4, 1);
+                        return Val.VOID;
+                    }
                     int tim = -1;
                     for (int t = 0; t < 4; t++) if (Vmcu.TIMER_PIN[t] == pin) tim = t;
                     if (tim < 0) {
@@ -288,24 +294,55 @@ public final class VmcuHal {
         });
     }
 
-    // ------------------------------------------------------------------ text output (printf / Serial)
+    // ------------------------------------------------------------------ text output (printf / Serial via the UARTs)
+
+    /** Configure a UART like Serial.begin(baud): BAUD = round(f / (16·baud)) − 1, CTRL = EN | TXEN | RXEN. */
+    static void uartBegin(Runtime rt, int port, long baud) {
+        if (baud <= 0) throw new RuntimeFault(null, 0, "Serial.begin(): the baud rate must be positive.", "e.g. Serial.begin(9600);");
+        long div = Math.round(rt.mcu().clockHz() / (16.0 * baud)) - 1;
+        if (div < 0 || div > 0xFFFF)
+            throw new RuntimeFault(null, 0, "Serial.begin(" + baud + "): this baud rate cannot be reached at "
+                    + rt.mcu().clockHz() / 1_000_000 + " MHz.", "Choose a standard rate such as 9600 or 115200.");
+        rt.store(reg("UART" + port + "_BAUD"), 4, div);
+        rt.store(reg("UART" + port + "_CTRL"), 4, 0x7);
+        double actual = rt.mcu().clockHz() / (16.0 * (div + 1));
+        double err = (actual - baud) / baud * 100;
+        if (Math.abs(err) > 2.0)
+            rt.warn(String.format("UART%d: %d baud is only reachable as %.0f baud (error %.1f %%). Receivers may misread characters.",
+                    port, baud, actual, err));
+    }
+
+    /** Queue text in the UART's TX FIFO, waiting while it is full (as a real driver would). */
+    static void uartPrint(Runtime rt, int port, String text) {
+        String u = "UART" + port;
+        if ((rt.load(reg(u + "_CTRL"), 4) & 3) != 3) {
+            rt.warn("Serial" + (port == 1 ? "1" : "") + ".begin() was not called, so EmbedLab started UART" + port
+                    + " at 9600 baud. Call Serial.begin(baud) in setup().");
+            uartBegin(rt, port, 9600);
+        }
+        long bitCycles = 16L * (rt.load(reg(u + "_BAUD"), 4) + 1);
+        for (int i = 0; i < text.length(); i++) {
+            while ((rt.load(reg(u + "_STAT"), 4) & 1) == 0) rt.idle(bitCycles);
+            rt.store(reg(u + "_DATA"), 4, text.charAt(i) & 0xFF);
+            rt.work(4);
+        }
+    }
 
     private static void text(Builtins b) {
         CType charPtr = new CType.Ptr(CHAR);
         b.add(new Builtin(null, "printf", INT, List.of(charPtr), true, 200,
-                "Formats text and sends it out of UART0 (shown in the Serial Monitor).", (rt, a) -> {
+                "Formats text and queues it in UART0 (shown in the Serial Monitor).", (rt, a) -> {
                     String s = Printf.format(rt, rt.readString(a[0].i), a, 1);
-                    rt.output(0, s);
-                    rt.work(10L * s.length());
+                    uartPrint(rt, 0, s);
                     return Val.ofInt(s.length());
                 }));
         b.fn("puts", INT, List.of(charPtr), 50, "Sends a string and a newline out of UART0.", (rt, a) -> {
             String s = rt.readString(a[0].i) + "\n";
-            rt.output(0, s);
+            uartPrint(rt, 0, s);
             return Val.ofInt(s.length());
         });
         b.fn("putchar", INT, List.of(INT), 10, "Sends one character out of UART0.", (rt, a) -> {
-            rt.output(0, String.valueOf((char) (a[0].i & 0xFF)));
+            uartPrint(rt, 0, String.valueOf((char) (a[0].i & 0xFF)));
             return Val.ofInt(a[0].i);
         });
         b.add(new Builtin(null, "sprintf", INT, List.of(charPtr, charPtr), true, 200, "Formats text into a char array.", (rt, a) -> {
@@ -316,36 +353,68 @@ public final class VmcuHal {
         }));
         for (String obj : List.of("Serial", "Serial1")) {
             int port = obj.equals("Serial") ? 0 : 1;
+            String u = "UART" + port;
             b.addObject(obj);
-            b.method(obj, "begin", VOID, List.of(ULONG), false, 20, "Initialises the UART at the given baud rate.", (rt, a) -> {
-                rt.state(State.class).serialBaud = a[0].i;
-                return Val.VOID;
-            });
-            b.method(obj, "print", VOID, List.of(Builtin.ANY), true, 40, "Sends a value as text (numbers in decimal, floats with 2 decimals).",
-                    (rt, a) -> { rt.output(port, Printf.printValue(rt, a)); return Val.VOID; });
+            b.method(obj, "begin", VOID, List.of(ULONG), false, 20,
+                    "Sets " + u + "_BAUD = f_clk / (16 × baud) − 1 and " + u + "_CTRL = EN | TXEN | RXEN (8N1).", (rt, a) -> {
+                        uartBegin(rt, port, a[0].i);
+                        return Val.VOID;
+                    });
+            b.method(obj, "print", VOID, List.of(Builtin.ANY), true, 40,
+                    "Writes the value as text into " + u + "_DATA (numbers in decimal, floats with 2 decimals).",
+                    (rt, a) -> { uartPrint(rt, port, Printf.printValue(rt, a)); return Val.VOID; });
             b.method(obj, "println", VOID, List.of(), true, 40, "Like print, then sends \\r\\n.",
-                    (rt, a) -> { rt.output(port, (a.length == 0 ? "" : Printf.printValue(rt, a)) + "\r\n"); return Val.VOID; });
+                    (rt, a) -> { uartPrint(rt, port, (a.length == 0 ? "" : Printf.printValue(rt, a)) + "\r\n"); return Val.VOID; });
             b.method(obj, "write", INT, List.of(INT), false, 10, "Sends one raw byte.", (rt, a) -> {
-                rt.output(port, String.valueOf((char) (a[0].i & 0xFF)));
+                uartPrint(rt, port, String.valueOf((char) (a[0].i & 0xFF)));
                 return Val.ofInt(1);
             });
-            b.method(obj, "available", INT, List.of(), false, 6, "Number of received bytes waiting to be read.",
-                    (rt, a) -> Val.ofInt(rt.state(SerialRx.class).available(port)));
-            b.method(obj, "read", INT, List.of(), false, 8, "Next received byte, or -1 if none.",
-                    (rt, a) -> Val.ofInt(rt.state(SerialRx.class).read(port)));
+            b.method(obj, "available", INT, List.of(), false, 6, "Bytes waiting in the RX FIFO (" + u + "_FIFO & 0x1F).",
+                    (rt, a) -> Val.ofInt(rt.load(reg(u + "_FIFO"), 4) & 0x1F));
+            b.method(obj, "read", INT, List.of(), false, 8, "Next byte from " + u + "_DATA, or -1 if none (RXNE = 0).", (rt, a) -> {
+                if ((rt.load(reg(u + "_STAT"), 4) & 4) == 0) return Val.ofInt(-1);
+                return Val.ofInt(rt.load(reg(u + "_DATA"), 4) & 0xFF);
+            });
+            b.method(obj, "flush", VOID, List.of(), false, 6, "Waits until every queued byte has been sent (TC = 1).", (rt, a) -> {
+                long bitCycles = 16L * (rt.load(reg(u + "_BAUD"), 4) + 1);
+                while ((rt.load(reg(u + "_CTRL"), 4) & 3) == 3 && (rt.load(reg(u + "_STAT"), 4) & 2) == 0) rt.idle(bitCycles);
+                return Val.VOID;
+            });
         }
     }
 
-    /** Received serial bytes (filled by the Serial Monitor / stimulus). */
-    public static final class SerialRx {
-        private final java.util.ArrayDeque<Integer>[] q;
+    // ------------------------------------------------------------------ analog (ADC / DAC)
 
-        @SuppressWarnings("unchecked")
-        public SerialRx() { q = new java.util.ArrayDeque[]{new java.util.ArrayDeque<Integer>(), new java.util.ArrayDeque<Integer>()}; }
+    private static int adcChannel(int pin) {
+        for (int c = 0; c < Vmcu.ADC_PIN.length; c++) if (Vmcu.ADC_PIN[c] == pin) return c;
+        return -1;
+    }
 
-        public synchronized void receive(int port, String text) { for (char c : text.toCharArray()) q[port].add(c & 0xFF); }
-        public synchronized int available(int port) { return q[port].size(); }
-        public synchronized int read(int port) { Integer v = q[port].poll(); return v == null ? -1 : v; }
+    private static void analog(Builtins b) {
+        b.fn("analogRead", INT, List.of(INT), 20,
+                "Selects the channel in ADC_CTRL, sets START, waits for EOC (112 cycles) and returns ADC_DATA (0–4095, or 0–1023 "
+                        + "after analogReadResolution(10)).", (rt, a) -> {
+                    int pin = checkPin(rt, a[0].i, "analogRead");
+                    int ch = adcChannel(pin);
+                    if (ch < 0) throw new RuntimeFault(null, 0, "analogRead(): " + Vmcu.pinName(pin) + " has no ADC channel.",
+                            "Analog pins are A0–A3 (PA0–PA3) and A4–A7 (PC0–PC3).");
+                    long ctrl = rt.load(reg("ADC_CTRL"), 4) & 0x100;            // keep the reference selection
+                    rt.store(reg("ADC_STAT"), 4, 1);
+                    rt.store(reg("ADC_CTRL"), 4, ctrl | 1 | 2 | ((long) ch << 4));
+                    while ((rt.load(reg("ADC_STAT"), 4) & 1) == 0) rt.idle(16);
+                    rt.store(reg("ADC_STAT"), 4, 1);
+                    long v = rt.load(reg("ADC_DATA"), 4);
+                    int bits = rt.state(State.class).adcBits;
+                    return Val.ofInt(bits >= 12 ? v : v >> (12 - bits));
+                });
+        b.fn("analogReadResolution", VOID, List.of(INT), 2, "Sets the number of bits analogRead returns (1–12; default 12).", (rt, a) -> {
+            rt.state(State.class).adcBits = (int) Math.max(1, Math.min(12, a[0].i));
+            return Val.VOID;
+        });
+        b.fn("analogReference", VOID, List.of(INT), 4, "0 = VDD, 1 = internal 2.5 V (ADC_CTRL.VREF).", (rt, a) -> {
+            rmw(rt, reg("ADC_CTRL"), 0x100, a[0].i != 0 ? 0x100 : 0);
+            return Val.VOID;
+        });
     }
 
     // ------------------------------------------------------------------ unsupported
@@ -356,6 +425,5 @@ public final class VmcuHal {
         for (String n : List.of("malloc", "calloc", "realloc", "free")) b.unsupported(n, heap);
         b.unsupported("scanf", "There is no keyboard on the VMCU. Read input with Serial.available()/Serial.read() instead.");
         b.unsupported("exit", "Embedded programs never exit. Use an endless loop: while (1) { }.");
-        b.unsupported("analogRead", "The ADC is not available in this version of EmbedLab yet.");
     }
 }

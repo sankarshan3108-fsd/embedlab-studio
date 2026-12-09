@@ -55,7 +55,6 @@ public final class Interpreter implements Runtime {
     private final Deque<Frame> frames = new ArrayDeque<>();
     private final Set<String> warnedOnce = new LinkedHashSet<>();
     private final List<String> warnings = new ArrayList<>();
-    private Consumer<String>[] outputs;
     private long sp, fp;
     private final long stackFloor;
     private long minSp;
@@ -78,11 +77,9 @@ public final class Interpreter implements Runtime {
         this.sp = Vmcu.SRAM_BASE + Vmcu.SRAM_SIZE;
         this.minSp = sp;
         this.stackFloor = prog.globalsEnd() + 256;
-        this.outputs = new Consumer[]{s -> { }, s -> { }};
         mcu.loadFlash(Vmcu.FLASH_BASE, prog.flash());
     }
 
-    public void setOutput(int port, Consumer<String> sink) { outputs[port] = sink; }
 
     // ------------------------------------------------------------------ public state
 
@@ -156,7 +153,6 @@ public final class Interpreter implements Runtime {
         if (warnedOnce.add(message)) warnings.add(message);
     }
 
-    @Override public void output(int port, String text) { outputs[Math.max(0, Math.min(1, port))].accept(text); }
 
     /** Flush pending cycles to the MCU so peripherals see the right time. */
     public void sync() {
@@ -432,11 +428,11 @@ public final class Interpreter implements Runtime {
                 if (trace != null) {
                     long word = a & ~3L;
                     RegisterDef d = VmcuRegisters.byAddress(word);
-                    long before = d != null && d.access() != RegisterDef.Access.WO ? mcu.read(word, 4) : 0;
+                    long before = d != null && d.access() != RegisterDef.Access.WO ? mcu.peek(word, 4) : 0;
                     mcu.write(a, size, v);
-                    long after = d != null && d.access() != RegisterDef.Access.WO ? mcu.read(word, 4) : v;
+                    long after = d != null && d.access() != RegisterDef.Access.WO ? mcu.peek(word, 4) : v;
                     String name = d != null ? d.name() : String.format("0x%08X", word);
-                    trace.add(d != null && (d.access() == RegisterDef.Access.WO || d.access() == RegisterDef.Access.W1C)
+                    if (trace.size() < 24) trace.add(d != null && (d.access() == RegisterDef.Access.WO || d.access() == RegisterDef.Access.W1C)
                             ? String.format("%s ← 0x%08X", name, v & 0xFFFF_FFFFL)
                             : String.format("%s: 0x%08X → 0x%08X", name, before, after));
                     return;

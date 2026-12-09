@@ -87,6 +87,39 @@ public final class VmcuRegisters {
             r.add(new RegisterDef("NVIC_PRI" + k, n + 0x300 + 4L * k, Access.RW, 0, "Priorities: one byte per IRQ (0 = most urgent).", pf, "NVIC"));
         }
 
+        long ad = Vmcu.ADC_BASE;
+        r.add(new RegisterDef("ADC_CTRL", ad, Access.RW, 0, "ADC control. Channels: CH0–CH3 = PA0–PA3, CH4–CH7 = PC0–PC3.", List.of(
+                f("EN", 0, 1, "ADC enable"), f("START", 1, 1, "Write 1 to start a conversion (reads 1 while busy)"),
+                f("CONT", 2, 1, "Continuous mode: start the next conversion automatically"),
+                f("EOCIE", 3, 1, "End-of-conversion interrupt enable"), f("CH", 4, 3, "Channel 0–7"),
+                f("VREF", 8, 1, "Reference: 0 = VDD, 1 = internal 2.5 V")), "ADC"));
+        r.add(new RegisterDef("ADC_STAT", ad + 4, Access.W1C, 0, "ADC status (write 1 to clear EOC).", List.of(
+                f("EOC", 0, 1, "Conversion complete"), f("BUSY", 1, 1, "Conversion in progress")), "ADC"));
+        r.add(new RegisterDef("ADC_DATA", ad + 8, Access.RO, 0, "Result: code = floor(Vin / Vref × 4096), 0–4095. Conversion takes 112 cycles.",
+                List.of(f("DATA", 0, 12, "12-bit result")), "ADC"));
+        long da = Vmcu.DAC_BASE;
+        r.add(new RegisterDef("DAC_CTRL", da, Access.RW, 0, "DAC control. Output pin PA4.", List.of(f("EN", 0, 1, "DAC enable (drives PA4)")), "DAC"));
+        r.add(new RegisterDef("DAC_DATA", da + 4, Access.RW, 0, "Output = DATA / 1024 × VDD (10-bit).", List.of(f("DATA", 0, 10, "10-bit value")), "DAC"));
+        for (int u = 0; u < 2; u++) {
+            long ub = Vmcu.UART_BASE[u];
+            String per = "UART" + u;
+            String pins = "TX " + Vmcu.pinName(Vmcu.UART_TX_PIN[u]) + ", RX " + Vmcu.pinName(Vmcu.UART_RX_PIN[u]);
+            r.add(new RegisterDef(per + "_BAUD", ub, Access.RW, 103, "Baud divisor: baud = f_clk / (16 × (BAUD + 1)). 16 MHz, 9600 baud → 103.",
+                    List.of(f("BAUD", 0, 16, "Divisor")), per));
+            r.add(new RegisterDef(per + "_CTRL", ub + 4, Access.RW, 0, "UART control (" + pins + "). Frames are 8N1.", List.of(
+                    f("EN", 0, 1, "UART enable"), f("TXEN", 1, 1, "Transmitter enable (takes over the TX pin)"),
+                    f("RXEN", 2, 1, "Receiver enable"), f("RXIE", 3, 1, "Interrupt when a byte is received"),
+                    f("TXIE", 4, 1, "Interrupt while the TX FIFO has space")), per));
+            r.add(new RegisterDef(per + "_STAT", ub + 8, Access.W1C, 0x3, "UART status (write 1 to clear ORE/FE).", List.of(
+                    f("TXE", 0, 1, "TX FIFO has space"), f("TC", 1, 1, "Transmission complete (all bits sent)"),
+                    f("RXNE", 2, 1, "Received data available"), f("ORE", 3, 1, "Overrun: RX FIFO was full"),
+                    f("FE", 4, 1, "Framing error: stop bit was 0")), per));
+            r.add(new RegisterDef(per + "_DATA", ub + 0x0C, Access.RW, 0, "Write: queue a byte to send. Read: next received byte.",
+                    List.of(f("DATA", 0, 8, "Byte")), per));
+            r.add(new RegisterDef(per + "_FIFO", ub + 0x10, Access.RO, 0, "FIFO levels (16 bytes each).", List.of(
+                    f("RXCNT", 0, 5, "Bytes waiting in the RX FIFO"), f("TXCNT", 8, 5, "Bytes waiting in the TX FIFO")), per));
+        }
+
         long s = Vmcu.SYS_BASE;
         r.add(new RegisterDef("SYS_CLK", s, Access.RO, 0, "System clock frequency in Hz.", List.of(f("HZ", 0, 32, "Clock in Hz")), "SYS"));
         r.add(new RegisterDef("SYS_CYCLES", s + 4, Access.RO, 0, "Cycle counter, low 32 bits.", List.of(f("CYC", 0, 32, "Cycles")), "SYS"));
@@ -115,11 +148,21 @@ public final class VmcuRegisters {
         b.append("#define TIM_CTRL_CEN    (1u << 0)\n#define TIM_CTRL_UIE    (1u << 1)\n#define TIM_CTRL_CC1IE  (1u << 2)\n");
         b.append("#define TIM_CTRL_PWM1EN (1u << 3)\n#define TIM_CTRL_IC1EN  (1u << 5)\n#define TIM_CTRL_ICPOL  (1u << 6)\n");
         b.append("#define TIM_SR_UIF      (1u << 0)\n#define TIM_SR_CC1IF    (1u << 1)\n");
+        b.append("\n/* ADC / DAC / UART bits */\n");
+        b.append("#define ADC_CTRL_EN     (1u << 0)\n#define ADC_CTRL_START  (1u << 1)\n#define ADC_CTRL_CONT   (1u << 2)\n");
+        b.append("#define ADC_CTRL_EOCIE  (1u << 3)\n#define ADC_CTRL_CH(n)  ((uint32_t)(n) << 4)\n#define ADC_CTRL_VREF   (1u << 8)\n");
+        b.append("#define ADC_STAT_EOC    (1u << 0)\n#define DAC_CTRL_EN     (1u << 0)\n");
+        b.append("#define UART_CTRL_EN    (1u << 0)\n#define UART_CTRL_TXEN  (1u << 1)\n#define UART_CTRL_RXEN  (1u << 2)\n");
+        b.append("#define UART_CTRL_RXIE  (1u << 3)\n#define UART_CTRL_TXIE  (1u << 4)\n");
+        b.append("#define UART_STAT_TXE   (1u << 0)\n#define UART_STAT_TC    (1u << 1)\n#define UART_STAT_RXNE  (1u << 2)\n");
+        b.append("#define UART_STAT_ORE   (1u << 3)\n#define UART_STAT_FE    (1u << 4)\n");
         b.append("\n/* IRQ numbers (bit positions in NVIC_EN) */\n");
         for (Irq i : Irq.values()) b.append(String.format("#define %-14s %d%n", i.name() + "_IRQn", i.number()));
         b.append("\n/* pin numbers for the HAL layer: PA0..PA15 = 0..15, PB0..PB15 = 16..31, PC0..PC15 = 32..47 */\n");
         for (int p = 0; p < Vmcu.PINS; p++) b.append(String.format("#define %-5s %d%n", Vmcu.pinName(p), p));
         b.append("#define LED_BUILTIN PA5\n");
+        b.append("/* analog inputs (ADC channels) */\n#define A0 PA0\n#define A1 PA1\n#define A2 PA2\n#define A3 PA3\n");
+        b.append("#define A4 PC0\n#define A5 PC1\n#define A6 PC2\n#define A7 PC3\n#define DAC0 PA4\n");
         b.append("#define HIGH 1\n#define LOW 0\n#define INPUT 0\n#define OUTPUT 1\n#define INPUT_PULLUP 2\n#define INPUT_PULLDOWN 3\n");
         b.append("#define RISING 1\n#define FALLING 2\n#define CHANGE 3\n");
         b.append("#endif\n");
