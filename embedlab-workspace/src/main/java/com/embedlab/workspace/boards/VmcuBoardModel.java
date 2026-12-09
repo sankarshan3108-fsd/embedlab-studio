@@ -168,8 +168,9 @@ public final class VmcuBoardModel implements ComponentModel {
     @Override public boolean onTime(long now) {
         boolean changed = false;
         if (pendingApply && now >= pendingTimeNs) {
+            // the circuit must be solved with the pins as they are NOW before the CPU runs any further
             pendingApply = false;
-            changed = true;
+            return true;
         }
         if (runner == null || mcu.timeNs() > now) return changed;
         ProgramRunner.Outcome o = runner.runUntil(mcu.nsToCycles(ctx == null ? now + 1_000_000 : ctx.horizon()));

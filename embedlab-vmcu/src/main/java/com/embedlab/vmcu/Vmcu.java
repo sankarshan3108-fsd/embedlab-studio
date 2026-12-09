@@ -209,6 +209,8 @@ public final class Vmcu implements Bus {
         int bit = pin % 16;
         for (Uart u : uart) {
             if (u.txPin == pin && u.txActive()) return PinDrive.level(u.txLevel(cycles), vdd);
+            // an enabled receiver keeps its RX pin idle-high with an internal pull-up (no noise on an open input)
+            if (u.rxPin == pin && u.rxActive() && !g.isOutput(bit)) return PinDrive.pullUp(vdd);
         }
         if (pin == DAC_PIN && (dac.ctrl & 1) != 0) return new PinDrive(PinDrive.Mode.DRIVE, dac.data / 1024.0 * vdd, 100);
         for (Timer t : tim) {

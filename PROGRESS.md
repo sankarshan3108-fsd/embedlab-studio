@@ -32,10 +32,12 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 - Floating-input warning is raised only when the program reads a wired floating pin.
 - `printf`/`Serial.print` implemented already in Phase 3 (text goes to the serial hub; Serial Monitor UI in Phase 4).
 - Character literals are `int` (C) but print as characters in `Serial.print(' ')` (Arduino behaviour).
+- An enabled UART receiver puts an internal pull-up on its RX pin (otherwise an open RX pin decodes noise as garbage bytes).
+- HC-SR04 ECHO delay after TRIG = 460 µs; out of range (>4 m) gives a 38 ms pulse; TRIG must be ≥ 10 µs.
 
 ## In progress / Next
 **Phase 3 committed as `16c0d4b`.** Phase 4 in progress: 4.1 VMCU ADC/DAC/UART DONE (AnalogUartTest), 4.2 HAL Serial/printf via UART, analogRead/analogReadResolution/analogReference, analogWrite(PA4) → DAC DONE.
-Resume at step 4.3 (sensors).
+4.3 sensors DONE (SensorTest, SensorBoardTest; pulseIn builtin; fixed board pin-change timing bug: apply pending pin change and solve BEFORE running the CPU further). Resume at step 4.4 (instruments core).
 
 ### Phase 4 plan (decided)
 4.1 VMCU peripherals (`Vmcu.java`): generalise `advanceTo`/`nextPeripheralEventCycle` to a `Periph` interface

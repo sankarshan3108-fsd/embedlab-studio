@@ -407,6 +407,23 @@ public final class VmcuHal {
                     int bits = rt.state(State.class).adcBits;
                     return Val.ofInt(bits >= 12 ? v : v >> (12 - bits));
                 });
+        b.add(new Builtin(null, "pulseIn", ULONG, List.of(INT, INT), true, 20,
+                "pulseIn(pin, HIGH|LOW[, timeout_us]): waits for the pin to reach the level, then returns how long (µs) it stays "
+                        + "there, polling GPIOx_IN every microsecond. Returns 0 on timeout (default 1 s).", (rt, a) -> {
+                    int pin = checkPin(rt, a[0].i, "pulseIn");
+                    boolean want = a[1].i != 0;
+                    long timeoutUs = a.length > 2 ? a[2].asLong() : 1_000_000;
+                    long perUs = Math.max(1, rt.mcu().clockHz() / 1_000_000);
+                    long in = reg(port(pin) + "_IN");
+                    int bit = pin % 16;
+                    long start = rt.mcu().cycles(), limit = start + timeoutUs * perUs;
+                    // wait for any previous pulse to end, then for the pulse to start
+                    while (((rt.load(in, 4) >> bit & 1) == 1) == want) { if (rt.mcu().cycles() > limit) return Val.ofInt(ULONG, 0); rt.idle(perUs); }
+                    while (((rt.load(in, 4) >> bit & 1) == 1) != want) { if (rt.mcu().cycles() > limit) return Val.ofInt(ULONG, 0); rt.idle(perUs); }
+                    long t0 = rt.mcu().cycles();
+                    while (((rt.load(in, 4) >> bit & 1) == 1) == want) { if (rt.mcu().cycles() > limit) return Val.ofInt(ULONG, 0); rt.idle(perUs); }
+                    return Val.ofInt(ULONG, (rt.mcu().cycles() - t0) / perUs);
+                }));
         b.fn("analogReadResolution", VOID, List.of(INT), 2, "Sets the number of bits analogRead returns (1–12; default 12).", (rt, a) -> {
             rt.state(State.class).adcBits = (int) Math.max(1, Math.min(12, a[0].i));
             return Val.VOID;

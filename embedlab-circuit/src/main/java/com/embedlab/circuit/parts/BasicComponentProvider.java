@@ -14,6 +14,7 @@ public final class BasicComponentProvider implements ComponentProvider {
         list.addAll(PassiveParts.all());
         list.addAll(InputParts.all());
         list.addAll(OutputParts.all());
+        list.addAll(SensorParts.all());
         list.addAll(InstrumentParts.all());
         return list;
     }
