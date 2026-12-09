@@ -71,7 +71,15 @@ public final class Vmcu implements Bus {
     final Adc adc = new Adc();
     final Dac dac = new Dac();
     final Uart[] uart = {new Uart(0), new Uart(1)};
-    private final List<Periph> periphs = List.of(tim[0], tim[1], tim[2], tim[3], adc, uart[0], uart[1]);
+    final Spi spi;
+    final I2c i2c;
+    final Can can;
+    final Dma dma;
+    final Wdt wdt;
+    private final List<Periph> periphs;
+    public static final int RESET_POR = 1, RESET_WDT = 2, RESET_SW = 4;
+    private int resetCause;
+    private int pendingReset;
     private final double[] pinVolts = new double[PINS];
     private UartListener uartListener = (p, v, c) -> { };
     final Exti exti = new Exti();
@@ -118,14 +126,46 @@ public final class Vmcu implements Bus {
     private int lfsr = 0xACE1;
     private int irqCount;
 
-    public Vmcu(String name, long clockHz, double vdd, EventLog log) {
+    public Vmcu(String name, long clockHz, double vdd, EventLog log) { this(name, clockHz, vdd, log, RESET_POR); }
+
+    /** @param resetCause SYS_RSTCAUSE after this reset ({@link #RESET_POR}, {@link #RESET_WDT}, {@link #RESET_SW}). */
+    public Vmcu(String name, long clockHz, double vdd, EventLog log, int resetCause) {
         if (clockHz < 1_000_000 || clockHz > 240_000_000) throw new IllegalArgumentException("VMCU clock must be 1–240 MHz");
         this.name = name;
         this.clockHz = clockHz;
         this.vdd = vdd;
         this.family = LogicFamily.forSupply(vdd);
         this.log = log == null ? new EventLog() : log;
+        this.resetCause = resetCause;
+        spi = new Spi(this);
+        i2c = new I2c(this);
+        can = new Can(this);
+        dma = new Dma(this);
+        wdt = new Wdt(this);
+        periphs = List.of(tim[0], tim[1], tim[2], tim[3], adc, uart[0], uart[1], spi, i2c, can, dma, wdt);
     }
+
+    // ------------------------------------------------------------------ helpers for the bus peripherals
+
+    long cyc() { return cycles; }
+    boolean peeking() { return peeking; }
+    void warn(String msg) { if (!warnings.contains(msg)) warnings.add(msg); }
+    String mcuName() { return name; }
+    boolean isFloating(int pin) { return floatingPin[pin]; }
+    boolean uartTxSpace(int port) { return uart[port].txActive() && uart[port].txFifo.size() < 16; }
+    boolean adcEocForDma() { return (adc.read(4) & 1) != 0; }
+    boolean spiBusy() { return !spi.enabled() || spi.busy(); }
+
+    /** A watchdog timeout or software reset: the board model restarts the MCU. The CPU yields at once. */
+    void requestReset(int cause) {
+        pendingReset = cause;
+        pinListener.pinChanged(-1, cycles);
+    }
+
+    /** Non-zero (the cause) when a reset was requested and not yet performed by the board. */
+    public int pendingReset() { return pendingReset; }
+
+    public boolean watchdogRunning() { return wdt.running(); }
 
     // ------------------------------------------------------------------ basic properties
 
@@ -212,6 +252,13 @@ public final class Vmcu implements Bus {
             // an enabled receiver keeps its RX pin idle-high with an internal pull-up (no noise on an open input)
             if (u.rxPin == pin && u.rxActive() && !g.isOutput(bit)) return PinDrive.pullUp(vdd);
         }
+        if (spi.enabled() && (pin == Spi.SCK || pin == Spi.MOSI)) return PinDrive.level(pin == Spi.SCK ? spi.sckLevel() : spi.mosiLevel(), vdd);
+        if (i2c.enabled() && (pin == I2c.SCL || pin == I2c.SDA)) {
+            boolean low = pin == I2c.SCL ? i2c.sclPulledLow() : i2c.sdaPulledLow();
+            if (low) return PinDrive.openDrainLow();
+            return g.pull(bit) == 1 ? PinDrive.pullUp(vdd) : PinDrive.HIGHZ;   // open drain: released = high impedance
+        }
+        if (can.enabled() && pin == Can.TX) return PinDrive.level(can.txPinLevel(), vdd);
         if (pin == DAC_PIN && (dac.ctrl & 1) != 0) return new PinDrive(PinDrive.Mode.DRIVE, dac.data / 1024.0 * vdd, 100);
         for (Timer t : tim) {
             if (t.pin() == pin && t.pwmEnabled() && g.isOutput(bit)) return PinDrive.level(t.pwmLevel(cycles), vdd);
@@ -258,6 +305,7 @@ public final class Vmcu implements Bus {
         exti.edge(pin, level);
         for (Timer t : tim) if (t.pin() == pin) t.captureEdge(level);
         for (Uart u : uart) if (u.rxPin == pin) u.rxEdge(level);
+        if (pin == Can.RX) can.rxEdge(level);
     }
 
     void notifyPin(int pin) { pinListener.pinChanged(pin, cycles); }
@@ -296,6 +344,10 @@ public final class Vmcu implements Bus {
             case ADC -> adc.irqPending();
             case UART0 -> uart[0].irqPending();
             case UART1 -> uart[1].irqPending();
+            case SPI0 -> spi.irqPending();
+            case I2C0 -> i2c.irqPending();
+            case CAN0 -> can.irqPending();
+            case DMA -> dma.irqPending();
             default -> false;
         };
     }
@@ -348,7 +400,9 @@ public final class Vmcu implements Bus {
         return (a >= TIM_BASE && a < TIM_BASE + 4 * 0x400) || (a >= GPIO_BASE && a < GPIO_BASE + 3 * 0x400)
                 || (a >= EXTI_BASE && a < EXTI_BASE + 0x20) || (a >= SYS_BASE && a < SYS_BASE + 0x20)
                 || (a >= NVIC_BASE && a < NVIC_BASE + 0x400) || (a >= ADC_BASE && a < ADC_BASE + 0x20)
-                || (a >= DAC_BASE && a < DAC_BASE + 0x10) || uartIndex(a) >= 0;
+                || (a >= DAC_BASE && a < DAC_BASE + 0x10) || uartIndex(a) >= 0
+                || (a >= Spi.BASE && a < Spi.BASE + 0x10) || (a >= I2c.BASE && a < I2c.BASE + 0x10)
+                || (a >= Can.BASE && a < Can.BASE + 0x40) || (a >= Dma.BASE && a < Dma.BASE + 0x44) || (a >= Wdt.BASE && a < Wdt.BASE + 0x10);
     }
 
     private static int uartIndex(long a) {
@@ -366,6 +420,11 @@ public final class Vmcu implements Bus {
         if (a >= DAC_BASE && a < DAC_BASE + 0x10) return a == DAC_BASE ? dac.ctrl : a == DAC_BASE + 4 ? dac.data : 0;
         int ui = uartIndex(a);
         if (ui >= 0) return uart[ui].read((int) (a - UART_BASE[ui]));
+        if (a >= Spi.BASE && a < Spi.BASE + 0x10) return spi.read((int) (a - Spi.BASE));
+        if (a >= I2c.BASE && a < I2c.BASE + 0x10) return i2c.read((int) (a - I2c.BASE));
+        if (a >= Can.BASE && a < Can.BASE + 0x40) return can.read((int) (a - Can.BASE));
+        if (a >= Dma.BASE && a < Dma.BASE + 0x44) return dma.read((int) (a - Dma.BASE));
+        if (a >= Wdt.BASE && a < Wdt.BASE + 0x10) return wdt.read((int) (a - Wdt.BASE));
         if (a >= SYS_BASE && a < SYS_BASE + 0x20) {
             return switch ((int) (a - SYS_BASE)) {
                 case 0x00 -> (int) clockHz;
@@ -373,6 +432,7 @@ public final class Vmcu implements Bus {
                 case 0x08 -> (int) (cycles >>> 32);
                 case 0x0C -> (int) Math.round(vdd * 1000);
                 case 0x10 -> primask;
+                case 0x14 -> resetCause;
                 default -> 0;
             };
         }
@@ -386,6 +446,13 @@ public final class Vmcu implements Bus {
         else if (a >= EXTI_BASE && a < EXTI_BASE + 0x20) exti.write((int) (a - EXTI_BASE), value, mask);
         else if (a >= NVIC_BASE && a < NVIC_BASE + 0x400) nvic.write((int) (a - NVIC_BASE), value, mask);
         else if (a == SYS_BASE + 0x10) primask = merge(primask, value, mask) & 1;
+        else if (a == SYS_BASE + 0x14) resetCause &= ~(value & mask);
+        else if (a == SYS_BASE + 0x18) { if ((value & mask & 0xFFFF) == 0x5FA) requestReset(RESET_SW); }
+        else if (a >= Spi.BASE && a < Spi.BASE + 0x10) spi.write((int) (a - Spi.BASE), value, mask);
+        else if (a >= I2c.BASE && a < I2c.BASE + 0x10) i2c.write((int) (a - I2c.BASE), value, mask);
+        else if (a >= Can.BASE && a < Can.BASE + 0x40) can.write((int) (a - Can.BASE), value, mask);
+        else if (a >= Dma.BASE && a < Dma.BASE + 0x44) dma.write((int) (a - Dma.BASE), value, mask);
+        else if (a >= Wdt.BASE && a < Wdt.BASE + 0x10) wdt.write((int) (a - Wdt.BASE), value, mask);
         else if (a >= ADC_BASE && a < ADC_BASE + 0x20) adc.write((int) (a - ADC_BASE), value, mask);
         else if (a == DAC_BASE) { dac.ctrl = merge(dac.ctrl, value, mask) & 1; notifyPin(DAC_PIN); }
         else if (a == DAC_BASE + 4) { dac.data = merge(dac.data, value, mask) & 0x3FF; notifyPin(DAC_PIN); }

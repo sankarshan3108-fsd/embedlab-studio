@@ -127,9 +127,77 @@ public final class VmcuRegisters {
         r.add(new RegisterDef("SYS_IOV", s + 0x0C, Access.RO, 0, "I/O voltage in millivolts (3300 or 5000).", List.of(f("MV", 0, 16, "mV")), "SYS"));
         r.add(new RegisterDef("SYS_PRIMASK", s + 0x10, Access.RW, 0, "Bit 0 = 1 disables all interrupts (like __disable_irq()).",
                 List.of(f("PM", 0, 1, "Interrupts masked")), "SYS"));
+        r.add(new RegisterDef("SYS_RSTCAUSE", s + 0x14, Access.W1C, 1, "Why the MCU last reset (write 1 to clear).", List.of(
+                f("POR", 0, 1, "Power-on"), f("WDT", 1, 1, "Watchdog timeout"), f("SW", 2, 1, "Software reset (SYS_SWRESET)")), "SYS"));
+        r.add(new RegisterDef("SYS_SWRESET", s + 0x18, Access.WO, 0, "Write 0x5FA to reset the MCU (like NVIC_SystemReset()).",
+                List.of(f("KEY", 0, 16, "Key")), "SYS"));
+        addBusRegisters(r);
 
         ALL = Collections.unmodifiableList(r);
         for (RegisterDef d : ALL) { BY_NAME.put(d.name(), d); BY_ADDR.put(d.address(), d); }
+    }
+
+    /** SPI0, I2C0, CAN0, DMA and watchdog registers. */
+    private static void addBusRegisters(List<RegisterDef> r) {
+        long sp = Spi.BASE;
+        r.add(new RegisterDef("SPI0_CTRL", sp, Access.RW, 0, "SPI0 master control (SCK PB13, MISO PB14, MOSI PB15; CS = any GPIO).", List.of(
+                f("EN", 0, 1, "SPI enable (takes over SCK and MOSI)"), f("CPOL", 2, 1, "Clock idle level"),
+                f("CPHA", 3, 1, "0 = sample on the first clock edge, 1 = on the second"), f("LSBFIRST", 4, 1, "Bit order: 1 = LSB first"),
+                f("TCIE", 5, 1, "Interrupt when a byte has been exchanged"), f("DIV", 8, 3, "SCK = f_clk / 2^(DIV+1)")), "SPI0"));
+        r.add(new RegisterDef("SPI0_STAT", sp + 4, Access.RO, 1, "SPI0 status.", List.of(
+                f("TXE", 0, 1, "DATA can be written"), f("BUSY", 1, 1, "A byte is being shifted"), f("RXNE", 2, 1, "Received byte waiting")), "SPI0"));
+        r.add(new RegisterDef("SPI0_DATA", sp + 8, Access.RW, 0, "Write: send a byte (8 clocks). Read: the byte received at the same time.",
+                List.of(f("DATA", 0, 8, "Byte")), "SPI0"));
+        long ic = I2c.BASE;
+        r.add(new RegisterDef("I2C0_CTRL", ic, Access.RW, 0, "I2C0 master control (SCL PB8, SDA PB9, open-drain: pull-ups needed).", List.of(
+                f("EN", 0, 1, "I2C enable"), f("IE", 1, 1, "Interrupt when a command is done"), f("FAST", 2, 1, "0 = 100 kHz, 1 = 400 kHz")), "I2C0"));
+        r.add(new RegisterDef("I2C0_CMD", ic + 4, Access.WO, 0, "Command: 1 START, 2 STOP, 3 WRITE DATA, 4 READ + ACK, 5 READ + NACK.",
+                List.of(f("CMD", 0, 3, "Command code")), "I2C0"));
+        r.add(new RegisterDef("I2C0_DATA", ic + 8, Access.RW, 0, "Byte to write / byte read. An address byte is (addr << 1) | R/W.",
+                List.of(f("DATA", 0, 8, "Byte")), "I2C0"));
+        r.add(new RegisterDef("I2C0_STAT", ic + 0xC, Access.W1C, 0, "I2C0 status (write 1 to clear DONE/BUSERR).", List.of(
+                f("BUSY", 0, 1, "Command running"), f("ACK", 1, 1, "The slave acknowledged the last byte"),
+                f("BUSERR", 3, 1, "Bus not idle-high at START (missing pull-ups?)"), f("DONE", 4, 1, "Command finished")), "I2C0"));
+        long cb = Can.BASE;
+        r.add(new RegisterDef("CAN0_CTRL", cb, Access.RW, 0, "CAN0 control (TX PA12, RX PA11; use a CAN transceiver).", List.of(
+                f("EN", 0, 1, "CAN enable"), f("RXIE", 1, 1, "Interrupt when a message is received"), f("TXIE", 2, 1, "Interrupt when sent")), "CAN0"));
+        r.add(new RegisterDef("CAN0_BTR", cb + 4, Access.RW, 0, "Bit time in CPU cycles (16 MHz / 500 kbit/s = 32).", List.of(f("BT", 0, 16, "Cycles per bit")), "CAN0"));
+        r.add(new RegisterDef("CAN0_TXID", cb + 8, Access.RW, 0, "Identifier of the frame to send (11 bits; lower = higher priority).", List.of(f("ID", 0, 11, "Identifier")), "CAN0"));
+        r.add(new RegisterDef("CAN0_TXDLC", cb + 0xC, Access.RW, 0, "Number of data bytes to send (0–8).", List.of(f("DLC", 0, 4, "Length")), "CAN0"));
+        r.add(new RegisterDef("CAN0_TXDATA0", cb + 0x10, Access.RW, 0, "Data bytes 0–3 (byte 0 in bits 0–7).", List.of(f("D", 0, 32, "Bytes")), "CAN0"));
+        r.add(new RegisterDef("CAN0_TXDATA1", cb + 0x14, Access.RW, 0, "Data bytes 4–7.", List.of(f("D", 0, 32, "Bytes")), "CAN0"));
+        r.add(new RegisterDef("CAN0_TXREQ", cb + 0x18, Access.WO, 0, "Write 1 to send the frame when the bus is free.", List.of(f("REQ", 0, 1, "Request")), "CAN0"));
+        r.add(new RegisterDef("CAN0_STAT", cb + 0x1C, Access.W1C, 0, "CAN0 status (write 1 to clear TXOK/ACKERR/ARBLOST/RXOVR).", List.of(
+                f("TXBUSY", 0, 1, "Frame waiting or being sent"), f("TXOK", 1, 1, "Frame sent and acknowledged"),
+                f("RXPEND", 2, 1, "Message in the RX FIFO"), f("ACKERR", 3, 1, "Nobody acknowledged (retrying)"),
+                f("ARBLOST", 4, 1, "Lost arbitration to a lower ID (will retry)"), f("RXOVR", 5, 1, "RX FIFO overflow")), "CAN0"));
+        r.add(new RegisterDef("CAN0_RXID", cb + 0x20, Access.RO, 0, "Identifier of the oldest received message.", List.of(f("ID", 0, 11, "Identifier")), "CAN0"));
+        r.add(new RegisterDef("CAN0_RXDLC", cb + 0x24, Access.RO, 0, "Its data length.", List.of(f("DLC", 0, 4, "Length")), "CAN0"));
+        r.add(new RegisterDef("CAN0_RXDATA0", cb + 0x28, Access.RO, 0, "Its data bytes 0–3.", List.of(f("D", 0, 32, "Bytes")), "CAN0"));
+        r.add(new RegisterDef("CAN0_RXDATA1", cb + 0x2C, Access.RO, 0, "Its data bytes 4–7.", List.of(f("D", 0, 32, "Bytes")), "CAN0"));
+        r.add(new RegisterDef("CAN0_RXPOP", cb + 0x30, Access.WO, 0, "Write 1 to remove the oldest message (4-message FIFO).", List.of(f("POP", 0, 1, "Pop")), "CAN0"));
+        r.add(new RegisterDef("CAN0_FILTER", cb + 0x34, Access.RW, 0, "Accept a message if (id & MASK) == (FILTER & MASK).", List.of(f("ID", 0, 11, "Filter")), "CAN0"));
+        r.add(new RegisterDef("CAN0_MASK", cb + 0x38, Access.RW, 0, "Identifier bits that must match (0 = accept everything).", List.of(f("M", 0, 11, "Mask")), "CAN0"));
+        long db = Dma.BASE;
+        for (int ch = 0; ch < 2; ch++) {
+            String per = "DMA_CH" + ch;
+            long b0 = db + 0x20L * ch;
+            r.add(new RegisterDef(per + "_CTRL", b0, Access.RW, 0, "DMA channel " + ch + " control.", List.of(
+                    f("EN", 0, 1, "Start / running"), f("TCIE", 1, 1, "Interrupt on transfer complete"),
+                    f("SRCINC", 3, 1, "Increment SRC after each unit"), f("DSTINC", 4, 1, "Increment DST after each unit"),
+                    f("SIZE", 5, 2, "0 byte, 1 half-word, 2 word"), f("TRIG", 8, 3, "0 none (memory-to-memory), 1 UART0 TX, 2 ADC, 3 SPI0")), "DMA"));
+            r.add(new RegisterDef(per + "_SRC", b0 + 4, Access.RW, 0, "Source address.", List.of(f("ADDR", 0, 32, "Address")), "DMA"));
+            r.add(new RegisterDef(per + "_DST", b0 + 8, Access.RW, 0, "Destination address.", List.of(f("ADDR", 0, 32, "Address")), "DMA"));
+            r.add(new RegisterDef(per + "_COUNT", b0 + 0xC, Access.RW, 0, "Units left to copy (counts down to 0).", List.of(f("N", 0, 16, "Count")), "DMA"));
+        }
+        r.add(new RegisterDef("DMA_STAT", db + Dma.STAT, Access.W1C, 0, "DMA flags (write 1 to clear).", List.of(
+                f("TCIF0", 0, 1, "Channel 0 complete"), f("TCIF1", 1, 1, "Channel 1 complete"),
+                f("TEIF0", 2, 1, "Channel 0 bus error"), f("TEIF1", 3, 1, "Channel 1 bus error")), "DMA"));
+        long wb = Wdt.BASE;
+        r.add(new RegisterDef("WDT_KEY", wb, Access.WO, 0, "0xCCCC start, 0xAAAA refresh (kick), 0x5555 unlock PR/RLR.", List.of(f("KEY", 0, 16, "Key")), "WDT"));
+        r.add(new RegisterDef("WDT_PR", wb + 4, Access.RW, 0, "Prescaler: one count = 4 × 2^PR / 32 kHz (PR 0–6).", List.of(f("PR", 0, 3, "Prescaler")), "WDT"));
+        r.add(new RegisterDef("WDT_RLR", wb + 8, Access.RW, 0xFFF, "Reload: timeout = (RLR + 1) counts.", List.of(f("RLR", 0, 12, "Reload")), "WDT"));
+        r.add(new RegisterDef("WDT_CNT", wb + 0xC, Access.RO, 0xFFF, "Counts left before the reset.", List.of(f("CNT", 0, 12, "Counter")), "WDT"));
     }
 
     public static List<RegisterDef> all() { return ALL; }
@@ -156,6 +224,16 @@ public final class VmcuRegisters {
         b.append("#define UART_CTRL_RXIE  (1u << 3)\n#define UART_CTRL_TXIE  (1u << 4)\n");
         b.append("#define UART_STAT_TXE   (1u << 0)\n#define UART_STAT_TC    (1u << 1)\n#define UART_STAT_RXNE  (1u << 2)\n");
         b.append("#define UART_STAT_ORE   (1u << 3)\n#define UART_STAT_FE    (1u << 4)\n");
+        b.append("\n/* SPI / I2C / CAN / DMA / WDT */\n");
+        b.append("#define SPI_CTRL_EN     (1u << 0)\n#define SPI_CTRL_CPOL   (1u << 2)\n#define SPI_CTRL_CPHA   (1u << 3)\n");
+        b.append("#define SPI_STAT_BUSY   (1u << 1)\n#define SPI_STAT_RXNE   (1u << 2)\n");
+        b.append("#define I2C_CMD_START 1\n#define I2C_CMD_STOP 2\n#define I2C_CMD_WRITE 3\n#define I2C_CMD_READ_ACK 4\n#define I2C_CMD_READ_NACK 5\n");
+        b.append("#define I2C_STAT_BUSY   (1u << 0)\n#define I2C_STAT_ACK    (1u << 1)\n#define I2C_STAT_DONE   (1u << 4)\n");
+        b.append("#define CAN_STAT_TXBUSY (1u << 0)\n#define CAN_STAT_TXOK   (1u << 1)\n#define CAN_STAT_RXPEND (1u << 2)\n");
+        b.append("#define DMA_CTRL_EN     (1u << 0)\n#define DMA_CTRL_TCIE   (1u << 1)\n#define DMA_CTRL_SRCINC (1u << 3)\n#define DMA_CTRL_DSTINC (1u << 4)\n");
+        b.append("#define WDT_KEY_START   0xCCCC\n#define WDT_KEY_REFRESH 0xAAAA\n#define WDT_KEY_UNLOCK  0x5555\n#define RSTCAUSE_WDT    (1u << 1)\n");
+        b.append("/* Arduino SPI constants */\n#define LSBFIRST 0\n#define MSBFIRST 1\n");
+        b.append("#define SPI_MODE0 0\n#define SPI_MODE1 1\n#define SPI_MODE2 2\n#define SPI_MODE3 3\n");
         b.append("\n/* IRQ numbers (bit positions in NVIC_EN) */\n");
         for (Irq i : Irq.values()) b.append(String.format("#define %-14s %d%n", i.name() + "_IRQn", i.number()));
         b.append("\n/* pin numbers for the HAL layer: PA0..PA15 = 0..15, PB0..PB15 = 16..31, PC0..PC15 = 32..47 */\n");
