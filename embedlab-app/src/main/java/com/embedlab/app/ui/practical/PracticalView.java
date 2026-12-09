@@ -48,6 +48,7 @@ public final class PracticalView {
         made.put(STIMULUS, new StimulusTab(pctx));
         made.put(INSTRUMENTS, new com.embedlab.app.ui.instruments.InstrumentsTab(pctx));
         made.put(GRAPHS, new com.embedlab.app.ui.instruments.GraphsTab(pctx));
+        made.put(COMPARE, new com.embedlab.app.ui.instruments.CompareTab(pctx));
         made.put(RECORD, new RecordTab(pctx, workbench::schematicPng));
         for (String name : List.of(CIRCUIT, CODE, STIMULUS, INSTRUMENTS, GRAPHS, COMPARE, RECORD)) {
             PracticalTab content = made.get(name);

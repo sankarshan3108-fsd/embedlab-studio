@@ -89,6 +89,7 @@ public final class CodeTab implements PracticalTab, EditTarget {
     private final TableView<String[]> varTable = new TableView<>();
     private final ComboBox<String> baseBox = new ComboBox<>(FXCollections.observableArrayList("Dec", "Hex", "Bin"));
     private final Label status = new Label();
+    private final Label timing = new Label();
     private String current;
     private int pausedLine = -1;
     private String pausedFile;
@@ -137,9 +138,8 @@ public final class CodeTab implements PracticalTab, EditTarget {
         SplitPane.setResizableWithParent(left, false);
         root.setCenter(split);
         root.setTop(toolbar());
-        Label timing = new Label("Approximate timing (cycle-cost model) · SIMULATED — not real hardware");
+        setTimingNote("c");
         timing.getStyleClass().add("assumption-note");
-        timing.setTooltip(new Tooltip(Costs.DESCRIPTION));
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
         HBox bottom = new HBox(10, status, sp, timing);
@@ -317,8 +317,21 @@ public final class CodeTab implements PracticalTab, EditTarget {
         CodeArea a = editorFor(file);
         editorHolder.getChildren().setAll(new VirtualizedScrollPane<>(a));
         markLines(file);
+        setTimingNote(languageOf(file));
         String boards = boardsUsing(file);
         status.setText(file + (boards.isEmpty() ? "  (not used by any board — select it in a board's Program property)" : "  ·  runs on " + boards));
+    }
+
+    /** The timing assumption depends on what runs the file: C on the VMCU is approximate, assembly is cycle-counted. */
+    private void setTimingNote(String lang) {
+        switch (lang) {
+            case "asm8051" -> { timing.setText("8051 timing: cycle-exact, 12 clocks per machine cycle · SIMULATED — not real hardware");
+                timing.setTooltip(new Tooltip("Every instruction takes its datasheet number of machine cycles (1, 2 or 4).")); }
+            case "rv32i" -> { timing.setText("RV32I timing: 5-stage pipeline model · SIMULATED — not real hardware");
+                timing.setTooltip(new Tooltip("1 cycle per instruction + 1 per load-use stall + 2 per taken branch or jump (flush).")); }
+            default -> { timing.setText("Approximate timing (cycle-cost model) · SIMULATED — not real hardware");
+                timing.setTooltip(new Tooltip(Costs.DESCRIPTION)); }
+        }
     }
 
     /** Open a file at a line (from console links and breakpoints). */
