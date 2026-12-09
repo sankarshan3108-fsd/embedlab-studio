@@ -30,8 +30,8 @@ public final class InstrumentHub {
     public static final String PLOT_X = "plot.x", PLOT_Y1 = "plot.y1", PLOT_Y2 = "plot.y2";
 
     /** One serial port of a device in the circuit. */
-    public record SerialPort(String device, int port) {
-        public String label() { return device + " · UART" + port + (port == 0 ? " (Serial)" : " (Serial1)"); }
+    public record SerialPort(String device, int port, String name) {
+        public String label() { return device + " · " + name; }
         @Override public String toString() { return label(); }
     }
 
@@ -113,8 +113,17 @@ public final class InstrumentHub {
         for (PlacedComponent c : pc.practical().schematic.components) {
             ComponentDefinition d = pc.registry().find(c.type).orElse(null);
             if (d == null || !d.capabilities().contains(ComponentDefinition.CAP_SERIAL)) continue;
-            out.add(new SerialPort(c.id, 0));
-            out.add(new SerialPort(c.id, 1));
+            switch (c.type) {
+                case com.embedlab.workspace.boards.IsaBoard.TYPE_8051 -> out.add(new SerialPort(c.id, 0, "serial port (TXD/RXD)"));
+                case com.embedlab.workspace.boards.IsaBoard.TYPE_RV32I -> {
+                    out.add(new SerialPort(c.id, 0, "UART (TX/RX)"));
+                    out.add(new SerialPort(c.id, 1, "ecall console"));
+                }
+                default -> {
+                    out.add(new SerialPort(c.id, 0, "UART0 (Serial)"));
+                    out.add(new SerialPort(c.id, 1, "UART1 (Serial1)"));
+                }
+            }
         }
         return out;
     }
@@ -129,7 +138,8 @@ public final class InstrumentHub {
         if (r == null) return false;
         byte[] data = text.getBytes(StandardCharsets.ISO_8859_1);
         r.post(e -> {
-            double deviceBaud = e.model(port.device()) instanceof VmcuBoardModel b ? b.mcu().uartBaud(port.port()) : 0;
+            double deviceBaud = e.model(port.device()) instanceof VmcuBoardModel b ? b.mcu().uartBaud(port.port())
+                    : e.model(port.device()) instanceof com.embedlab.workspace.boards.IsaBoardModel ib && ib.machine() != null ? ib.machine().uartBaud(port.port()) : 0;
             byte[] rx = deviceBaud > 0 ? SerialLine.receive(data, monitorBaud, deviceBaud).bytes() : data;
             r.environment().serial().send(port.device(), port.port(), new String(rx, StandardCharsets.ISO_8859_1));
         });

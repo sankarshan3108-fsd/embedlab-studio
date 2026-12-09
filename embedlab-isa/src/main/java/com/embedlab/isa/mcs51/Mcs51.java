@@ -54,6 +54,8 @@ public final class Mcs51 implements Machine {
     private int sbufRx;
     private SerialListener serialListener = (p, v, c) -> { };
     private boolean warnedPastEnd, warnedSerialMode, warnedBaudTimer, warnedSbufBusy;
+    private IsaStats endStats;
+    private long endClocks = -1;
 
     public Mcs51(byte[] image, double clockHz, double vdd) {
         this.clockHz = clockHz;
@@ -71,6 +73,8 @@ public final class Mcs51 implements Machine {
     @Override public boolean halted() { return false; }
     @Override public String fault() { return fault; }
     @Override public IsaStats stats() { return stats; }
+    @Override public IsaStats endStats() { return endStats; }
+    @Override public long endClocks() { return endClocks; }
     @Override public void setBreakpoints(Set<Long> a) { breakpoints = new HashSet<>(a); }
     @Override public void setSerialListener(SerialListener l) { serialListener = l == null ? (p, v, c) -> { } : l; }
 
@@ -83,6 +87,8 @@ public final class Mcs51 implements Machine {
         clocks = 0;
         stats.clear();
         inService.clear();
+        endStats = null;
+        endClocks = -1;
         tiQueue.clear();
         fault = null;
         lastTx = true;
@@ -263,6 +269,11 @@ public final class Mcs51 implements Machine {
             fault = String.format("undefined opcode %02XH at %04XH", opc, at);
             pc = at;
             return 1;
+        }
+        if (endStats == null && inService.isEmpty() && (opc == 0x80 && (code[pc] & 0xFF) == 0xFE
+                || opc == 0x02 && (((code[pc] & 0xFF) << 8) | (code[(pc + 1) & 0xFFFF] & 0xFF)) == at)) {
+            endStats = stats.copy();                   // the program reached its end loop (SJMP $)
+            endClocks = clocks;
         }
         stats.count(op.mnemonic(), op.cls());
         int lo = opc & 0x0F;
@@ -590,8 +601,7 @@ public final class Mcs51 implements Machine {
     // ------------------------------------------------------------------ inspection
 
     @Override public List<RegisterView> registers() {
-        int p = dirRead(PSW, false);
-        stats.memReads--;
+        int p = direct(PSW);
         List<RegisterView> r = new ArrayList<>();
         r.add(new RegisterView("A", acc(), 8, "Accumulator = " + acc()));
         r.add(new RegisterView("B", s(B), 8, ""));

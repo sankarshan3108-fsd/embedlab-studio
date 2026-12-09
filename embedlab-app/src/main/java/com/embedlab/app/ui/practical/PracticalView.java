@@ -69,6 +69,7 @@ public final class PracticalView {
         window.dock().setContent(Dock.LOGIC, new com.embedlab.app.ui.instruments.LogicAnalyzerPane(pctx, hub));
         window.dock().setContent(Dock.SCOPE, new com.embedlab.app.ui.instruments.OscilloscopePane(pctx, hub));
         window.dock().setContent(Dock.PLOTS, new com.embedlab.app.ui.instruments.PlotsPane(pctx, hub));
+        window.dock().setContent(Dock.CPU, new com.embedlab.app.ui.instruments.CpuPane(pctx));
         pctx.start();
     }
 
@@ -128,6 +129,6 @@ public final class PracticalView {
         contents.forEach(PracticalTab::dispose);
         pctx.window().dock().resetContent(Dock.REGISTERS);
         pctx.window().dock().resetContent(Dock.MEMORY);
-        for (String d : List.of(Dock.SERIAL, Dock.LOGIC, Dock.SCOPE, Dock.PLOTS)) pctx.window().dock().resetContent(d);
+        for (String d : List.of(Dock.SERIAL, Dock.LOGIC, Dock.SCOPE, Dock.PLOTS, Dock.CPU)) pctx.window().dock().resetContent(d);
     }
 }

@@ -86,6 +86,15 @@ public interface Machine {
     /** Bytes arriving at a serial port from outside (Serial Monitor / stimulus), one frame apart. */
     void uartReceive(int port, byte[] data);
 
+    /**
+     * Statistics frozen when the program first reached its end (an endless self-loop such as SJMP $ or j ., or an exit
+     * call) outside any interrupt handler; null while it has not. Used to compare runs fairly.
+     */
+    default IsaStats endStats() { return null; }
+
+    /** Clocks at {@link #endStats()} time, or -1. */
+    default long endClocks() { return -1; }
+
     /** Warnings produced since the last call (bad configuration, unsupported features). */
     List<String> drainWarnings();
 }

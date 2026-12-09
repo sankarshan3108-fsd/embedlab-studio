@@ -20,6 +20,7 @@ import com.embedlab.clang.rt.Builtin;
 import com.embedlab.clang.rt.Builtins;
 import com.embedlab.circuit.model.Schematic.PlacedComponent;
 import com.embedlab.core.Units;
+import com.embedlab.workspace.boards.IsaBoardModel;
 import com.embedlab.workspace.boards.VmcuBoardModel;
 import com.embedlab.workspace.model.Practical;
 import javafx.beans.property.SimpleStringProperty;
@@ -380,8 +381,26 @@ public final class CodeTab implements PracticalTab, EditTarget {
         String lang = languageOf(current);
         problems.remove(current);
         if (!lang.equals("c")) {
-            status.setText("Assembly files are built by their board when you press Run.");
+            String text = p().source(current).map(s -> s.text).orElse("");
+            boolean m51 = lang.equals("asm8051");
+            var res = m51 ? com.embedlab.isa.mcs51.Mcs51Asm.assemble(current, text) : com.embedlab.isa.rv32.Rv32Asm.assemble(current, text);
+            List<Diagnostic> ds = new ArrayList<>();
+            for (var d : res.diagnostics)
+                ds.add(d.severity() == com.embedlab.isa.asm.AsmResult.Severity.ERROR ? Diagnostic.error(d.file(), d.line(), 1, d.message(), d.hint())
+                        : Diagnostic.warning(d.file(), d.line(), 1, d.message(), d.hint()));
+            problems.put(current, ds);
+            String isa = m51 ? "8051" : "RV32I";
+            if (res.ok()) {
+                status.setText("Assembled for " + isa + ": " + res.codeSize + " bytes of code, " + res.lineToAddress.size() + " instructions"
+                        + (ds.isEmpty() ? "." : ", " + ds.size() + " warning(s)."));
+                ctx.app().console(AppContext.ConsoleLevel.INFO, "Build", current + ": assembled for " + isa + " (" + res.codeSize + " bytes).");
+            } else {
+                status.setText("Assembly failed: " + res.errors().get(0).message());
+            }
+            for (Diagnostic d : ds) ctx.app().console(d.severity() == Diagnostic.Severity.ERROR ? AppContext.ConsoleLevel.ERROR : AppContext.ConsoleLevel.WARN,
+                    "Build", d.toString(), () -> openAt(d.file(), d.line()));
             refreshProblems();
+            markLines(current);
             return;
         }
         long clock = 16_000_000;
@@ -450,6 +469,11 @@ public final class CodeTab implements PracticalTab, EditTarget {
         Set<String> all = new HashSet<>();
         breakpoints.forEach((f, lines) -> lines.forEach(l -> all.add(f + ":" + l)));
         for (VmcuBoardModel b : boards()) if (b.runner() != null) b.runner().setBreakpoints(all);
+        Map<String, Set<Integer>> copy = new HashMap<>();
+        breakpoints.forEach((f, l) -> copy.put(f, Set.copyOf(l)));
+        ctx.sim().post(e -> {
+            for (var s : e.slots()) if (s.model() instanceof IsaBoardModel b) b.setBreakpointLines(copy.getOrDefault(b.programFile(), Set.of()));
+        });
     }
 
     private List<VmcuBoardModel> boards() {
@@ -460,67 +484,122 @@ public final class CodeTab implements PracticalTab, EditTarget {
         return out;
     }
 
-    private VmcuBoardModel selectedBoard() {
+    /** What the debugger needs from a board, for the C interpreter (VMCU) and the instruction-set boards alike. */
+    private interface Debuggable {
+        String id();
+        boolean paused();
+        String pausedFile();
+        int pausedLine();
+        void requestPause();
+        void resume();
+        void step(String how);
+    }
+
+    private Debuggable adapt(String id, Object model) {
+        if (model instanceof VmcuBoardModel b && b.runner() != null) return new Debuggable() {
+            public String id() { return id; }
+            public boolean paused() { return b.runner().state() == ProgramRunner.State.PAUSED; }
+            public String pausedFile() { return b.runner().pausedFile(); }
+            public int pausedLine() { return b.runner().pausedLine(); }
+            public void requestPause() { b.runner().requestPause(); }
+            public void resume() { b.runner().resume(); }
+            public void step(String how) {
+                switch (how) {
+                    case "into" -> b.runner().stepInto();
+                    case "out" -> b.runner().stepOut();
+                    default -> b.runner().stepOver();
+                }
+            }
+        };
+        if (model instanceof IsaBoardModel b && b.machine() != null) return new Debuggable() {
+            public String id() { return id; }
+            public boolean paused() { return b.state() == IsaBoardModel.State.PAUSED; }
+            public String pausedFile() { return b.programFile(); }
+            public int pausedLine() { return b.currentLine(); }
+            public void requestPause() { ctx.sim().post(e -> b.requestPause()); }
+            public void resume() { ctx.sim().post(e -> b.resume()); }
+            public void step(String how) { ctx.sim().post(e -> b.stepInstruction()); }   // assembly: always one instruction
+        };
+        return null;
+    }
+
+    private List<Debuggable> debuggables() {
+        List<Debuggable> out = new ArrayList<>();
+        var r = ctx.sim().runner();
+        if (r == null) return out;
+        for (var s : r.engine().slots()) {
+            Debuggable d = adapt(s.component().id, s.model());
+            if (d != null) out.add(d);
+        }
+        return out;
+    }
+
+    private Debuggable selectedBoard() {
         var r = ctx.sim().runner();
         if (r == null) return null;
         String id = boardBox.getValue();
-        if (id != null && r.engine().model(id) instanceof VmcuBoardModel b) return b;
-        List<VmcuBoardModel> all = boards();
+        if (id != null) {
+            Debuggable d = adapt(id, r.engine().model(id));
+            if (d != null) return d;
+        }
+        List<Debuggable> all = debuggables();
         return all.isEmpty() ? null : all.get(0);
     }
 
     private void debugContinue() {
-        VmcuBoardModel b = selectedBoard();
-        if (b != null && b.runner() != null) b.runner().resume();
+        Debuggable b = selectedBoard();
+        if (b != null) b.resume();
         clearPaused();
         ctx.window().simControls().run();
     }
 
     private void debugPause() {
-        VmcuBoardModel b = selectedBoard();
-        if (b == null || b.runner() == null) { ctx.window().simControls().pause(); return; }
-        b.runner().requestPause();
+        Debuggable b = selectedBoard();
+        if (b == null) { ctx.window().simControls().pause(); return; }
+        b.requestPause();
     }
 
     private void debugStep(String how) {
         flush();
         if (!ctx.sim().active()) {
-            // start debugging: stop at the first statement
+            // start debugging: stop at the first statement / instruction
             ctx.sim().buildIfNeeded();
-            VmcuBoardModel b = selectedBoard();
-            if (b != null && b.runner() != null) b.runner().requestPause();
+            Debuggable b = selectedBoard();
+            if (b != null) b.requestPause();
             ctx.window().simControls().run();
             return;
         }
-        VmcuBoardModel b = selectedBoard();
-        if (b == null || b.runner() == null) return;
-        if (b.runner().state() != ProgramRunner.State.PAUSED) { b.runner().requestPause(); ctx.window().simControls().run(); return; }
-        switch (how) {
-            case "into" -> b.runner().stepInto();
-            case "out" -> b.runner().stepOut();
-            default -> b.runner().stepOver();
-        }
+        Debuggable b = selectedBoard();
+        if (b == null) return;
+        if (!b.paused()) { b.requestPause(); ctx.window().simControls().run(); return; }
+        b.step(how);
         clearPaused();
         ctx.window().simControls().run();
     }
 
     private void onPaused() {
-        VmcuBoardModel b = selectedBoard();
-        for (VmcuBoardModel x : boards()) {
-            if (x.runner() != null && x.runner().state() == ProgramRunner.State.PAUSED) { b = x; break; }
-        }
-        if (b == null || b.runner() == null) return;
-        boardBox.setValue(b.mcu().name());
-        pausedFile = b.runner().pausedFile();
-        pausedLine = b.runner().pausedLine();
+        Debuggable b = selectedBoard();
+        for (Debuggable x : debuggables()) if (x.paused()) { b = x; break; }
+        if (b == null || !b.paused()) return;
+        boardBox.setValue(b.id());
+        pausedFile = b.pausedFile();
+        pausedLine = b.pausedLine();
         openAt(pausedFile, pausedLine);
         markLines(pausedFile);
         List<String> stack = new ArrayList<>();
-        for (Interpreter.Frame f : b.runner().callStack()) stack.add(f.function.name + "()  line " + f.line);
+        var r = ctx.sim().runner();
+        Object model = r == null ? null : r.engine().model(b.id());
+        if (model instanceof VmcuBoardModel v) {
+            for (Interpreter.Frame f : v.runner().callStack()) stack.add(f.function.name + "()  line " + f.line);
+        } else if (model instanceof IsaBoardModel ib && ib.machine() != null) {
+            var m = ib.machine();
+            stack.add(String.format(ib.is8051() ? "PC %04XH  %s" : "pc 0x%08X  %s", m.pc(), m.disassemble(m.pc()).text()));
+        }
         stackList.getItems().setAll(stack);
         stackList.getSelectionModel().select(0);
         refreshVariables();
-        status.setText(b.mcu().name() + " paused at " + pausedFile + ":" + pausedLine + " — step with ⤵ ⤼ ⤴ or ▶ Continue.");
+        status.setText(b.id() + " paused at " + pausedFile + ":" + pausedLine
+                + (model instanceof IsaBoardModel ? " — Step (⤼) runs one instruction; ▶ Continue." : " — step with ⤵ ⤼ ⤴ or ▶ Continue."));
     }
 
     private void clearPaused() {
@@ -533,10 +612,20 @@ public final class CodeTab implements PracticalTab, EditTarget {
     }
 
     private void refreshVariables() {
-        VmcuBoardModel b = selectedBoard();
         varTable.getItems().clear();
-        if (b == null || b.runner() == null || b.runner().state() != ProgramRunner.State.PAUSED) return;
+        var r = ctx.sim().runner();
+        Debuggable d = selectedBoard();
+        if (r == null || d == null || !d.paused()) return;
+        Object model = r.engine().model(d.id());
         int base = switch (baseBox.getValue()) { case "Hex" -> 16; case "Bin" -> 2; default -> 10; };
+        if (model instanceof IsaBoardModel ib && ib.machine() != null) {
+            for (var reg : ib.machine().registers()) {
+                String v = base == 16 ? reg.hex() : base == 2 ? Long.toBinaryString(reg.value()) : String.valueOf(reg.value());
+                varTable.getItems().add(new String[]{reg.name(), v, reg.description()});
+            }
+            return;
+        }
+        if (!(model instanceof VmcuBoardModel b)) return;
         List<Interpreter.Frame> frames = b.runner().callStack();
         Interpreter in = b.runner().interpreter();
         int idx = Math.max(0, stackList.getSelectionModel().getSelectedIndex());
@@ -563,7 +652,9 @@ public final class CodeTab implements PracticalTab, EditTarget {
         String text = a.getParagraph(line - 1).getText();
         Builtins builtins = VmcuHal.create();
         StringBuilder sb = new StringBuilder();
-        VmcuBoardModel b = selectedBoard();
+        var run = ctx.sim().runner();
+        Debuggable sel = selectedBoard();
+        VmcuBoardModel b = run != null && sel != null && run.engine().model(sel.id()) instanceof VmcuBoardModel v ? v : null;
         Map<String, List<String>> traces = b == null || b.runner() == null ? Map.of()
                 : b.runner().interpreter().halTraces().getOrDefault(current + ":" + line, new LinkedHashMap<>());
         Matcher m = CALL.matcher(text);

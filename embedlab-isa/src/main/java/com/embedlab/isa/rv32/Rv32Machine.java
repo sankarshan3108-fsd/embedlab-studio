@@ -58,6 +58,9 @@ public final class Rv32Machine implements Machine {
     private SerialListener serial = (p, v, c) -> { };
     private boolean warnedEnd, warnedSyscall, warnedRxOverflow;
     private int exitCode;
+    private IsaStats endStats;
+    private long endClocks = -1;
+    private boolean inTrap;
 
     public Rv32Machine(byte[] image, long entry, long codeEnd, double clockHz, double vdd) {
         this.image = image.clone();
@@ -75,11 +78,13 @@ public final class Rv32Machine implements Machine {
     @Override public boolean halted() { return halted; }
     @Override public String fault() { return fault; }
     @Override public IsaStats stats() { return stats; }
+    @Override public IsaStats endStats() { return endStats; }
+    @Override public long endClocks() { return endClocks; }
     @Override public void setBreakpoints(Set<Long> a) { breakpoints = new HashSet<>(a); }
     @Override public void setSerialListener(SerialListener l) { serial = l == null ? (p, v, c) -> { } : l; }
     public int exitCode() { return exitCode; }
     public int reg(int i) { return x[i]; }
-    public List<PipeRecord> pipelineHistory() { return List.copyOf(history); }
+    public List<PipeRecord> pipelineHistory() { synchronized (history) { return List.copyOf(history); } }
 
     @Override public void reset() {
         java.util.Arrays.fill(mem, (byte) 0);
@@ -91,7 +96,7 @@ public final class Rv32Machine implements Machine {
         cycles = 0;
         filled = false;
         lastLoadRd = -1;
-        history.clear();
+        synchronized (history) { history.clear(); }
         gpioDir = gpioOut = gpioPull = 0;
         baudDiv = Math.max(1, Math.round(clockHz / 115200));
         uart.setBitClocks(baudDiv);
@@ -100,6 +105,8 @@ public final class Rv32Machine implements Machine {
         halted = sleeping = false;
         fault = null;
         stats.clear();
+        endStats = null;
+        endClocks = -1;
     }
 
     // ------------------------------------------------------------------ memory
@@ -229,6 +236,7 @@ public final class Rv32Machine implements Machine {
         mepc = pc;
         mcause = 0x80000000 | cause;
         mstatus = (mstatus & ~0x88) | ((mstatus & 0x8) << 4);   // MPIE = MIE, MIE = 0
+        inTrap = true;
         pc = mtvec;
         cycles += 2;                                           // pipeline flush
         stats.cpuCycles += 2;
@@ -301,8 +309,10 @@ public final class Rv32Machine implements Machine {
     }
 
     private void record(long at, String text, int stalls, boolean flushed, String note) {
-        history.add(new PipeRecord(at & 0xFFFFFFFFL, text, cycles, stalls, flushed, note));
-        while (history.size() > 40) history.poll();
+        synchronized (history) {
+            history.add(new PipeRecord(at & 0xFFFFFFFFL, text, cycles, stalls, flushed, note));
+            while (history.size() > 40) history.poll();
+        }
     }
 
     private void set(int rd, int v) { if (rd != 0) x[rd] = v; }
@@ -320,6 +330,10 @@ public final class Rv32Machine implements Machine {
         if (cls[0] == null) {
             fail(String.format("illegal instruction 0x%08X at 0x%08X", w, at) + (w == 0 ? " (empty memory — did the program run off its end?)" : ""));
             return Stop.FAULT;
+        }
+        if (endStats == null && (w == 0x0000006F || w == 0x00000073 && (x[17] == 10 || x[17] == 93)) && !inTrap) {
+            endStats = stats.copy();                   // reached "j ." or the exit ecall
+            endClocks = cycles;
         }
         stats.count(cls[0], cls[1]);
         int op = w & 0x7F, rd = Rv32Isa.rd(w), rs1 = Rv32Isa.rs1(w), rs2 = Rv32Isa.rs2(w), f3 = Rv32Isa.f3(w);
@@ -382,6 +396,7 @@ public final class Rv32Machine implements Machine {
                         case 0x00100073 -> { stop = Stop.BREAKPOINT; }
                         case 0x30200073 -> {
                             next = mepc;
+                            inTrap = false;
                             mstatus = (mstatus & ~0x8) | ((mstatus >> 4) & 0x8) | 0x80;   // MIE = MPIE, MPIE = 1
                             redirect = true;
                         }
@@ -409,9 +424,9 @@ public final class Rv32Machine implements Machine {
             for (int k = 1; k <= 2; k++) {
                 long fa = at + 4L * k;
                 String t = inRam(fa, 4) ? Rv32Isa.disassemble(load32Quiet(fa), fa) : "?";
-                history.add(new PipeRecord(fa, t, cycles + stall + k, 0, true, "flushed"));
+                synchronized (history) { history.add(new PipeRecord(fa, t, cycles + stall + k, 0, true, "flushed")); }
             }
-            while (history.size() > 40) history.poll();
+            synchronized (history) { while (history.size() > 40) history.poll(); }
         }
         lastLoadRd = op == 0x03 ? rd : -1;
         cycles += cost;

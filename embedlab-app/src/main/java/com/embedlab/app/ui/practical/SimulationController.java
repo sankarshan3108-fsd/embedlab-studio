@@ -157,7 +157,9 @@ public final class SimulationController implements SimControls.Handler {
         if (fresh) build();
         List<com.embedlab.workspace.boards.VmcuBoardModel> boards = new java.util.ArrayList<>();
         for (var s : runner.engine().slots()) if (s.model() instanceof com.embedlab.workspace.boards.VmcuBoardModel b && b.runner() != null) boards.add(b);
-        if (boards.isEmpty()) {
+        List<com.embedlab.workspace.boards.IsaBoardModel> isa = new java.util.ArrayList<>();
+        for (var s : runner.engine().slots()) if (s.model() instanceof com.embedlab.workspace.boards.IsaBoardModel b && b.machine() != null) isa.add(b);
+        if (boards.isEmpty() && isa.isEmpty()) {
             runner.step(SimTime.MS);
             pc.window().simControls().runningProperty().set(false);
             return;
@@ -166,6 +168,13 @@ public final class SimulationController implements SimControls.Handler {
             if (fresh || b.runner().state() != com.embedlab.clang.interp.ProgramRunner.State.PAUSED) b.runner().requestPause();
             else b.runner().stepOver();
         }
+        boolean freshRun = fresh;
+        runner.post(e -> {
+            for (var b : isa) {
+                if (freshRun || b.state() != com.embedlab.workspace.boards.IsaBoardModel.State.PAUSED) b.requestPause();
+                else b.stepInstruction();
+            }
+        });
         runner.resume();
         pc.window().simControls().runningProperty().set(true);
     }

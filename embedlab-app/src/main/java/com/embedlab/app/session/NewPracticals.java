@@ -11,8 +11,8 @@ public final class NewPracticals {
 
     public enum Board {
         VMCU("VMCU_BOARD", "VMCU virtual board", "main.c", "c"),
-        MCS51("MCS51_BOARD", "8051 virtual board", "main_8051.asm", "asm8051"),
-        RV32I("RV32I_BOARD", "RV32I virtual board", "main_rv32i.s", "rv32i");
+        MCS51(com.embedlab.workspace.boards.IsaBoard.TYPE_8051, "8051 board", "main_8051.asm", "asm8051"),
+        RV32I(com.embedlab.workspace.boards.IsaBoard.TYPE_RV32I, "RV32I board", "main_rv32i.s", "rv32i");
 
         public final String type, label, defaultFile, language;
         Board(String type, String label, String defaultFile, String language) {

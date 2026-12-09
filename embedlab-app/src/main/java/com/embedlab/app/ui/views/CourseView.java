@@ -155,7 +155,7 @@ public final class CourseView implements View {
     private static String languageOf(String boardType) {
         return switch (boardType) {
             case "VMCU_BOARD" -> "c";
-            case "MCS51_BOARD" -> "asm8051";
+            case "I8051_BOARD" -> "asm8051";
             case "RV32I_BOARD" -> "rv32i";
             default -> "";
         };

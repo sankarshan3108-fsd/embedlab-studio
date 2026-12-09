@@ -156,6 +156,9 @@ class Mcs51Test {
         // LJMP 2 + MOV DPTR 2 + 2×MOV 1 + 5×(CLR1+MOVC2+MOV1+INC1+INC DPTR 2+DJNZ 2) + PUSH 2 + POP 2 + ACALL 2 + MOV 2 + RET 2
         assertEquals(2 + 2 + 2 + 5 * 9 + 2 + 2 + 2 + 2 + 2, m.stats().cpuCycles);
         assertEquals(m.stats().cpuCycles * 12, m.clocks());
+        m.step();                                                  // execute the SJMP DONE once
+        assertNotNull(m.endStats(), "SJMP $ marks the end of the program");
+        assertEquals(2 + 2 + 2 + 5 * 9 + 2 + 2 + 2 + 2 + 2, m.endStats().cpuCycles);
     }
 
     @Test void timerMode1DelayIsExact() {
