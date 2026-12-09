@@ -19,6 +19,8 @@ public final class PracticalContext {
     private final SimulationController sim;
     private final List<Runnable> disposers = new ArrayList<>();
     private Consumer<String> componentFocuser = id -> {};
+    private com.embedlab.app.ui.instruments.InstrumentHub instruments;
+    private final List<Consumer<com.embedlab.instruments.graph.GraphData>> graphListeners = new ArrayList<>();
 
     PracticalContext(AppContext app, MainWindow window, PracticalSession session, PracticalView view) {
         this.app = app;
@@ -37,6 +39,24 @@ public final class PracticalContext {
     public ComponentRegistry registry() { return app.registry(); }
 
     public void changed() { session.markDirty(); }
+
+    /** Recorded instrument data (created with the practical view, before any simulation is built). */
+    public com.embedlab.app.ui.instruments.InstrumentHub instruments() {
+        if (instruments == null) instruments = new com.embedlab.app.ui.instruments.InstrumentHub(this);
+        return instruments;
+    }
+
+    /** Add a graph to the practical (from an instrument, the sweep generator...) and tell the Graphs tab. */
+    public void addGraph(com.embedlab.instruments.graph.GraphData g) {
+        practical().graphs.add(g);
+        changed();
+        graphListeners.forEach(l -> l.accept(g));
+        app.console(AppContext.ConsoleLevel.INFO, "Graphs", "Added graph \"" + g.title + "\" to the Graphs tab (click to open).",
+                () -> { window.navigate(MainWindow.Nav.WORKBENCH); view.select(PracticalView.GRAPHS); });
+    }
+
+    /** A graph was added (null = the list changed some other way). */
+    public void onGraphsChanged(Consumer<com.embedlab.instruments.graph.GraphData> l) { graphListeners.add(l); }
 
     public void onDispose(Runnable r) { disposers.add(r); }
 

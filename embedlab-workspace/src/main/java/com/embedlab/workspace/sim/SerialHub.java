@@ -12,7 +12,8 @@ import java.util.function.Consumer;
  */
 public final class SerialHub {
 
-    public record Chunk(long timeNs, String device, int port, String text) {}
+    /** {@code baud} is the sender's actual line rate (0 = unknown, e.g. a stimulus). */
+    public record Chunk(long timeNs, String device, int port, String text, double baud) {}
 
     /** Something that can receive text typed into the monitor or sent by a stimulus. */
     public interface Receiver { void receive(int port, String text); }
@@ -20,8 +21,10 @@ public final class SerialHub {
     private final List<Consumer<Chunk>> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, Receiver> receivers = new ConcurrentHashMap<>();
 
-    public void transmit(long timeNs, String device, int port, String text) {
-        Chunk c = new Chunk(timeNs, device, port, text);
+    public void transmit(long timeNs, String device, int port, String text) { transmit(timeNs, device, port, text, 0); }
+
+    public void transmit(long timeNs, String device, int port, String text, double baud) {
+        Chunk c = new Chunk(timeNs, device, port, text, baud);
         for (Consumer<Chunk> l : listeners) l.accept(c);
     }
 

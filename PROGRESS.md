@@ -11,7 +11,14 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
   MNA DC solver (PWL diodes/LEDs, BE capacitors), basic parts, probe/meters, PNG/SVG export.
 - **Phase 2 fixes** (commit `ab3ee1c`): push-button default "Normally open" + full-width property editors;
   context-aware dock placeholders (Serial Monitor says when no UART board exists).
-- **Phase 3 — VMCU + C interpreter** (this commit, see below).
+- **Phase 3 — VMCU + C interpreter** (commit `16c0d4b`, see below).
+- **Phase 4 — Instruments, sensors, analog/serial peripherals** (commit "Phase 4 complete"):
+  VMCU ADC (12-bit, 8 channels), DAC (PA4), UART0/UART1 with real 8N1 waveforms on the TX pins; HAL Serial/printf,
+  analogRead/Write, pulseIn; sensors LDR, NTC, LM35, PIR, HC-SR04, IR obstacle, Hall, reed, encoder, analog source;
+  `embedlab-instruments` (Trace/SignalRecorder, measurements, UART/SPI/I2C/pulse decoders, baud-mismatch SerialLine,
+  CSV/SVG export, timing diagrams); SweepRunner; app Logic Analyzer, Oscilloscope, Serial Monitor + Serial Plotter,
+  Plots (X–Y), Graphs tab (edit, data table, PNG/SVG/CSV, record inclusion), Instruments tab (channels, sweep
+  generator, event timeline, timing diagrams). Sample: `embedlab-workspace/target/test-practicals/phase4-instruments.embl`.
 
 ## Phase 3 contents
 - `embedlab-vmcu`: VMCU (GPIO×3 with SET/CLR, EXTI, NVIC priorities, 4 timers with PWM + input capture, SYS regs),
@@ -34,40 +41,44 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 - Character literals are `int` (C) but print as characters in `Serial.print(' ')` (Arduino behaviour).
 - An enabled UART receiver puts an internal pull-up on its RX pin (otherwise an open RX pin decodes noise as garbage bytes).
 - HC-SR04 ECHO delay after TRIG = 460 µs; out of range (>4 m) gives a 38 ms pulse; TRIG must be ≥ 10 µs.
+- Board model: a pending pin change is applied and the circuit solved BEFORE the CPU runs further (fixes missed
+  short pulses such as the 10 µs HC-SR04 trigger).
+- Logic-analyzer threshold = half the highest voltage seen in the window (min 0.4 V), so 3.3 V and 5 V logic both
+  work. Decoders run on a chosen channel ("on CHn"; SPI/I2C use the following channels too).
+- Serial Monitor: monitor and board baud within 3 % read correctly; otherwise bytes are re-sampled at the wrong rate
+  (the same garbage a real terminal shows), in both directions. Changing the baud does not re-decode old text.
+- Sweep generator: one fresh simulation per point (reproducible), measured at the end; averages over the 2nd half.
+- CAN decoder postponed to Phase 6 together with the CAN peripheral (nothing produces CAN frames before that).
+- Graphs "include in record" uses the OUTPUT section id list: empty = all graphs, sentinel "(none)" = no graphs.
+- Opening an instrument from the Instruments tab enlarges the bottom dock to ~40 % of the window height.
 
 ## In progress / Next
-**Phase 3 committed as `16c0d4b`.** Phase 4 in progress: 4.1 VMCU ADC/DAC/UART DONE (AnalogUartTest), 4.2 HAL Serial/printf via UART, analogRead/analogReadResolution/analogReference, analogWrite(PA4) → DAC DONE.
-4.3 sensors DONE (SensorTest, SensorBoardTest; pulseIn builtin; fixed board pin-change timing bug: apply pending pin change and solve BEFORE running the CPU further).
-4.4 instruments core DONE: Trace, SignalRecorder, Measurements (Vpp/avg/rms/freq/duty/rise), Decoders (UART, SPI modes 0–3, I2C, pulse widths), GraphExport (CSV, SVG), TimingDiagram (UART frame, SPI byte, I2C write, PWM), SweepRunner (workspace; one fresh simulation per point). Resume at step 4.5 (app instrument UI).
+**Phase 4 complete** (commit "Phase 4 complete"; 110 tests, `mvn clean verify` green). **Next: Phase 5, step 5.1.**
 
-### Phase 4 plan (decided)
-4.1 VMCU peripherals (`Vmcu.java`): generalise `advanceTo`/`nextPeripheralEventCycle` to a `Periph` interface
-    (Timer, Adc, Uart×2). Registers:
-    - ADC @0x40012000: ADC_CTRL (EN b0, START b1 self-clear, CONT b2, EOCIE b3, CH b4-6, VREF b8: 0=VDD 1=2.5 V),
-      ADC_STAT (EOC b0 W1C, BUSY b1), ADC_DATA (12-bit). Channels CH0-3=PA0-PA3, CH4-7=PC0-PC3.
-      Conversion = 14 ADC clocks at f/8 = 112 CPU cycles; sample pin voltage at START (store pinVolts[] in sampleInput).
-    - DAC @0x40007400: DAC_CTRL (EN), DAC_DATA (10-bit) → PA4 analog drive (100 Ω).
-    - UART0 @0x40011000 (TX PA9, RX PA10), UART1 @0x40004400 (TX PB6, RX PB7): BAUD (divisor, baud = f/(16(BAUD+1)),
-      bit = 16(BAUD+1) cycles), CTRL (EN, TXEN, RXEN, RXIE, TXIE), STAT (TXE, TC, RXNE, ORE W1C, FE W1C), DATA,
-      FIFO (RX count b0-4, TX count b8-12). 16-byte FIFOs, 8N1 bit-level TX waveform on the pin (events per bit),
-      RX bit decoder on RX pin edges + injected bytes from SerialHub spaced one frame apart. IRQs UART0/UART1.
-      Listener `onTx(port, byte, cycle)` → board → SerialHub (replace Interpreter.output / SerialRx).
-4.2 HAL: Serial via UART registers (auto-begin 9600 with warning), printf→UART0, analogRead (A0-A7 macros,
-    analogReadResolution), analogWrite on PA4 → DAC. Update InterpreterTest printf test to capture via UART listener.
-4.3 Sensors (circuit parts): LDR, NTC, LM35, PIR, HC-SR04 (echo = 2d/343, 10 µs trigger), IR obstacle, Hall, reed,
-    rotary encoder, analog voltage source.
-4.4 `embedlab-instruments`: SignalRecorder, decoders (UART/SPI/I2C/CAN/pulse width), measurements
-    (freq/duty/Vpp/Vavg/Vrms/rise), CSV+SVG graph export, sweep generator, timing-diagram model.
-4.5 App: Logic analyzer, Oscilloscope, Serial Monitor (baud mismatch garbles), Serial Plotter, Plots (XY),
-    Graphs tab (edit/export/add to record), Instruments tab (channel setup, sweep, event timeline, timing diagrams).
-4.6 Tests (timer/PWM/ADC/UART frame bits), mvn clean verify, commit "Phase 4 complete".
+### Phase 5 plan (decided)
+5.1 `embedlab-isa` common API: `Cpu` (reset, step → cycles, pc, register view, memory, stats: instructions,
+    cycles, per-class counts, memory reads/writes), `AsmResult` (bytes, line↔address map, listing, diagnostics with
+    line + hint).
+5.2 8051: two-pass assembler (all mnemonics, ORG/DB/DW/EQU/BIT/DS/END, labels, `$`, #imm, @Ri, @DPTR, @A+DPTR,
+    bit addresses like P1.0 / ACC.7, LOW()/HIGH()); simulator (all 255 opcodes, 12 clocks per machine cycle,
+    PSW flags CY/AC/OV/P, register banks, SFRs, Timers 0/1 modes 0–3, UART mode 1 (baud from T1 mode 2, SMOD),
+    interrupts EX0/ET0/EX1/ET1/ES with IP priority, ports P0–P3 quasi-bidirectional with weak pull-ups).
+5.3 RV32I: assembler (base ISA + pseudo li/la/mv/not/neg/j/jr/call/ret/nop/beqz/bnez/bgt/ble/seqz/snez;
+    .text/.data/.word/.half/.byte/.string/.equ/.align), simulator (RV32I, ecall exit/print, MMIO GPIO + UART + timer,
+    minimal machine CSRs + timer/external interrupt), 5-stage pipeline model (IF ID EX MEM WB; forwarding,
+    load-use stall, branch flush) giving per-cycle stage occupancy and CPI.
+5.4 Boards: `I8051_BOARD` (P0–P3, crystal 11.0592 MHz default, UART on P3.0/P3.1) and `RV32I_BOARD` (GPIO 32 pins,
+    UART, clock property), both programmable + serial, sources in languages `asm8051` / `rv32i`.
+5.5 App: assembly highlighting + listing pane in Code tab, breakpoints/step per instruction, register/memory panes
+    for 8051 and RV32I, pipeline view (RV32I), statistics pane.
+5.6 Compare tab: "Pin this run" (board, ISA, clock, cycles, instructions, sim time, code size, CPI, memory accesses,
+    serial text), comparison table, bar charts (GraphData BAR), synchronised stepping of two boards.
+5.7 Acceptance test: an 8051 board and an RV32I board in one practical, two pinned runs compared in a bar chart.
+    `mvn clean verify`, commit "Phase 5 complete".
 
 ### Later phases
-- Phase 4: instruments & graphs (logic analyzer, scope, serial monitor/plotter, plots, sweep, timing diagrams,
-  exports), ADC/DAC/PWM/UART peripherals in VMCU, sensors (LDR, NTC, LM35, HC-SR04, PIR, IR, Hall, reed, encoder,
-  analog source), Graphs tab, event timeline.
 - Phase 5: 8051 + RV32I assemblers/simulators/boards, ISA UI, pipeline view, Compare Runs.
-- Phase 6: SPI/I2C/CAN/DMA/WDT, I2C/SPI devices, LCD/OLED, motors/servo/stepper, relays, wireless link, structs done.
+- Phase 6: SPI/I2C/CAN (+ CAN decoder)/DMA/WDT, I2C/SPI devices, LCD/OLED, motors/servo/stepper, relays, wireless link, structs done.
 - Phase 7: content completion, architecture explorer, comparison tables, calculators, case studies, RTOS visualizer.
 - Phase 8: assessment, mock exam, viva, dashboard, tour, How-do-I help, scaling, jpackage, README.
 

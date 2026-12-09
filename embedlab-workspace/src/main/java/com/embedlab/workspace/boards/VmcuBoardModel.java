@@ -70,7 +70,7 @@ public final class VmcuBoardModel implements ComponentModel {
             SerialHub hub = ctx == null ? null : ctx.service(SerialHub.class);
             mcu.setUartListener((port, value, cycle) -> {
                 String text = String.valueOf((char) value);
-                if (hub != null) hub.transmit(mcu.cyclesToNs(cycle), id, port, text);
+                if (hub != null) hub.transmit(mcu.cyclesToNs(cycle), id, port, text, mcu.uartBaud(port));
                 else consoleLines(port, text);
             });
             // text typed in the Serial Monitor / sent by a stimulus arrives at the UART receiver (simulation thread)

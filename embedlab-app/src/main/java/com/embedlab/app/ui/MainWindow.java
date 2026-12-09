@@ -399,6 +399,9 @@ public final class MainWindow {
     public void showDock(String tab) {
         if (!split.getItems().contains(dock.node())) toggleDock();
         dock.select(tab);
+        // waveforms need room: give the instruments at least ~40 % of the height when they are opened
+        if (java.util.Set.of(Dock.LOGIC, Dock.SCOPE, Dock.PLOTS, Dock.SERIAL).contains(tab) && split.getDividerPositions()[0] > 0.6)
+            split.setDividerPositions(0.58);
     }
 
     private void showShortcuts() {

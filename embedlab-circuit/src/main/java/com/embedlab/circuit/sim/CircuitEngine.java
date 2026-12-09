@@ -75,7 +75,7 @@ public final class CircuitEngine {
     private long solveCount;
     private final Set<String> overVoltageReported = new HashSet<>();
     private final ConcurrentLinkedQueue<String> warnings = new ConcurrentLinkedQueue<>();
-    private final List<LongConsumer> solveListeners = new ArrayList<>();
+    private final List<LongConsumer> solveListeners = new java.util.concurrent.CopyOnWriteArrayList<>();   // added from the UI thread
 
     private final ModelContext.Services services;
     private long horizon;

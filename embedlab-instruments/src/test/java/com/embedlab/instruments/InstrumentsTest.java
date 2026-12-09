@@ -105,6 +105,20 @@ class InstrumentsTest {
         assertEquals("2041.0 µs → 35.0 cm", a.get(0).label());
     }
 
+    @Test void serialBaudMismatchGarbles() {
+        byte[] hello = "Hello\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        // matching (and within tolerance: 115200 vs the VMCU's 111111) reads correctly
+        assertArrayEquals(hello, com.embedlab.instruments.decode.SerialLine.receive(hello, 9600, 9600).bytes());
+        assertArrayEquals(hello, com.embedlab.instruments.decode.SerialLine.receive(hello, 111_111, 115_200).bytes());
+        // a wrong rate gives different bytes, deterministically
+        var wrong = com.embedlab.instruments.decode.SerialLine.receive(hello, 9600, 115_200);
+        assertFalse(java.util.Arrays.equals(hello, wrong.bytes()));
+        assertArrayEquals(wrong.bytes(), com.embedlab.instruments.decode.SerialLine.receive(hello, 9600, 115_200).bytes());
+        var slow = com.embedlab.instruments.decode.SerialLine.receive(hello, 115_200, 9600);
+        assertTrue(slow.bytes().length < hello.length, "a much slower receiver sees fewer bytes");
+        assertTrue(com.embedlab.instruments.decode.SerialLine.display(new byte[]{'A', (byte) 0xF0}).endsWith("�"));
+    }
+
     @Test void graphExport() {
         GraphData g = new GraphData("LDR response", "Illuminance", "lux", "ADC code", "");
         GraphData.Series s = g.addSeries("U1");

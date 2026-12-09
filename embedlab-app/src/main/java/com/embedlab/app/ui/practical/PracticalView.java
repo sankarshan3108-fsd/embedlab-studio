@@ -46,6 +46,8 @@ public final class PracticalView {
         made.put(CIRCUIT, workbench);
         made.put(CODE, code);
         made.put(STIMULUS, new StimulusTab(pctx));
+        made.put(INSTRUMENTS, new com.embedlab.app.ui.instruments.InstrumentsTab(pctx));
+        made.put(GRAPHS, new com.embedlab.app.ui.instruments.GraphsTab(pctx));
         made.put(RECORD, new RecordTab(pctx, workbench::schematicPng));
         for (String name : List.of(CIRCUIT, CODE, STIMULUS, INSTRUMENTS, GRAPHS, COMPARE, RECORD)) {
             PracticalTab content = made.get(name);
@@ -62,6 +64,11 @@ public final class PracticalView {
         session.revisionProperty().addListener((o, a, b) -> contents.forEach(PracticalTab::reload));
         window.dock().setContent(Dock.REGISTERS, new RegistersPane(pctx));
         window.dock().setContent(Dock.MEMORY, new MemoryPane(pctx));
+        var hub = pctx.instruments();
+        window.dock().setContent(Dock.SERIAL, new com.embedlab.app.ui.instruments.SerialMonitorPane(pctx, hub));
+        window.dock().setContent(Dock.LOGIC, new com.embedlab.app.ui.instruments.LogicAnalyzerPane(pctx, hub));
+        window.dock().setContent(Dock.SCOPE, new com.embedlab.app.ui.instruments.OscilloscopePane(pctx, hub));
+        window.dock().setContent(Dock.PLOTS, new com.embedlab.app.ui.instruments.PlotsPane(pctx, hub));
         pctx.start();
     }
 
@@ -121,5 +128,6 @@ public final class PracticalView {
         contents.forEach(PracticalTab::dispose);
         pctx.window().dock().resetContent(Dock.REGISTERS);
         pctx.window().dock().resetContent(Dock.MEMORY);
+        for (String d : List.of(Dock.SERIAL, Dock.LOGIC, Dock.SCOPE, Dock.PLOTS)) pctx.window().dock().resetContent(d);
     }
 }
