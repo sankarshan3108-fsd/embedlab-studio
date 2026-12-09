@@ -115,7 +115,7 @@ final class Can implements Vmcu.Periph {
     void rxEdge(boolean level) {
         if (!enabled() || level) return;
         if (txBits != null) return;               // the transmitter keeps its own bit clock
-        long now = m.cyc();
+        long now = m.edgeCycle();
         if (!receiving && idleBits >= 11) {
             receiving = true;
             dec = new CanFrame.Decoder();
@@ -188,6 +188,7 @@ final class Can implements Vmcu.Periph {
                 m.log().add(m.timeNs(), m.mcuName(), SimEvent.Kind.PERIPHERAL, "CAN0 sent " + f);
             } else {
                 ackErr = true;
+                m.log().add(m.timeNs(), m.mcuName(), SimEvent.Kind.PERIPHERAL, "CAN0 transmit failed: " + (ok ? "no ACK from another node" : dec.error()) + " (retry " + (retries + 1) + ")");
                 if (++retries >= 16) {
                     txReq = false;
                     if (!warnedRetry) {
@@ -197,6 +198,8 @@ final class Can implements Vmcu.Periph {
                     }
                 }
             }
+        } else if (!ok) {
+            m.log().add(m.timeNs(), m.mcuName(), SimEvent.Kind.PERIPHERAL, "CAN0 receive error: " + dec.error());
         } else if (ok && f != null && dec.crcOk() && ((f.id() & mask) == (filter & mask))) {
             if (rxFifo.size() >= 4) rxOvr = true;
             else rxFifo.add(f);

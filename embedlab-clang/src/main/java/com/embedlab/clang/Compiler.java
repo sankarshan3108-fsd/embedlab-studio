@@ -83,6 +83,10 @@ public final class Compiler {
         h.put("string.h", "/* strlen, strcmp, strcpy, memset, memcpy */\n#include <stdint.h>\n");
         h.put("stdlib.h", "/* abs, labs, atoi, rand, srand */\n#include <stdint.h>\n#define RAND_MAX 32767\n");
         h.put("math.h", "#define M_PI 3.14159265358979323846\n");
+        h.put("Wire.h", "/* Wire: I2C0 master (SCL PB8, SDA PB9) — built in */\n#include \"vmcu.h\"\n");
+        h.put("SPI.h", "/* SPI: SPI0 master (SCK PB13, MISO PB14, MOSI PB15) — built in */\n#include \"vmcu.h\"\n");
+        h.put("CAN.h", "/* CAN: CAN0 (TX PA12, RX PA11), arduino-CAN style API — built in */\n#include \"vmcu.h\"\n");
+        h.put("avr/wdt.h", "/* watchdog: wdt_enable(ms), wdt_reset() — built in */\n#include \"vmcu.h\"\n");
         return h;
     }
 

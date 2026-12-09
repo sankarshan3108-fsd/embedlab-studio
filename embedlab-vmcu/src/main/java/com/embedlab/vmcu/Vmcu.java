@@ -148,6 +148,14 @@ public final class Vmcu implements Bus {
     // ------------------------------------------------------------------ helpers for the bus peripherals
 
     long cyc() { return cycles; }
+
+    private long inputCycle = -1;
+
+    /** The circuit solve that delivers the next sampleInput() calls happened at this cycle (may be earlier than now). */
+    public void setInputTime(long cycle) { inputCycle = cycle; }
+
+    /** Cycle at which the input edge being processed actually happened. */
+    long edgeCycle() { return inputCycle >= 0 ? Math.min(inputCycle, cycles) : cycles; }
     boolean peeking() { return peeking; }
     void warn(String msg) { if (!warnings.contains(msg)) warnings.add(msg); }
     String mcuName() { return name; }
@@ -166,6 +174,9 @@ public final class Vmcu implements Bus {
     public int pendingReset() { return pendingReset; }
 
     public boolean watchdogRunning() { return wdt.running(); }
+
+    /** After a reset the new MCU continues at the same point in time (its peripherals start from scratch). */
+    public void continueAt(long cycle) { if (cycles == 0) cycles = cycle; }
 
     // ------------------------------------------------------------------ basic properties
 
@@ -887,7 +898,7 @@ public final class Vmcu implements Bus {
         void rxEdge(boolean level) {
             if (!rxActive() || rxBusy || level) return;
             rxBusy = true;                                    // falling edge = start bit
-            rxStart = cycles;
+            rxStart = edgeCycle();
             rxIndex = 0;
             rxByte = 0;
         }

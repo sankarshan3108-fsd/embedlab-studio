@@ -125,7 +125,9 @@ public final class Interpreter implements Runtime {
         long end = mcu.cycles() + cycles;
         while (mcu.cycles() < end) {
             serviceInterrupts();
-            long lim = Math.min(end, Math.max(mcu.cycles() + 1, hooks.idleLimit(this)));
+            long cap = hooks.idleLimit(this);
+            if (cap <= mcu.cycles()) { hooks.yieldNow(this); continue; }     // the circuit must catch up first
+            long lim = Math.min(end, cap);
             long next = mcu.nextPeripheralEventCycle();
             if (next > mcu.cycles()) lim = Math.min(lim, next);
             mcu.advanceTo(Math.max(lim, mcu.cycles() + 1));
@@ -155,11 +157,31 @@ public final class Interpreter implements Runtime {
 
 
     /** Flush pending cycles to the MCU so peripherals see the right time. */
+    private boolean syncing;
+
+    /**
+     * Apply the cycles of the statements executed so far. Peripheral events inside that span are processed one at a
+     * time and the CPU yields to the circuit after each pin change, so fast buses (CAN, SPI) never sample stale
+     * inputs while a statement's cost is being applied.
+     */
     public void sync() {
-        if (pending > 0) {
-            long n = pending;
-            pending = 0;
-            mcu.tick(n);
+        if (pending <= 0) return;
+        long end = mcu.cycles() + pending;
+        pending = 0;
+        if (syncing) { mcu.advanceTo(end); return; }
+        syncing = true;
+        try {
+            while (mcu.cycles() < end) {
+                long cap = hooks.idleLimit(this);
+                if (cap <= mcu.cycles()) { hooks.yieldNow(this); continue; }   // wait for the circuit
+                long next = mcu.nextPeripheralEventCycle();
+                long lim = Math.min(end, cap);                  // never process events past the time the circuit allows
+                if (next > mcu.cycles()) lim = Math.min(lim, next);
+                mcu.advanceTo(lim);
+                if (mcu.cycles() < end) hooks.yieldNow(this);
+            }
+        } finally {
+            syncing = false;
         }
     }
 

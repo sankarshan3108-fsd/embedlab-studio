@@ -60,6 +60,7 @@ public final class VmcuHal {
         analog(b);
         mathAndUtil(b);
         text(b);
+        BusHal.install(b);
         unsupported(b);
         return b;
     }

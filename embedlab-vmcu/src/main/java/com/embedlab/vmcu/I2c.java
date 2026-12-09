@@ -63,7 +63,7 @@ final class I2c implements Vmcu.Periph {
             case 1 -> {                                  // (repeated) START: SDA high, SCL high, SDA low, SCL low
                 add(t + q, SET_SDA, 0);
                 add(t + 2 * q, SET_SCL, 0);
-                add(t + 2 * q, CHECK_IDLE, 0);
+                add(t + 2 * q + q / 2, CHECK_IDLE, 0);       // after the released SCL has settled
                 add(t + 3 * q, SET_SDA, 1);
                 add(t + 4 * q, SET_SCL, 1);
             }

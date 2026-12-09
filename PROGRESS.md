@@ -69,9 +69,15 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
   interrupt handler; otherwise up to the moment of pinning (stated in the run's assumptions). Clocks shown with
   full precision (11.0592 MHz). 8051 "memory accesses" include R0–R7/SFRs (they are on-chip RAM) — stated.
 - ISA register display lives in a new dock tab "CPU / Pipeline" (the Registers tab stays the VMCU register map).
+- Bus timing (Phase 6): boards may lead each other by at most 500 ns (was 1 µs) so 500 kbit/s CAN samples correctly;
+  a board never runs while another part has an event due "now" (ComponentModel.freeRunning marks CPUs); the C
+  interpreter applies statement costs event by event and waits instead of creeping past the runner limit; receivers
+  resynchronise on the real edge time (Vmcu.setInputTime). CAN transceiver TXD has an internal pull-up (open = recessive).
+- Watchdog/software reset: the board creates a fresh VMCU (SYS_RSTCAUSE set) that continues at the same cycle count and
+  restarts the program from the beginning.
 
 ## In progress / Next
-**Phase 5 complete** (130 tests, `mvn clean verify` green). **Next: Phase 6, step 6.1.**
+**Phase 5 complete** (130 tests). Phase 6: 6.1 VMCU SPI0/I2C0/CAN0/DMA/WDT + board reset + HAL (SPI, Wire, CAN, wdt_*, resetCause, systemReset) DONE; 6.2 bus devices 24C02, TMP102, DS1307, PCF8574, 74HC595, MCP3008, CAN transceiver DONE (BusDeviceTest). **Next: 6.2b library classes (instance methods in the C compiler) + LCD HD44780 / SSD1306 OLED / Servo, then 6.3 actuators.**
 
 ### Phase 6 plan (decided)
 6.1 VMCU peripherals: SPI0 (master, modes 0–3, SCK/MOSI/MISO/CS pins, 8-bit, prescaler), I2C0 (master, 100/400 kHz,
@@ -94,6 +100,8 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 - Phase 8: assessment, mock exam, viva, dashboard, tour, How-do-I help, scaling, jpackage, README.
 
 ## Known issues / limitations
+- Two or more programmable boards in one circuit run in fine lock-step: roughly 50–250× slower than real time when
+  they talk over fast buses (CAN 500 kbit/s). One board alone is unaffected.
 - Analog parts are DC/backward-Euler only (labelled). VMCU C timing is approximate (cycle-cost model); 8051 is
   cycle-exact; RV32I uses a documented pipeline model.
 - Right after Run, a board may lead the top-bar time by up to one runner time slice (the display catches up).

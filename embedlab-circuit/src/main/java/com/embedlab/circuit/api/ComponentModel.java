@@ -28,6 +28,12 @@ public interface ComponentModel {
     /** Next time (ns) this part needs {@link #onTime}; {@link Long#MAX_VALUE} if none. */
     default long nextEvent(long now) { return Long.MAX_VALUE; }
 
+    /**
+     * True for CPUs that always have "an event now" while running (boards). Other parts with an event due now are
+     * urgent: boards must not run ahead of them.
+     */
+    default boolean freeRunning() { return false; }
+
     /** Handle a scheduled event. Return true if the circuit must be re-solved. */
     default boolean onTime(long now) { return false; }
 

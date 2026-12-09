@@ -28,7 +28,11 @@ public final class VmcuBoardModel implements ComponentModel {
 
     private final String id;
     private final String programFile;
-    private final Vmcu mcu;
+    private Vmcu mcu;
+    private final long clockHz;
+    private final double vddV;
+    private final EventLog log;
+    private int resets;
     private final ModelContext ctx;
     private Program program;
     private ProgramRunner runner;
@@ -44,8 +48,10 @@ public final class VmcuBoardModel implements ComponentModel {
         this.id = pc.id;
         this.ctx = ctx;
         this.programFile = pc.prop("program", "");
-        EventLog log = ctx == null ? new EventLog() : ctx.eventLog();
-        this.mcu = new Vmcu(pc.id, VmcuBoard.clock(pc), VmcuBoard.vdd(pc), log);
+        this.log = ctx == null ? new EventLog() : ctx.eventLog();
+        this.clockHz = VmcuBoard.clock(pc);
+        this.vddV = VmcuBoard.vdd(pc);
+        this.mcu = new Vmcu(pc.id, clockHz, vddV, log);
         build();
     }
 
@@ -66,13 +72,8 @@ public final class VmcuBoardModel implements ComponentModel {
             program = Compiler.compile(programFile, name -> ctx.source(name), VmcuHal.create(),
                     new Compiler.Options(mcu.clockHz(), mcu.vdd()));
             for (Diagnostic d : program.warnings()) report(d.file(), d.line(), false, id + ": " + d.message(), d.hint());
-            runner = new ProgramRunner(program, mcu);
+            startRunner();
             SerialHub hub = ctx == null ? null : ctx.service(SerialHub.class);
-            mcu.setUartListener((port, value, cycle) -> {
-                String text = String.valueOf((char) value);
-                if (hub != null) hub.transmit(mcu.cyclesToNs(cycle), id, port, text, mcu.uartBaud(port));
-                else consoleLines(port, text);
-            });
             // text typed in the Serial Monitor / sent by a stimulus arrives at the UART receiver (simulation thread)
             if (hub != null) hub.registerReceiver(id, (port, text) ->
                     mcu.uartReceive(port, text.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
@@ -81,6 +82,30 @@ public final class VmcuBoardModel implements ComponentModel {
             buildError = "Build failed";
             for (Diagnostic d : e.diagnostics()) report(d.file(), d.line(), d.severity() == Diagnostic.Severity.ERROR, id + ": " + d.message(), d.hint());
         }
+    }
+
+    /** Start (or restart after a reset) the program on the current MCU. */
+    private void startRunner() {
+        runner = new ProgramRunner(program, mcu);
+        SerialHub hub = ctx == null ? null : ctx.service(SerialHub.class);
+        Vmcu m = mcu;
+        m.setUartListener((port, value, cycle) -> {
+            String text = String.valueOf((char) value);
+            if (hub != null) hub.transmit(m.cyclesToNs(cycle), id, port, text, m.uartBaud(port));
+            else consoleLines(port, text);
+        });
+    }
+
+    /** Watchdog timeout or software reset: a fresh MCU (registers and RAM cleared) starts the program again. */
+    private void performReset(int cause, long now) {
+        runner.kill();
+        resets++;
+        long c = mcu.cycles();
+        mcu = new Vmcu(id, clockHz, vddV, log, cause);
+        mcu.continueAt(c);                     // circuit time goes on; the program starts from scratch
+        startRunner();
+        warnings.add(id + (cause == Vmcu.RESET_WDT ? ": WATCHDOG RESET — the program did not refresh the watchdog in time; it starts again from main()."
+                : ": software reset — the program starts again from main()."));
     }
 
     private void consoleLines(int port, String text) {
@@ -151,12 +176,15 @@ public final class VmcuBoardModel implements ComponentModel {
 
     @Override public void commit(SolutionView sol, long tNs) {
         double g = sol.v("GND");
+        mcu.setInputTime(mcu.nsToCycles(tNs));
         for (int i = 0; i < Vmcu.PINS; i++) {
             String name = Vmcu.pinName(i);
             NetState st = sol.state(name);
             mcu.sampleInput(i, sol.v(name) - g, st.floating(), sol.connected(name));
         }
     }
+
+    @Override public boolean freeRunning() { return true; }
 
     @Override public long nextEvent(long now) {
         if (pendingApply) return pendingTimeNs;
@@ -174,6 +202,10 @@ public final class VmcuBoardModel implements ComponentModel {
         }
         if (runner == null || mcu.timeNs() > now) return changed;
         ProgramRunner.Outcome o = runner.runUntil(mcu.nsToCycles(ctx == null ? now + 1_000_000 : ctx.horizon()));
+        if (mcu.pendingReset() != 0) {
+            performReset(mcu.pendingReset(), now);
+            return true;                            // every pin is an input again: solve the circuit
+        }
         switch (o) {
             case PIN_CHANGE -> {
                 long t = mcu.timeNs();

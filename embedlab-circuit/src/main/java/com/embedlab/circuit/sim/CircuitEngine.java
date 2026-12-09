@@ -80,7 +80,8 @@ public final class CircuitEngine {
     private final ModelContext.Services services;
     private long horizon;
     /** Minimum run-ahead granted to a model even when another component has an event right now (1 µs). */
-    private static final long MIN_QUANTUM = SimTime.US;
+    /** Boards may run ahead of each other by at most this much: under half a bit at 500 kbit/s CAN (1 µs). */
+    private static final long MIN_QUANTUM = 500 * SimTime.NS;
 
     public CircuitEngine(Schematic schematic, ComponentRegistry registry) {
         this(schematic, registry, ModelContext.Services.NONE);
@@ -221,8 +222,14 @@ public final class CircuitEngine {
                 if (nx[i] > now) continue;
                 // a model may run ahead until anything else in the circuit can happen
                 long h = Math.min(target, tickAt);
-                for (int j = 0; j < nx.length; j++) if (j != i) h = Math.min(h, nx[j]);
-                horizon = Math.max(h, now + MIN_QUANTUM);
+                boolean urgent = false;
+                for (int j = 0; j < nx.length; j++) {
+                    if (j == i) continue;
+                    h = Math.min(h, nx[j]);
+                    if (nx[j] <= now && !slots.get(j).model.freeRunning()) urgent = true;
+                }
+                // another part with an event due right now (e.g. a transceiver re-solving) must go first: no quantum
+                horizon = urgent ? now : Math.max(h, now + MIN_QUANTUM);
                 need |= slots.get(i).model.onTime(now);
                 nx[i] = slots.get(i).model.nextEvent(now);
             }

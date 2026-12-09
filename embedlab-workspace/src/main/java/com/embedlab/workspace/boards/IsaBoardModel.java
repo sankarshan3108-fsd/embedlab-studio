@@ -177,6 +177,8 @@ public final class IsaBoardModel implements ComponentModel {
         }
     }
 
+    @Override public boolean freeRunning() { return true; }
+
     @Override public long nextEvent(long now) {
         if (pendingApply) return pendingTimeNs;
         if (machine == null) return Long.MAX_VALUE;
