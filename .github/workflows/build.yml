@@ -121,6 +121,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          trap { Write-Output "::error title=Windows check failed::$($_.Exception.Message) (script line $($_.InvocationInfo.ScriptLineNumber))"; exit 1 }
           $msi = (Resolve-Path "dist\${{ matrix.out }}").Path
           $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "install failed: $($p.ExitCode)" }
@@ -150,7 +151,8 @@ jobs:
       - name: "Linux: install, check menu entry, launch, open a .embl, uninstall"
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq "./dist/${{ matrix.out }}" >/dev/null
+          trap 'echo "::error title=Linux check failed (line $LINENO)::$BASH_COMMAND"' ERR
+          sudo apt-get install -y -qq "$PWD/dist/${{ matrix.out }}" >/dev/null || { sudo apt-get update -qq || true; sudo apt-get install -y "$PWD/dist/${{ matrix.out }}"; }
           dpkg -s embedlab-studio | grep -E "^(Package|Version|Section|Maintainer):"
           ls -l /opt/embedlab-studio/bin/
           desktop=$(dpkg -L embedlab-studio | grep '\.desktop$' | head -1); echo "menu entry: $desktop"; cat "$desktop"
@@ -168,6 +170,7 @@ jobs:
       - name: "macOS: check the .dmg, install to Applications, launch via LaunchServices, open a .embl, uninstall"
         if: runner.os == 'macOS'
         run: |
+          trap 'echo "::error title=macOS check failed (line $LINENO)::$BASH_COMMAND"' ERR
           dmg="dist/${{ matrix.out }}"
           hdiutil attach -nobrowse -mountpoint /tmp/embedlab-dmg "$dmg"
           echo "--- .dmg contents (drag-to-Applications layout)"; ls -la /tmp/embedlab-dmg
@@ -187,7 +190,7 @@ jobs:
           /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/EmbedLab Studio.app"
           # Launch the way Finder, Spotlight and Launchpad do (LaunchServices), handing it a .embl (an "open documents" event)
           rm -rf ~/.embedlab
-          open -a "/Applications/EmbedLab Studio.app" "$PWD/$SAMPLE"
+          open --stdout "$PWD/app-stdout.txt" --stderr "$PWD/app-stderr.txt" -a "/Applications/EmbedLab Studio.app" "$PWD/$SAMPLE"
           for i in $(seq 1 60); do grep -q "Opened practical" ~/.embedlab/logs/embedlab.log 2>/dev/null && break; sleep 1; done
           sleep 4
           mkdir -p target/screenshots
@@ -202,6 +205,17 @@ jobs:
           sleep 3; pkill -f "EmbedLab Studio.app" || true
           rm -rf "/Applications/EmbedLab Studio.app"
           test ! -e "/Applications/EmbedLab Studio.app" && echo "uninstalled (moved out of Applications)"
+
+      - name: Diagnostics (only when a check failed)
+        if: failure()
+        run: |
+          for f in target/home/.embedlab/logs/embedlab.log "$HOME/.embedlab/logs/embedlab.log" app-stdout.txt app-stderr.txt install.log; do
+            if [ -s "$f" ]; then
+              body=$(tail -c 2500 "$f" | tr -d '\r' | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}')
+              echo "::error title=$(basename "$f")::$body"
+            fi
+          done
+          ls -la dist target/screenshots 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         with:

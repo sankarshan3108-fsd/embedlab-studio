@@ -131,6 +131,20 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 macOS Intel, Windows and Linux. Possible next steps (not planned yet): PDF of mock-exam results, a smaller jlink
 runtime for the installers, code signing / notarisation for macOS and Windows.
 
+### Release 1.0.0 (standalone installers) — in progress 2026-12-10
+- Windows .msi built on this PC with jpackage + portable WiX 3.14.1 (`~/.embedlab-tools/wix314`, added to env.sh):
+  name "EmbedLab Studio", vendor "Sankar S", 1.0.0, icon, Start-menu group, desktop shortcut, folder chooser,
+  per-user install (no admin), fixed upgrade UUID b2b1d20f-3957-4de7-8c2c-35cb6ea68029 (never change), .embl
+  association, bundled runtime. Local test: installed silently, Start/Search app list shows it with the icon,
+  double-clicking (ShellExecute) a .embl started the installed app and opened the practical, closed, uninstalled
+  cleanly (no files, shortcuts, association or uninstall entry left). Test data went to target/msi-test.
+- macOS: open-document Apple events are now caught in Launcher.main (before JavaFX) and queued (OpenFileQueue) until
+  the window is ready, so double-clicking a .embl when the app is closed works.
+- CI: installers renamed per platform/CPU; each is installed, checked (Start menu / .desktop entry / Info.plist,
+  arm64 vs x86_64 launcher, runtime and JavaFX natives, drag-to-Applications .dmg layout), launched (macOS via
+  LaunchServices = how Spotlight/Launchpad/Finder start apps) with a .embl and uninstalled. Tag v* → release job
+  (gh release create with GITHUB_TOKEN) attaches the four installers and RELEASE_NOTES.md.
+
 ### Phase 8 plan (decided)
 8.1 Assessments: question banks per module (from the topic quizzes + extra numericals), module tests with timer and
     review, results stored in progress; mock exam (mixed modules, marks, time limit, PDF of the result).
