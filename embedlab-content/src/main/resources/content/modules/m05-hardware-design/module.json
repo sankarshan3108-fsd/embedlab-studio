@@ -18,6 +18,10 @@
     }
   ],
   "topicIds": [
-    "led-interfacing"
+    "led-interfacing",
+    "switches-keypads",
+    "driving-loads",
+    "display-interfacing",
+    "interfacing-protection"
   ]
 }

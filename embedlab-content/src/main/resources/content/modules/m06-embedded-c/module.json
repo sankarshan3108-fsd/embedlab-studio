@@ -26,6 +26,11 @@
     }
   ],
   "topicIds": [
-    "bit-manipulation"
+    "data-types-volatile",
+    "bit-manipulation",
+    "registers-pointers",
+    "interrupts-in-c",
+    "non-blocking-timing",
+    "state-machines"
   ]
 }
