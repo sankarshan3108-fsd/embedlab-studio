@@ -113,6 +113,10 @@ public final class MainWindow {
         Theme.install(scene, ctx.settings());
         installShortcuts(scene);
         stage.setScene(scene);
+        for (int s : new int[]{16, 32, 64, 128, 256}) {
+            var url = MainWindow.class.getResource("/com/embedlab/app/icon-" + s + ".png");
+            if (url != null) stage.getIcons().add(new javafx.scene.image.Image(url.toExternalForm()));
+        }
         stage.setMinWidth(1000);
         stage.setMinHeight(640);
         stage.setOnCloseRequest(e -> {

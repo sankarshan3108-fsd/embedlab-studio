@@ -64,3 +64,66 @@ jobs:
           name: screenshots-${{ matrix.os }}
           path: target/screenshots/*.png
           if-no-files-found: ignore
+
+  # Native installers built with jpackage on each platform (a Mac installer must be built on a Mac of that CPU type),
+  # plus a smoke test: the packaged app image (with its bundled Java runtime) is started with a UI script.
+  installers:
+    name: Installer ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows (.msi)
+            os: windows-2022
+            profile: windows
+            launcher: "app-image/EmbedLab Studio/EmbedLab Studio.exe"
+          - name: Linux (.deb)
+            os: ubuntu-latest
+            profile: linux
+            launcher: "app-image/EmbedLab Studio/bin/EmbedLab Studio"
+          - name: macOS Apple Silicon (.dmg)
+            os: macos-15
+            profile: mac
+            launcher: "app-image/EmbedLab Studio.app/Contents/MacOS/EmbedLab Studio"
+          - name: macOS Intel (.dmg)
+            os: macos-15-intel
+            profile: mac
+            launcher: "app-image/EmbedLab Studio.app/Contents/MacOS/EmbedLab Studio"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build the installer
+        run: mvn -B -ntp -P${{ matrix.profile }} -pl embedlab-app -am package -DskipTests
+
+      - name: List the installer
+        run: ls -l embedlab-app/target/installer
+
+      - name: Start the packaged app (bundled runtime) and take a screenshot
+        timeout-minutes: 8
+        run: |
+          jpackage --type app-image --name "EmbedLab Studio" --app-version 1.0.0 --vendor EmbedLab \
+            --input embedlab-app/target/jpackage-input --main-jar embedlab-app-1.0.0.jar \
+            --main-class com.embedlab.app.Launcher --dest app-image
+          export JAVA_TOOL_OPTIONS="-Dembedlab.debugScript=size:1280x800;wait:4000;tool:example=traffic-light;wait:2000;run;wait:3000;shot:packaged.png;exit -Dembedlab.home=target/debug-home/pkg -Duser.home=target/debug-home/pkguser"
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} "${{ matrix.launcher }}"
+          ls -l target/screenshots && test -s target/screenshots/packaged.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.os }}
+          path: |
+            embedlab-app/target/installer/*
+            target/screenshots/packaged.png
+          if-no-files-found: error
