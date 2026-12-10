@@ -40,9 +40,11 @@ practicals; the course content offers "Try it in Workspace" starting points.
 | **Graphs** | Capture, edit and export graphs (PNG, SVG, CSV); include them in the lab record. |
 | **Compare Runs** | Pin the measurements of a run (instructions, cycles, time, code size, CPI…), compare runs in tables and bar charts, step several boards in lock-step. |
 | **Lab record** | Build a structured record (aim, components, circuit, program, output, observations, result, viva) and export a PDF. |
-| **Course** | 11 modules of topics with worked examples, quizzes, viva questions, formulas, flashcards and Try-it starters. |
+| **Course** | 11 modules, 58 topics with worked examples, quizzes, viva questions, formulas, embedded comparison tables and Try-it starters. |
 | **Architecture Explorer** | Clickable block diagrams of the VMCU, 8051 and RV32I with step-by-step instruction data flow, an RV32I pipeline lab that runs real code (stalls, forwarding, flushes), and sortable comparison tables (boards, serial buses, logic families, memories, ADCs, scheduling). |
 | **Calculators** | Tools → Calculator Toolbox (Ctrl/⌘+Shift+C): 19 calculators — LED resistor, dividers, RC, base resistor, colour code, LM317, battery life, VMCU timer/PWM and UART, 8051 timer reload and baud, 555, ADC, HC-SR04, PWM/servo, CPU time, RM bound — each with the full working. |
+| **Example practicals** | File → Open Example Practical (or the buttons on topic pages): traffic light with pedestrian button, digital thermometer (LM35 + LCD), parking sensor (HC-SR04 + buzzer), data logger (LDR, LM35, I2C EEPROM), DC motor speed/direction (L293D), CAN network of two boards, 8051 LED chaser — complete circuits with working programs, each tested in the build. |
+| **RTOS visualizer** | Tools → RTOS Scheduler Visualizer: edit a periodic task set, compare rate-monotonic, fixed-priority and EDF scheduling on a Gantt chart, and see priority inversion and priority inheritance happen; with utilisation bound and response-time analysis. |
 
 ---
 
@@ -128,7 +130,8 @@ to stage a Mac installer input on a different machine), override it: `-Djavafx.p
 
 ### First steps in the app
 
-1. **Home → New practical**, pick a board (VMCU, 8051 or RV32I) — or open a topic in **Course** and press **Try it in Workspace**.
+1. **Home → New practical**, pick a board (VMCU, 8051 or RV32I) — or open a topic in **Course** and press **Try it in Workspace**,
+   or start from a complete circuit with **File → Open Example Practical…**.
 2. **Workbench:** drag parts from the palette, drag from a pin to draw wires, select a part to edit its properties.
 3. **Code:** write your program and press **Build** (Ctrl+B / ⌘B).
 4. Press **Run ▶**. Open instruments from the bottom dock (Serial Monitor, Logic Analyzer, Oscilloscope…).
@@ -150,7 +153,7 @@ The app is built in eight phases. Each finished phase passes `mvn clean verify` 
 | 4 | Instruments, sensors, ADC/DAC/UART, graphs, sweep generator, timing diagrams | ✅ done |
 | 5 | 8051 and RV32I assemblers + simulators, CPU/pipeline view, Compare Runs | ✅ done |
 | 6 | SPI, I2C, CAN, DMA, watchdog; bus devices, displays, motors, relay, keypad, radio | ✅ done |
-| 7 | Full course content, architecture explorer, comparison tables, calculators, case studies, RTOS visualizer | 🚧 in progress — done: content for all 11 modules, Architecture Explorer, comparison tables, calculator toolbox, macOS support; next: case studies, RTOS visualizer |
+| 7 | Full course content (58 topics), Architecture Explorer + RV32I pipeline lab, comparison tables, calculator toolbox, 7 example practicals, RTOS scheduler visualizer, macOS support + CI | ✅ done |
 | 8 | Assessments, mock exam, viva practice, dashboard, onboarding tour, help, installers | ⏳ planned |
 
 Detailed progress notes, design decisions and known issues are in [PROGRESS.md](PROGRESS.md).
@@ -201,13 +204,15 @@ Try-it starter, key points, examples, 5 quick-check questions, viva questions, f
 5. Hardware Design (LEDs, switches/keypads, driving loads, displays, level shifting/protection)
 6. Embedded C (types/volatile, bits, registers, interrupts, non-blocking timing, state machines)
 7. Peripherals & Communication (GPIO, timers/PWM, ADC/DAC, UART, SPI, I2C, CAN, DMA/watchdog)
-8. Computer Organization
-9. Real-Time Applications
-10. Practical Lab
-11. Revision
+8. Computer Organization (instruction sets, performance, pipelining, memory hierarchy, assembly)
+9. Real-Time Applications (RTOS, RM/EDF scheduling, synchronisation, case studies, system design)
+10. Practical Lab (workspace, instruments, debugging, lab records, bench practice)
+11. Revision (how to revise, formula sheet, common mistakes, exam and viva technique)
 
 Every code example in the course is compiled or assembled by EmbedLab's own tools in the test suite, and
-every Try-it part is checked against the parts library.
+every Try-it part is checked against the parts library. Comparison tables (boards, serial buses, logic families,
+memories, ADC types, scheduling) appear inside the topics and in the Architecture Explorer; their values are
+checked against the simulators in the tests.
 
 ---
 
@@ -234,7 +239,7 @@ embedlab-studio/
 ## Building, testing and checking the UI
 
 ```bash
-mvn clean verify          # build everything and run all tests (164+)
+mvn clean verify          # build everything and run all tests (178+)
 ```
 
 UI smoke checks run the real app from a script and save screenshots to `target/screenshots/`:

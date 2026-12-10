@@ -210,6 +210,14 @@ public final class CourseView implements View {
             javafx.application.Platform.runLater(() -> CourseView.this.openTopic(id));
         }
 
+        /** Opens a tool window from a topic page: "rtos" or "calc". */
+        public void openTool(String tool) {
+            javafx.application.Platform.runLater(() -> {
+                if ("rtos".equals(tool)) com.embedlab.app.ui.Extensions.rtosVisualizer(ctx, window);
+                else if ("calc".equals(tool)) com.embedlab.app.ui.Extensions.calculators(ctx, window);
+            });
+        }
+
         public void openPractical(String exampleId) {
             javafx.application.Platform.runLater(() -> com.embedlab.app.ui.tools.ExamplePicker.open(ctx, window, exampleId));
         }

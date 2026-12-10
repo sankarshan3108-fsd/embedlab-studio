@@ -91,6 +91,13 @@
 | RM bound | U ≤ n(2^(1/n) − 1) → 0.828 (n=2), 0.780 (n=3), 0.693 (n→∞) |
 | EDF | schedulable iff U ≤ 1 (deadlines = periods) |
 
+## Calculators
+
+<p><button class="btn" onclick="app.openTool('calc')">Open the Calculator Toolbox</button></p>
+
+Every formula above has a calculator that shows the full working (Tools → Calculator Toolbox, Ctrl/⌘+Shift+C).
+
+
 <!-- topic -->
 ```json
 {

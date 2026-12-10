@@ -34,6 +34,13 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
   HD44780 16×2 LCD, SSD1306 OLED, 7-segment (1 and 4 digits, persistence of vision), RGB LED, buzzer, servo, DC motor,
   L293D, 28BYJ-48 stepper, ULN2003, relay (+ ERC flyback-diode rule), 4×4 keypad, serial radio pair; CAN decoder in
   the logic analyzer. Samples: `phase6-buses.embl`, `phase6-devices.embl` in `embedlab-workspace/target/test-practicals`.
+- **Phase 7 — Course, explorer, tools, examples, macOS** (commit "Phase 7 complete"): content for all 11 modules
+  (58 topics; formula sheet, common mistakes, exam technique, lab records, debugging …); Architecture Explorer (VMCU,
+  8051, RV32I block diagrams with clickable blocks, step-by-step data flow, RV32I pipeline lab on the real simulator);
+  6 sortable comparison tables embedded in topics; Calculator Toolbox (19 calculators, `core/calc/Calculators`);
+  7 example practicals (`workspace/examples/Examples`, each run in ExamplesTest, ERC-clean); RTOS Scheduler Visualizer
+  (`core/rtos/RtosSim`: RM, fixed priority, EDF, plain mutex vs priority inheritance, RTA with blocking);
+  macOS support (JavaFX platform profiles) and GitHub Actions CI on four platforms.
 
 ## Phase 3 contents
 - `embedlab-vmcu`: VMCU (GPIO×3 with SET/CLR, EXTI, NVIC priorities, 4 timers with PWM + input capture, SYS regs),
@@ -94,6 +101,12 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
   ArchitectureContentTest. The RV32I pipeline lab runs the real Rv32Machine; PipeRecord fetch cycles no longer include the
   4 fill cycles (first instruction fetched at c0, then one per cycle). Calculators live in `core/calc/Calculators`
   (no UI code, unit-tested); the toolbox is a non-modal window. The Architecture Explorer hides the bottom dock (Ctrl+J).
+- Examples are built in code (net labels, not wires) so they stay correct when parts change; ExamplesTest runs each one
+  (traffic light states, LCD temperature, HC-SR04 distance, EEPROM dump, motor reversing, CAN message, 8051 chaser).
+  The L293D model now uses the datasheet TTL input levels (V_IH 2.3 V, V_IL 1.5 V) so 3.3 V logic drives it.
+- RTOS visualizer: one critical section per task on a named mutex; ticks are abstract units; the RTA blocking term
+  includes push-through blocking under inheritance and is "unbounded" without it. The RM utilisation bound is reported
+  as inconclusive when tasks share mutexes.
 - macOS: JavaFX natives are chosen by OS/CPU profiles in the parent POM (`javafx.platform` = win, mac, mac-aarch64,
   linux, linux-aarch64; overridable with -D) and the app depends on the classified jars explicitly. Verified locally by
   simulating os.name/os.arch (Mac jars resolve; libglass.dylib is x86_64 resp. arm64) and on real Macs in GitHub
@@ -101,9 +114,18 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
   start + screenshots). Debug screenshots capture a tool window when one is open.
 
 ## In progress / Next
-**Phase 7 in progress** (164 tests green). Done: 7.1 content (all 11 modules), 7.2 Architecture Explorer (+ RV32I
-pipeline lab), 7.3 comparison tables, 7.4 calculator toolbox, macOS support + CI. **Next: 7.5 case-study example
-practicals, then 7.6 RTOS visualizer, 7.7 finish (README, commit "Phase 7 complete", push).**
+**Phase 7 complete** (`mvn clean verify` green; CI green on macOS arm64, macOS Intel, Windows, Linux). **Next: Phase 8, step 8.1.**
+
+### Phase 8 plan (decided)
+8.1 Assessments: question banks per module (from the topic quizzes + extra numericals), module tests with timer and
+    review, results stored in progress; mock exam (mixed modules, marks, time limit, PDF of the result).
+8.2 Viva practice: random viva questions per module, self-rating, "show model answer", weak-topic list.
+8.3 Progress dashboard: module completion, quiz scores over time, weak topics, recent practicals.
+8.4 Onboarding tour (first start) and Help → How do I… (searchable task help, keyboard shortcuts).
+8.5 Accessibility and scaling: UI scale 100–200 %, keyboard navigation of the main views, high-contrast check.
+8.6 jpackage installers: packaging/ (icons .ico/.icns/.png, file association for .embl), Windows .msi, Linux .deb,
+    macOS .dmg (built in CI on macos-15 and macos-15-intel), README install section.
+8.7 Tests, `mvn clean verify`, README, commit "Phase 8 complete", push, CI green.
 
 ### Phase 7 plan (decided)
 7.1 Content: every module gets 4–8 real topics (markdown 400–900 words with worked examples, key points, formulas,

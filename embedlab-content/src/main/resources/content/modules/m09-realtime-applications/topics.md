@@ -77,6 +77,13 @@ The **RTOS visualizer** (Tools) lets you enter tasks, choose RM or EDF and see t
 <!-- table:scheduling-policies -->
 
 
+## Try it: RTOS Scheduler Visualizer
+
+<p><button class="btn" onclick="app.openTool('rtos')">Open the RTOS Scheduler Visualizer</button> <span class="sim">SIMULATED</span></p>
+
+Load the examples, switch between rate-monotonic and EDF, and edit the task table (C, T, D) to see when deadlines are missed. Also under **Tools → RTOS Scheduler Visualizer**.
+
+
 <!-- topic -->
 ```json
 {
@@ -147,6 +154,13 @@ High waits for Low, but Medium — unrelated to the mutex — keeps Low from fin
 - **Priority ceiling:** a mutex has the priority of its highest user; locking it raises the task to that level immediately (also prevents deadlocks).
 
 The RTOS visualizer can show the same task set with and without inheritance.
+
+## Try it: priority inversion
+
+<p><button class="btn" onclick="app.openTool('rtos')">Open the RTOS Scheduler Visualizer</button> <span class="sim">SIMULATED</span></p>
+
+Choose the example **Priority inversion (plain mutex)**: High blocks on M while Medium runs and High misses its deadline. Switch the mutex to **Priority inheritance** and watch Low inherit High's priority.
+
 
 <!-- topic -->
 ```json

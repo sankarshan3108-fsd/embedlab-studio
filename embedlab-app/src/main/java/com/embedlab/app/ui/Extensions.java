@@ -44,7 +44,7 @@ public final class Extensions {
     }
 
     public static void rtosVisualizer(AppContext ctx, MainWindow w) {
-        Dialogs.info("RTOS Scheduler Visualizer", "The scheduler visualizer is not available yet.");
+        com.embedlab.app.ui.tools.RtosVisualizer.show(ctx, w);
     }
 
     public static void howDoI(AppContext ctx, MainWindow w) {
