@@ -12,3 +12,6 @@ Thumbs.db
 # Temporary save files
 *.embl.saving
 *.tmp
+
+# local copies of built installers
+dist/

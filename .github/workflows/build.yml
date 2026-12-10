@@ -173,7 +173,7 @@ jobs:
           ls -l /opt/embedlab-studio/bin/
           desktop=$(dpkg -L embedlab-studio | grep '\.desktop$' | head -1); echo "menu entry: $desktop"; cat "$desktop"
           grep -q "^Icon=" "$desktop" && grep -q "^Exec=" "$desktop"
-          echo "--- registered menu entry"; ls /usr/share/applications | grep -i embedlab
+          echo "--- registered menu entry"; menu=$(find /usr/share/applications /usr/local/share/applications -iname "*embedlab*.desktop" 2>/dev/null | head -1); echo "::notice title=Linux menu entry::$menu"; test -n "$menu"
           mkdir -p target/screenshots
           JAVA_TOOL_OPTIONS="-Dembedlab.debugScript=wait:6000;shot:installed-linux.png;exit -Dembedlab.screenshotDir=$PWD/target/screenshots -Duser.home=$PWD/target/home" \
             timeout 180 xvfb-run -a /opt/embedlab-studio/bin/embedlab-studio "$PWD/$SAMPLE"
