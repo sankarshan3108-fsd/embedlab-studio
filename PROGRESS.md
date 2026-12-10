@@ -41,6 +41,15 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
   7 example practicals (`workspace/examples/Examples`, each run in ExamplesTest, ERC-clean); RTOS Scheduler Visualizer
   (`core/rtos/RtosSim`: RM, fixed priority, EDF, plain mutex vs priority inheritance, RTA with blocking);
   macOS support (JavaFX platform profiles) and GitHub Actions CI on four platforms.
+- **Phase 8 — Assessments, help, installers** (commit "Phase 8 complete"): `embedlab-assess` question bank (290 topic MCQs +
+  seeded numerical generators computed with `Formulas`; unit-aware answer checking incl. 4k7, FC18H, 0.13 s), module
+  tests (10 questions, 1.5 min per mark), 60-minute mock exam over all modules with grade band and per-module score,
+  viva deck with self-rating; app Assessments view (timer, navigator, review with explanations), Progress dashboard
+  (cards, per-module bars, weak topics, recent activity, export/import), onboarding tour (first start, popup card),
+  Help → How do I… (19 searchable tasks with "Take me there", content/help/howto.json), View → Go To with
+  Ctrl/⌘+digit, accessible names on the sidebar, sidebar width in em so it scales; app icon (generated in Java) and
+  packaging/ (icon.ico, icon.icns, icon.png, .embl association); CI installer jobs (.msi on windows-2022, .deb,
+  .dmg on macos-15 and macos-15-intel) that also start the packaged app image as a smoke test.
 
 ## Phase 3 contents
 - `embedlab-vmcu`: VMCU (GPIO×3 with SET/CLR, EXTI, NVIC priorities, 4 timers with PWM + input capture, SYS regs),
@@ -107,6 +116,10 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 - RTOS visualizer: one critical section per task on a named mutex; ticks are abstract units; the RTA blocking term
   includes push-through blocking under inheritance and is "unbounded" without it. The RM utilisation bound is reported
   as inconclusive when tasks share mutexes.
+- Phase 8: numericals use 2 marks, MCQs 1; grade bands 85/60/40 %. Module tests get 2 numericals when the module has
+  generators (m01, m02, m04, m06, m07, m08, m09). The tour is skipped automatically while a UI-check script runs
+  (scripts start it with tool:tour). The mock-exam PDF was left out (results are shown and stored in progress).
+  Installers bundle the full JDK runtime (~200 MB installed) for robustness; trimming with jlink is a possible later step.
 - macOS: JavaFX natives are chosen by OS/CPU profiles in the parent POM (`javafx.platform` = win, mac, mac-aarch64,
   linux, linux-aarch64; overridable with -D) and the app depends on the classified jars explicitly. Verified locally by
   simulating os.name/os.arch (Mac jars resolve; libglass.dylib is x86_64 resp. arm64) and on real Macs in GitHub
@@ -114,7 +127,9 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
   start + screenshots). Debug screenshots capture a tool window when one is open.
 
 ## In progress / Next
-**Phase 7 complete** (`mvn clean verify` green; CI green on macOS arm64, macOS Intel, Windows, Linux). **Next: Phase 8, step 8.1.**
+**All eight phases complete.** Phase 8 finished with `mvn clean verify` green and CI green (build + installers) on macOS arm64,
+macOS Intel, Windows and Linux. Possible next steps (not planned yet): PDF of mock-exam results, a smaller jlink
+runtime for the installers, code signing / notarisation for macOS and Windows.
 
 ### Phase 8 plan (decided)
 8.1 Assessments: question banks per module (from the topic quizzes + extra numericals), module tests with timer and
@@ -147,7 +162,7 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 7.7 Tests, `mvn clean verify`, commit "Phase 7 complete".
 
 ### Later phases
-- Phase 8: assessment, mock exam, viva, dashboard, tour, How-do-I help, scaling, jpackage, README.
+- none planned — see the possible next steps above.
 
 ## Known issues / limitations
 - Two or more programmable boards in one circuit run in fine lock-step: roughly 50–250× slower than real time when

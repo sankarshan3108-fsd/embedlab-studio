@@ -45,6 +45,9 @@ practicals; the course content offers "Try it in Workspace" starting points.
 | **Calculators** | Tools → Calculator Toolbox (Ctrl/⌘+Shift+C): 19 calculators — LED resistor, dividers, RC, base resistor, colour code, LM317, battery life, VMCU timer/PWM and UART, 8051 timer reload and baud, 555, ADC, HC-SR04, PWM/servo, CPU time, RM bound — each with the full working. |
 | **Example practicals** | File → Open Example Practical (or the buttons on topic pages): traffic light with pedestrian button, digital thermometer (LM35 + LCD), parking sensor (HC-SR04 + buzzer), data logger (LDR, LM35, I2C EEPROM), DC motor speed/direction (L293D), CAN network of two boards, 8051 LED chaser — complete circuits with working programs, each tested in the build. |
 | **RTOS visualizer** | Tools → RTOS Scheduler Visualizer: edit a periodic task set, compare rate-monotonic, fixed-priority and EDF scheduling on a Gantt chart, and see priority inversion and priority inheritance happen; with utilisation bound and response-time analysis. |
+| **Assessments** | Module tests (quick-check questions plus numerical problems with fresh values each time), a timed 60-minute mock exam with grade band and per-module score, and viva practice cards that bring back the questions you found hard. Every answer is reviewed with an explanation. |
+| **Progress** | Dashboard of completed topics, quick-check and test scores, weak topics and recent activity; export and import your progress. |
+| **Help** | A guided tour on first start, Help → How do I… (F1) with "Take me there", keyboard navigation (Ctrl/⌘+1…9) and UI zoom up to 200 %. |
 
 ---
 
@@ -128,6 +131,23 @@ Maven activates automatically from the machine it runs on and that set `javafx.p
 The app module then depends on the JavaFX jars with that classifier. To build for another platform (for example
 to stage a Mac installer input on a different machine), override it: `-Djavafx.platform=mac-aarch64`.
 
+### Installers
+
+Native installers include their own Java runtime, so students do not need to install Java. They are built with
+`jpackage` (part of the JDK) on the platform they are for:
+
+| Platform | Command (from the `embedlab-studio` folder) | Result in `embedlab-app/target/installer/` | Needs |
+|---|---|---|---|
+| Windows | `mvn -Pwindows -pl embedlab-app -am package -DskipTests` | `EmbedLab Studio-1.0.0.msi` (per-user install, Start-menu entry, desktop shortcut) | [WiX Toolset 3](https://wixtoolset.org/) on the PATH |
+| Linux | `mvn -Plinux -pl embedlab-app -am package -DskipTests` | `embedlab-studio_1.0.0-1_amd64.deb` (or `_arm64`) | `dpkg-deb` and `fakeroot` |
+| macOS (Apple Silicon or Intel) | `mvn -Pmac -pl embedlab-app -am package -DskipTests` | `EmbedLab Studio-1.0.0.dmg` for the Mac's own CPU | Xcode command-line tools |
+
+All installers register `.embl` files, so double-clicking a practical opens it in EmbedLab Studio. The macOS
+installer is not signed: on first launch right-click the app → **Open** (or allow it in System Settings → Privacy &
+Security). Ready-built installers for all four platforms are produced by every CI run on GitHub (Actions → the run →
+*Artifacts*: `installer-windows-2022`, `installer-ubuntu-latest`, `installer-macos-15` (Apple Silicon),
+`installer-macos-15-intel`).
+
 ### First steps in the app
 
 1. **Home → New practical**, pick a board (VMCU, 8051 or RV32I) — or open a topic in **Course** and press **Try it in Workspace**,
@@ -136,6 +156,9 @@ to stage a Mac installer input on a different machine), override it: `-Djavafx.p
 3. **Code:** write your program and press **Build** (Ctrl+B / ⌘B).
 4. Press **Run ▶**. Open instruments from the bottom dock (Serial Monitor, Logic Analyzer, Oscilloscope…).
 5. **Record:** fill in the sections and **Export PDF**.
+
+New to EmbedLab? The **guided tour** starts on first launch (Help → Onboarding Tour shows it again) and **F1** opens
+*How do I…* with step-by-step answers. Test yourself in **Assessments** and follow your progress on the **Progress** page.
 
 Practicals are saved as single **`.embl`** files (a zip with the circuit, code, instrument setup, graphs, pinned runs and record).
 
@@ -154,7 +177,7 @@ The app is built in eight phases. Each finished phase passes `mvn clean verify` 
 | 5 | 8051 and RV32I assemblers + simulators, CPU/pipeline view, Compare Runs | ✅ done |
 | 6 | SPI, I2C, CAN, DMA, watchdog; bus devices, displays, motors, relay, keypad, radio | ✅ done |
 | 7 | Full course content (58 topics), Architecture Explorer + RV32I pipeline lab, comparison tables, calculator toolbox, 7 example practicals, RTOS scheduler visualizer, macOS support + CI | ✅ done |
-| 8 | Assessments, mock exam, viva practice, dashboard, onboarding tour, help, installers | ⏳ planned |
+| 8 | Assessments (module tests, mock exam, viva practice), progress dashboard, onboarding tour, How do I… help, keyboard navigation and scaling, app icon and native installers (.msi, .deb, .dmg) | ✅ done |
 
 Detailed progress notes, design decisions and known issues are in [PROGRESS.md](PROGRESS.md).
 
@@ -228,7 +251,7 @@ embedlab-studio/
 ├─ embedlab-isa           8051 and RV32I assemblers and simulators
 ├─ embedlab-instruments   signal recording, measurements, decoders, graph export, timing diagrams
 ├─ embedlab-workspace     practicals (.embl), boards, simulation runner, sweep, run capture, PDF record
-├─ embedlab-assess        progress tracking (assessments follow in Phase 8)
+├─ embedlab-assess        question bank, module tests, mock exam, viva deck, progress tracking
 ├─ embedlab-app           the JavaFX application
 ├─ PROGRESS.md            build log, decisions and known issues
 └─ pom.xml                Maven parent
@@ -239,7 +262,7 @@ embedlab-studio/
 ## Building, testing and checking the UI
 
 ```bash
-mvn clean verify          # build everything and run all tests (178+)
+mvn clean verify          # build everything and run all tests (185+)
 ```
 
 UI smoke checks run the real app from a script and save screenshots to `target/screenshots/`:
@@ -259,6 +282,9 @@ Generated files (screenshots, test practicals, debug homes) live only under `tar
 1. checks that Maven picked the right JavaFX platform for that machine (`mac-aarch64`, `mac`, `win`, `linux`),
 2. runs `mvn clean verify` (all tests),
 3. starts the real app with a UI script and saves screenshots (downloadable as build artifacts).
+
+A second set of jobs then builds the **installers** (`.msi` on Windows, `.deb` on Linux, `.dmg` on both Mac types), and
+starts the packaged app — with its bundled Java runtime — on each platform as a smoke test.
 
 ---
 
@@ -281,5 +307,5 @@ Generated files (screenshots, test practicals, debug homes) live only under `tar
 * **macOS** runs natively on Apple Silicon and Intel (see *Build and run — macOS*). The menus use the macOS menu bar;
   opening a `.embl` file from Finder is supported. The first launch of an unsigned installer build may be blocked by
   Gatekeeper — right-click the app → *Open*.
-* Native installers (`.msi`, `.deb`, `.dmg` for Apple Silicon and Intel) are produced with `jpackage` in Phase 8;
-  a Mac installer must be built on a Mac of the same CPU type.
+* Native installers (`.msi`, `.deb`, `.dmg` for Apple Silicon and Intel) are built with `jpackage` — see *Installers*.
+  A Mac installer must be built on a Mac of the same CPU type.
