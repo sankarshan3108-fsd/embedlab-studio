@@ -8,6 +8,8 @@ public final class Launcher {
     private Launcher() {}
 
     public static void main(String[] args) {
+        // macOS delivers double-clicked documents as an Apple event right after launch: listen before JavaFX starts
+        com.embedlab.core.Platform.installOpenFileHandler(OpenFileQueue::offer);
         EmbedLabApp.launchWith(args);
     }
 }

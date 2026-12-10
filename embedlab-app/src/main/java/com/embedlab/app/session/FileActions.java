@@ -118,6 +118,7 @@ public final class FileActions {
             ctx.recent().touch(file, l.practical().title);
             openSession(new PracticalSession(l.practical(), file));
             ctx.console(AppContext.ConsoleLevel.INFO, "Workspace", "Opened " + file);
+            org.slf4j.LoggerFactory.getLogger(FileActions.class).info("Opened practical {}", file.toAbsolutePath());
         } catch (IOException e) {
             Dialogs.error("Could not open practical", e.getMessage(), e);
         }

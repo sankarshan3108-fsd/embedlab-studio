@@ -13,8 +13,13 @@
         <javafx.skip>false</javafx.skip>
         <app.mainClass>com.embedlab.app.Launcher</app.mainClass>
         <app.name>EmbedLab Studio</app.name>
-        <app.vendor>EmbedLab</app.vendor>
+        <app.vendor>Sankar S</app.vendor>
         <app.version>1.0.0</app.version>
+        <app.description>Embedded systems practical workspace (simulated)</app.description>
+        <app.copyright>Copyright 2026 Sankar S</app.copyright>
+        <app.url>https://github.com/sankarshan3108-fsd/embedlab-studio</app.url>
+        <!-- Never change: lets a newer EmbedLab Studio .msi replace an older installed version. -->
+        <app.win.upgradeUuid>b2b1d20f-3957-4de7-8c2c-35cb6ea68029</app.win.upgradeUuid>
         <jpackage.input>${project.build.directory}/jpackage-input</jpackage.input>
         <jpackage.dest>${project.build.directory}/installer</jpackage.dest>
     </properties>
@@ -182,10 +187,15 @@
                                         <argument>--dest</argument><argument>${jpackage.dest}</argument>
                                         <argument>--icon</argument><argument>${project.basedir}/packaging/icon.ico</argument>
                                         <argument>--file-associations</argument><argument>${project.basedir}/packaging/embl-association.properties</argument>
+                                        <argument>--description</argument><argument>${app.description}</argument>
+                                        <argument>--copyright</argument><argument>${app.copyright}</argument>
+                                        <argument>--about-url</argument><argument>${app.url}</argument>
                                         <argument>--win-menu</argument>
+                                        <argument>--win-menu-group</argument><argument>${app.name}</argument>
                                         <argument>--win-shortcut</argument>
                                         <argument>--win-dir-chooser</argument>
                                         <argument>--win-per-user-install</argument>
+                                        <argument>--win-upgrade-uuid</argument><argument>${app.win.upgradeUuid}</argument>
                                         <argument>--java-options</argument><argument>-Dprism.lcdtext=false</argument>
                                     </arguments>
                                 </configuration>
@@ -222,8 +232,12 @@
                                         <argument>--dest</argument><argument>${jpackage.dest}</argument>
                                         <argument>--icon</argument><argument>${project.basedir}/packaging/icon.png</argument>
                                         <argument>--file-associations</argument><argument>${project.basedir}/packaging/embl-association.properties</argument>
+                                        <argument>--description</argument><argument>${app.description}</argument>
+                                        <argument>--copyright</argument><argument>${app.copyright}</argument>
+                                        <argument>--about-url</argument><argument>${app.url}</argument>
                                         <argument>--linux-shortcut</argument>
                                         <argument>--linux-menu-group</argument><argument>Education</argument>
+                                        <argument>--linux-app-category</argument><argument>education</argument>
                                         <argument>--java-options</argument><argument>-Dprism.lcdtext=false</argument>
                                     </arguments>
                                 </configuration>
@@ -262,9 +276,13 @@
                                         <argument>--dest</argument><argument>${jpackage.dest}</argument>
                                         <argument>--icon</argument><argument>${project.basedir}/packaging/icon.icns</argument>
                                         <argument>--file-associations</argument><argument>${project.basedir}/packaging/embl-association.properties</argument>
+                                        <argument>--description</argument><argument>${app.description}</argument>
+                                        <argument>--copyright</argument><argument>${app.copyright}</argument>
+                                        <argument>--about-url</argument><argument>${app.url}</argument>
                                         <argument>--mac-package-identifier</argument><argument>com.embedlab.studio</argument>
-                                        <argument>--mac-package-name</argument><argument>EmbedLab</argument>
-                                        <argument>--java-options</argument><argument>-Dapple.laf.useScreenMenuBar=true</argument>
+                                        <argument>--mac-package-name</argument><argument>${app.name}</argument>
+                                        <argument>--mac-app-category</argument><argument>public.app-category.education</argument>
+                                        <argument>--java-options</argument><argument>-Dprism.lcdtext=false</argument>
                                     </arguments>
                                 </configuration>
                             </execution>

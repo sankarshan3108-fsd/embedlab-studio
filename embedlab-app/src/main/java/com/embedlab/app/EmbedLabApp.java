@@ -34,8 +34,10 @@ public class EmbedLabApp extends Application {
         window.show();
 
         Path toOpen = fileArgument(getParameters().getRaw());
-        Platform.installOpenFileHandler(p -> javafx.application.Platform.runLater(() -> window.fileActions().open(p)));
         String debug = System.getProperty("embedlab.debugScript");
+        // documents macOS sent before or after start-up (queued by Launcher) open once the window is ready
+        javafx.application.Platform.runLater(() -> javafx.application.Platform.runLater(() ->
+                OpenFileQueue.setHandler(p -> javafx.application.Platform.runLater(() -> window.fileActions().open(p)))));
         if (debug != null && !debug.isBlank()) {
             ctx.settings().onboardingDone = true;
             javafx.application.Platform.runLater(() -> {

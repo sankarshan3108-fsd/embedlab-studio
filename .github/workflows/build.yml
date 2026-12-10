@@ -65,36 +65,40 @@ jobs:
           path: target/screenshots/*.png
           if-no-files-found: ignore
 
-  # Native installers built with jpackage on each platform (a Mac installer must be built on a Mac of that CPU type),
-  # plus a smoke test: the packaged app image (with its bundled Java runtime) is started with a UI script.
+  # Native installers built with jpackage on each platform (a Mac installer must be built on a Mac of that CPU type).
+  # Each installer is then really installed, checked, launched (opening a .embl practical) and uninstalled.
   installers:
     name: Installer ${{ matrix.name }}
     needs: build
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: Windows (.msi)
+          - name: Windows x64 (.msi)
             os: windows-2022
             profile: windows
-            launcher: "app-image/EmbedLab Studio/EmbedLab Studio.exe"
-          - name: Linux (.deb)
+            out: EmbedLab-Studio-1.0.0-Windows-x64.msi
+          - name: Linux x64 (.deb)
             os: ubuntu-latest
             profile: linux
-            launcher: "app-image/EmbedLab Studio/bin/EmbedLab Studio"
+            out: embedlab-studio_1.0.0-1_amd64.deb
           - name: macOS Apple Silicon (.dmg)
             os: macos-15
             profile: mac
-            launcher: "app-image/EmbedLab Studio.app/Contents/MacOS/EmbedLab Studio"
+            arch: arm64
+            out: EmbedLab-Studio-1.0.0-macOS-AppleSilicon-arm64.dmg
           - name: macOS Intel (.dmg)
             os: macos-15-intel
             profile: mac
-            launcher: "app-image/EmbedLab Studio.app/Contents/MacOS/EmbedLab Studio"
+            arch: x86_64
+            out: EmbedLab-Studio-1.0.0-macOS-Intel-x64.dmg
     defaults:
       run:
         shell: bash
+    env:
+      SAMPLE: embedlab-app/packaging/test/sample.embl
     steps:
       - uses: actions/checkout@v4
 
@@ -105,25 +109,133 @@ jobs:
           cache: maven
 
       - name: Build the installer
-        run: mvn -B -ntp -P${{ matrix.profile }} -pl embedlab-app -am package -DskipTests
-
-      - name: List the installer
-        run: ls -l embedlab-app/target/installer
-
-      - name: Start the packaged app (bundled runtime) and take a screenshot
-        timeout-minutes: 8
         run: |
-          jpackage --type app-image --name "EmbedLab Studio" --app-version 1.0.0 --vendor EmbedLab \
-            --input embedlab-app/target/jpackage-input --main-jar embedlab-app-1.0.0.jar \
-            --main-class com.embedlab.app.Launcher --dest app-image
-          export JAVA_TOOL_OPTIONS="-Dembedlab.debugScript=size:1280x800;wait:4000;tool:example=traffic-light;wait:2000;run;wait:3000;shot:packaged.png;exit -Dembedlab.home=target/debug-home/pkg -Duser.home=target/debug-home/pkguser"
-          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} "${{ matrix.launcher }}"
-          ls -l target/screenshots && test -s target/screenshots/packaged.png
+          mvn -B -ntp -P${{ matrix.profile }} -pl embedlab-app -am package -DskipTests
+          mkdir -p dist
+          f=$(ls embedlab-app/target/installer/* | head -1)
+          cp "$f" "dist/${{ matrix.out }}"
+          ls -l dist
+
+      # ---------------------------------------------------------------- Windows
+      - name: "Windows: install, launch, open a .embl, uninstall"
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path "dist\${{ matrix.out }}").Path
+          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "install failed: $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\EmbedLab Studio\EmbedLab Studio.exe"
+          if (-not (Test-Path $exe)) { throw "not installed at $exe" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\EmbedLab Studio\EmbedLab Studio.lnk")) { throw "no Start menu entry" }
+          try { "Start/Search app list: " + ((Get-StartApps | Where-Object Name -eq "EmbedLab Studio").AppID) } catch { "Get-StartApps not available on this runner (checked on a real PC instead)" }
+          $assoc = (Get-ItemProperty "HKCU:\Software\Classes\.embl").'(default)'
+          "open command: " + (Get-ItemProperty "HKCU:\Software\Classes\$assoc\shell\open\command").'(default)'
+          # double-click equivalent: ShellExecute the .embl; the debug script takes a screenshot and quits
+          New-Item -ItemType Directory -Force target\screenshots | Out-Null
+          $env:JAVA_TOOL_OPTIONS = "-Dembedlab.debugScript=wait:6000;shot:installed-windows.png;exit -Dembedlab.screenshotDir=$PWD\target\screenshots -Duser.home=$PWD\target\home"
+          Start-Process -FilePath (Resolve-Path $env:SAMPLE).Path
+          for ($i = 0; $i -lt 90 -and -not (Test-Path target\screenshots\installed-windows.png); $i++) { Start-Sleep 1 }
+          Start-Sleep 3
+          $log = Get-Content target\home\.embedlab\logs\embedlab.log
+          $log | Select-String "Opened practical|ERROR"
+          if (-not ($log | Select-String "Opened practical")) { throw "the .embl was not opened" }
+          if (-not (Test-Path target\screenshots\installed-windows.png)) { throw "no screenshot" }
+          Remove-Item Env:\JAVA_TOOL_OPTIONS
+          $code = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object DisplayName -eq "EmbedLab Studio").PSChildName
+          $u = Start-Process msiexec.exe -ArgumentList "/x $code /qn" -Wait -PassThru
+          if ($u.ExitCode -ne 0 -or (Test-Path $exe)) { throw "uninstall failed" }
+          "installed, launched, opened the practical and uninstalled cleanly"
+
+      # ---------------------------------------------------------------- Linux
+      - name: "Linux: install, check menu entry, launch, open a .embl, uninstall"
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq "./dist/${{ matrix.out }}" >/dev/null
+          dpkg -s embedlab-studio | grep -E "^(Package|Version|Section|Maintainer):"
+          ls -l /opt/embedlab-studio/bin/
+          desktop=$(dpkg -L embedlab-studio | grep '\.desktop$' | head -1); echo "menu entry: $desktop"; cat "$desktop"
+          grep -q "^Icon=" "$desktop" && grep -q "^Exec=" "$desktop"
+          mkdir -p target/screenshots
+          JAVA_TOOL_OPTIONS="-Dembedlab.debugScript=wait:6000;shot:installed-linux.png;exit -Dembedlab.screenshotDir=$PWD/target/screenshots -Duser.home=$PWD/target/home" \
+            timeout 180 xvfb-run -a /opt/embedlab-studio/bin/embedlab-studio "$PWD/$SAMPLE"
+          grep -E "Opened practical|ERROR" target/home/.embedlab/logs/embedlab.log
+          grep -q "Opened practical" target/home/.embedlab/logs/embedlab.log
+          test -s target/screenshots/installed-linux.png
+          sudo apt-get remove -y -qq embedlab-studio >/dev/null
+          test ! -e /opt/embedlab-studio/bin/embedlab-studio && echo "uninstalled cleanly"
+
+      # ---------------------------------------------------------------- macOS
+      - name: "macOS: check the .dmg, install to Applications, launch via LaunchServices, open a .embl, uninstall"
+        if: runner.os == 'macOS'
+        run: |
+          dmg="dist/${{ matrix.out }}"
+          hdiutil attach -nobrowse -mountpoint /tmp/embedlab-dmg "$dmg"
+          echo "--- .dmg contents (drag-to-Applications layout)"; ls -la /tmp/embedlab-dmg
+          test -L /tmp/embedlab-dmg/Applications
+          app="/tmp/embedlab-dmg/EmbedLab Studio.app"
+          echo "--- architecture (expected ${{ matrix.arch }})"
+          file "$app/Contents/MacOS/EmbedLab Studio"
+          file "$app/Contents/MacOS/EmbedLab Studio" | grep -q "${{ matrix.arch }}"
+          lib=$(find "$app/Contents/runtime" -name libjvm.dylib | head -1); file "$lib"; file "$lib" | grep -q "${{ matrix.arch }}"
+          glass=$(cd "$app/Contents/app" && ls javafx-graphics-*-mac*.jar); echo "JavaFX natives jar: $glass"
+          if [ "${{ matrix.arch }}" = arm64 ]; then echo "$glass" | grep -q aarch64; else ! echo "$glass" | grep -q aarch64; fi
+          echo "--- Info.plist"; plutil -p "$app/Contents/Info.plist" | grep -E "CFBundleName|CFBundleIdentifier|CFBundleShortVersionString|LSApplicationCategoryType|embl"
+          plutil -p "$app/Contents/Info.plist" | grep -q '"embl"'
+          codesign -dv "$app" 2>&1 | grep -E "Identifier|Signature" || true
+          cp -R "$app" /Applications/
+          hdiutil detach /tmp/embedlab-dmg
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/EmbedLab Studio.app"
+          # Launch the way Finder, Spotlight and Launchpad do (LaunchServices), handing it a .embl (an "open documents" event)
+          rm -rf ~/.embedlab
+          open -a "/Applications/EmbedLab Studio.app" "$PWD/$SAMPLE"
+          for i in $(seq 1 60); do grep -q "Opened practical" ~/.embedlab/logs/embedlab.log 2>/dev/null && break; sleep 1; done
+          sleep 4
+          mkdir -p target/screenshots
+          screencapture -x target/screenshots/installed-macos-${{ matrix.arch }}.png || true
+          pgrep -fl "EmbedLab Studio" || true
+          grep -E "Opened practical|ERROR" ~/.embedlab/logs/embedlab.log || true
+          grep -q "Opened practical" ~/.embedlab/logs/embedlab.log
+          pgrep -f "EmbedLab Studio.app" >/dev/null
+          echo "--- Spotlight (informational: indexing is often disabled on CI machines)"
+          mdfind "kMDItemCFBundleIdentifier == 'com.embedlab.studio'" || true
+          osascript -e 'quit app "EmbedLab Studio"' || pkill -f "EmbedLab Studio.app" || true
+          sleep 3; pkill -f "EmbedLab Studio.app" || true
+          rm -rf "/Applications/EmbedLab Studio.app"
+          test ! -e "/Applications/EmbedLab Studio.app" && echo "uninstalled (moved out of Applications)"
 
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.os }}
-          path: |
-            embedlab-app/target/installer/*
-            target/screenshots/packaged.png
+          path: dist/${{ matrix.out }}
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-screenshots-${{ matrix.os }}
+          path: target/screenshots/*.png
+          if-no-files-found: ignore
+
+  # A tag like v1.0.0 publishes a GitHub Release with the four installers.
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          test $(ls dist | wc -l) -eq 4
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "EmbedLab Studio ${GITHUB_REF_NAME#v}" --notes-file RELEASE_NOTES.md
