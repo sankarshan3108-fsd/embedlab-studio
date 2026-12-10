@@ -38,6 +38,10 @@
     }
   ],
   "topicIds": [
-    "ohm-kirchhoff"
+    "ohm-kirchhoff",
+    "resistors-capacitors",
+    "diodes-leds",
+    "transistor-switches",
+    "power-supplies"
   ]
 }

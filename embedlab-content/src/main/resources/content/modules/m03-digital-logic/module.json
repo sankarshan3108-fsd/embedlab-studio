@@ -22,6 +22,9 @@
     }
   ],
   "topicIds": [
-    "gates-boolean"
+    "gates-boolean",
+    "combinational-logic",
+    "sequential-logic",
+    "logic-timing"
   ]
 }

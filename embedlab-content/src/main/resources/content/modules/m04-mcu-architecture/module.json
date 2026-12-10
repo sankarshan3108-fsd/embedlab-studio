@@ -18,6 +18,11 @@
     }
   ],
   "topicIds": [
-    "intro-embedded"
+    "intro-embedded",
+    "memory-architecture",
+    "mcs51-architecture",
+    "rv32i-architecture",
+    "interrupt-system",
+    "clocks-reset-power"
   ]
 }

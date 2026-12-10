@@ -26,6 +26,10 @@
     }
   ],
   "topicIds": [
+    "number-systems",
+    "sampling-quantization",
+    "adc-dac-principles",
+    "sensor-conditioning",
     "logic-families"
   ]
 }

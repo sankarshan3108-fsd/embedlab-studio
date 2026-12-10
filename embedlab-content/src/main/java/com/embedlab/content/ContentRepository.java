@@ -59,13 +59,17 @@ public final class ContentRepository {
             try {
                 CourseModule m = json.readValue(read(ROOT + id + "/module.json"), CourseModule.class);
                 if (m.id == null) m.id = id;
+                Map<String, Topic> bundled = bundle(id);
                 for (String tid : m.topicIds) {
                     try {
-                        Topic t = json.readValue(read(ROOT + id + "/" + tid + ".json"), Topic.class);
+                        Topic t = bundled.get(tid);
+                        if (t == null) {
+                            t = json.readValue(read(ROOT + id + "/" + tid + ".json"), Topic.class);
+                            String md = readOptional(ROOT + id + "/" + tid + ".md");
+                            if (md != null) t.body = md;
+                        }
                         if (t.id == null) t.id = tid;
                         t.moduleId = m.id;
-                        String md = readOptional(ROOT + id + "/" + tid + ".md");
-                        if (md != null) t.body = md;
                         for (Topic.Diagram d : t.diagrams) {
                             if (d.svg != null && d.svg.endsWith(".svg")) {
                                 String svg = readOptional(ROOT + id + "/" + d.svg);
@@ -83,6 +87,38 @@ public final class ContentRepository {
                 problems.add("Module " + id + ": " + e.getMessage());
             }
         }
+    }
+
+    /**
+     * Optional {@code topics.md} bundle: several topics in one file, each starting with a line {@code <!-- topic -->}
+     * followed by a fenced {@code ```json} block (the topic data) and then its Markdown body.
+     */
+    private Map<String, Topic> bundle(String moduleId) {
+        Map<String, Topic> out = new LinkedHashMap<>();
+        String text;
+        try {
+            text = readOptional(ROOT + moduleId + "/topics.md");
+        } catch (IOException e) {
+            problems.add("Module " + moduleId + " topics.md: " + e.getMessage());
+            return out;
+        }
+        if (text == null) return out;
+        String[] parts = text.replace("\r\n", "\n").split("(?m)^<!-- topic -->\\s*$");
+        for (int i = 1; i < parts.length; i++) {
+            String part = parts[i];
+            int start = part.indexOf("```json");
+            int end = start < 0 ? -1 : part.indexOf("\n```", start + 7);
+            if (start < 0 || end < 0) { problems.add("Module " + moduleId + " topics.md: section " + i + " has no ```json block"); continue; }
+            try {
+                Topic t = json.readValue(part.substring(start + 7, end), Topic.class);
+                t.body = part.substring(end + 4).strip() + "\n";
+                if (t.id == null) { problems.add("Module " + moduleId + " topics.md: section " + i + " has no id"); continue; }
+                out.put(t.id, t);
+            } catch (IOException e) {
+                problems.add("Module " + moduleId + " topics.md section " + i + ": " + e.getMessage());
+            }
+        }
+        return out;
     }
 
     private String read(String path) throws IOException {
