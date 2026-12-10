@@ -32,11 +32,11 @@ public final class Extensions {
     }
 
     public static View assessmentsView(AppContext ctx, MainWindow w) {
-        return new PlaceholderView("Assessments", "Quizzes, module tests, mock exam and viva practice.");
+        return new com.embedlab.app.ui.assess.AssessmentsView(ctx, w);
     }
 
     public static View progressView(AppContext ctx, MainWindow w) {
-        return new PlaceholderView("Progress", "Module completion, weak topics and recent activity.");
+        return new com.embedlab.app.ui.assess.ProgressView(ctx, w);
     }
 
     public static void calculators(AppContext ctx, MainWindow w) {
