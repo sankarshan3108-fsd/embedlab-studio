@@ -88,9 +88,22 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
   the same lesson). HD44780 and ULN2003 inputs are TTL-compatible (3.3 V logic drives them), other ICs use CMOS
   thresholds. Stepper model works on the electrical angle, so a wrong coil order really fails to turn. The serial
   radio is a documented abstraction (no RF physics). The OLED font is the classic 5×7 font.
+- Phase 7: ADC formulas everywhere use Vref / 2ⁿ and ⌊Vin/LSB⌋ (as the VMCU does); the VMCU UART divisor is
+  BAUD = f_clk / (16·baud) − 1. Architecture diagrams and comparison tables are JSON content (`content/architecture`,
+  `content/tables`), embedded in topics with `<!-- table:id -->`; facts are taken from the simulators and checked by
+  ArchitectureContentTest. The RV32I pipeline lab runs the real Rv32Machine; PipeRecord fetch cycles no longer include the
+  4 fill cycles (first instruction fetched at c0, then one per cycle). Calculators live in `core/calc/Calculators`
+  (no UI code, unit-tested); the toolbox is a non-modal window. The Architecture Explorer hides the bottom dock (Ctrl+J).
+- macOS: JavaFX natives are chosen by OS/CPU profiles in the parent POM (`javafx.platform` = win, mac, mac-aarch64,
+  linux, linux-aarch64; overridable with -D) and the app depends on the classified jars explicitly. Verified locally by
+  simulating os.name/os.arch (Mac jars resolve; libglass.dylib is x86_64 resp. arm64) and on real Macs in GitHub
+  Actions (`.github/workflows/build.yml`: macOS 15 arm64, macOS 15 Intel, Windows, Linux — detection check, verify, app
+  start + screenshots). Debug screenshots capture a tool window when one is open.
 
 ## In progress / Next
-**Phase 6 complete** (144 tests, `mvn clean verify` green). **Next: Phase 7, step 7.1.**
+**Phase 7 in progress** (164 tests green). Done: 7.1 content (all 11 modules), 7.2 Architecture Explorer (+ RV32I
+pipeline lab), 7.3 comparison tables, 7.4 calculator toolbox, macOS support + CI. **Next: 7.5 case-study example
+practicals, then 7.6 RTOS visualizer, 7.7 finish (README, commit "Phase 7 complete", push).**
 
 ### Phase 7 plan (decided)
 7.1 Content: every module gets 4–8 real topics (markdown 400–900 words with worked examples, key points, formulas,

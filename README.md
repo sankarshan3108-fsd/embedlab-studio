@@ -1,5 +1,8 @@
 # EmbedLab Studio
 
+[![build](https://github.com/sankarshan3108-fsd/embedlab-studio/actions/workflows/build.yml/badge.svg)](https://github.com/sankarshan3108-fsd/embedlab-studio/actions/workflows/build.yml)
+— built and tested on every push on **macOS Apple Silicon, macOS Intel, Windows and Linux**.
+
 **A desktop practical workspace for an undergraduate Embedded Systems course** — build circuits, program
 microcontrollers in Embedded C or assembly, measure everything with virtual instruments, compare runs and write
 your lab record, all in one pure-Java application.
@@ -38,6 +41,8 @@ practicals; the course content offers "Try it in Workspace" starting points.
 | **Compare Runs** | Pin the measurements of a run (instructions, cycles, time, code size, CPI…), compare runs in tables and bar charts, step several boards in lock-step. |
 | **Lab record** | Build a structured record (aim, components, circuit, program, output, observations, result, viva) and export a PDF. |
 | **Course** | 11 modules of topics with worked examples, quizzes, viva questions, formulas, flashcards and Try-it starters. |
+| **Architecture Explorer** | Clickable block diagrams of the VMCU, 8051 and RV32I with step-by-step instruction data flow, an RV32I pipeline lab that runs real code (stalls, forwarding, flushes), and sortable comparison tables (boards, serial buses, logic families, memories, ADCs, scheduling). |
+| **Calculators** | Tools → Calculator Toolbox (Ctrl/⌘+Shift+C): 19 calculators — LED resistor, dividers, RC, base resistor, colour code, LM317, battery life, VMCU timer/PWM and UART, 8051 timer reload and baud, 555, ADC, HC-SR04, PWM/servo, CPU time, RM bound — each with the full working. |
 
 ---
 
@@ -46,24 +51,80 @@ practicals; the course content offers "Try it in Workspace" starting points.
 ### Requirements
 
 * **Java 21** (JDK) and **Maven 3.9+**
-* Windows 10/11, Linux (x64) or macOS (Apple Silicon or Intel)
-* No internet connection is needed at run time
+* **Windows** 10/11 (x64), **macOS** 12 or newer on **Apple Silicon (M1–M4) or Intel**, or **Linux** (x64 or ARM64)
+* No internet connection is needed at run time (the first build downloads the libraries)
 
-### Build and run
+You do **not** have to choose JavaFX downloads by hand: Maven detects your operating system and CPU and fetches
+the matching JavaFX native libraries automatically (see [How the right JavaFX is chosen](#how-the-right-javafx-is-chosen)).
 
-```bash
+### Build and run — Windows
+
+```powershell
 # from the embedlab-studio folder
 mvn -q install -DskipTests          # build all modules once
 mvn -q -pl embedlab-app javafx:run  # start the app
 ```
 
-On **Windows PowerShell**, if Java/Maven are not on your PATH, set them first, for example:
+If Java/Maven are not on your PATH, set them first in PowerShell, for example:
 
 ```powershell
 $env:JAVA_HOME = "C:\path\to\jdk-21"
 $env:Path = "$env:JAVA_HOME\bin;C:\path\to\apache-maven-3.9.9\bin;$env:Path"
 mvn -q install -DskipTests; mvn -q -pl embedlab-app javafx:run
 ```
+
+### Build and run — macOS (Apple Silicon and Intel)
+
+The same commands work on both kinds of Mac. In **Terminal**:
+
+```bash
+# 1. Install a JDK 21 and Maven (once). With Homebrew:
+brew install openjdk@21 maven
+export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
+#    (or install Temurin 21 from adoptium.net and use: export JAVA_HOME=$(/usr/libexec/java_home -v 21))
+
+# 2. Check that Java matches your Mac: "aarch64" on Apple Silicon, "x86_64" on Intel
+java -XshowSettings:properties -version 2>&1 | grep os.arch
+
+# 3. Build and start EmbedLab (from the embedlab-studio folder)
+mvn -q install -DskipTests
+mvn -q -pl embedlab-app javafx:run
+```
+
+Mac notes:
+
+* On Apple Silicon, use an **arm64 (aarch64) JDK**. An Intel JDK also works (through Rosetta 2) but runs slower;
+  Maven then picks the Intel JavaFX libraries to match it.
+* The menus appear in the macOS **menu bar** at the top of the screen, and shortcuts use **⌘** instead of Ctrl
+  (⌘B build, ⌘S save, ⌘⇧C calculators …).
+* To double-check which JavaFX build Maven selected:
+  `mvn -q -pl embedlab-app help:evaluate -Dexpression=javafx.platform -DforceStdout` prints `mac-aarch64`
+  (Apple Silicon) or `mac` (Intel).
+
+### Build and run — Linux
+
+```bash
+sudo apt install openjdk-21-jdk maven      # or your distribution's packages
+mvn -q install -DskipTests
+mvn -q -pl embedlab-app javafx:run
+```
+
+### How the right JavaFX is chosen
+
+JavaFX contains native code, so each OS and CPU needs its own jars. The parent `pom.xml` has five profiles that
+Maven activates automatically from the machine it runs on and that set `javafx.platform`:
+
+| Machine | `javafx.platform` |
+|---|---|
+| Windows x64 | `win` |
+| macOS Intel (x86_64) | `mac` |
+| macOS Apple Silicon (aarch64) | `mac-aarch64` |
+| Linux x64 | `linux` |
+| Linux ARM64 | `linux-aarch64` |
+
+The app module then depends on the JavaFX jars with that classifier. To build for another platform (for example
+to stage a Mac installer input on a different machine), override it: `-Djavafx.platform=mac-aarch64`.
 
 ### First steps in the app
 
@@ -89,7 +150,7 @@ The app is built in eight phases. Each finished phase passes `mvn clean verify` 
 | 4 | Instruments, sensors, ADC/DAC/UART, graphs, sweep generator, timing diagrams | ✅ done |
 | 5 | 8051 and RV32I assemblers + simulators, CPU/pipeline view, Compare Runs | ✅ done |
 | 6 | SPI, I2C, CAN, DMA, watchdog; bus devices, displays, motors, relay, keypad, radio | ✅ done |
-| 7 | Full course content, architecture explorer, comparison tables, calculators, case studies, RTOS visualizer | 🚧 in progress (content for modules 1–7 written) |
+| 7 | Full course content, architecture explorer, comparison tables, calculators, case studies, RTOS visualizer | 🚧 in progress — done: content for all 11 modules, Architecture Explorer, comparison tables, calculator toolbox, macOS support; next: case studies, RTOS visualizer |
 | 8 | Assessments, mock exam, viva practice, dashboard, onboarding tour, help, installers | ⏳ planned |
 
 Detailed progress notes, design decisions and known issues are in [PROGRESS.md](PROGRESS.md).
@@ -173,7 +234,7 @@ embedlab-studio/
 ## Building, testing and checking the UI
 
 ```bash
-mvn clean verify          # build everything and run all tests (144+)
+mvn clean verify          # build everything and run all tests (164+)
 ```
 
 UI smoke checks run the real app from a script and save screenshots to `target/screenshots/`:
@@ -184,6 +245,15 @@ mvn -q -Pui-check -pl embedlab-app -am package -DskipTests \
 ```
 
 Generated files (screenshots, test practicals, debug homes) live only under `target/` and are removed by `mvn clean`.
+
+### Continuous integration (all platforms)
+
+`.github/workflows/build.yml` runs on every push, on four GitHub-hosted machines: **macOS 15 Apple Silicon (arm64)**,
+**macOS 15 Intel (x86_64)**, **Windows x64** and **Linux x64**. Each job
+
+1. checks that Maven picked the right JavaFX platform for that machine (`mac-aarch64`, `mac`, `win`, `linux`),
+2. runs `mvn clean verify` (all tests),
+3. starts the real app with a UI script and saves screenshots (downloadable as build artifacts).
 
 ---
 
@@ -203,5 +273,8 @@ Generated files (screenshots, test practicals, debug homes) live only under `tar
 
 * Shortcuts use **Ctrl** on Windows/Linux and **⌘ (Cmd)** on macOS.
 * Fonts are bundled, so PDFs and the UI look the same on every system.
-* **macOS:** the first launch of an unsigned build may be blocked by Gatekeeper — right-click the app → *Open*.
-  Native installers (`.msi`, `.deb`, `.dmg` for Apple Silicon and Intel) are produced with `jpackage` in Phase 8.
+* **macOS** runs natively on Apple Silicon and Intel (see *Build and run — macOS*). The menus use the macOS menu bar;
+  opening a `.embl` file from Finder is supported. The first launch of an unsigned installer build may be blocked by
+  Gatekeeper — right-click the app → *Open*.
+* Native installers (`.msi`, `.deb`, `.dmg` for Apple Silicon and Intel) are produced with `jpackage` in Phase 8;
+  a Mac installer must be built on a Mac of the same CPU type.

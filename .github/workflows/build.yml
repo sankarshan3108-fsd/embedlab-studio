@@ -52,7 +52,7 @@ jobs:
       - name: Start the app and take screenshots
         timeout-minutes: 8
         run: >
-          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} mvn -B -ntp -q -Pui-check -pl embedlab-app package -DskipTests
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} mvn -B -ntp -q -Pui-check -pl embedlab-app -am package -DskipTests
           "-Dui.script=size:1280x800;wait:3000;shot:start.png;nav:ARCHITECTURE;wait:1500;shot:explorer.png;topic:uart-serial;wait:2500;shot:topic.png;exit"
 
       - name: Check the screenshots exist
