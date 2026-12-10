@@ -130,7 +130,8 @@ public final class MainWindow {
     public void afterShown(Path fileToOpen) {
         fileActions.offerRecovery();
         if (fileToOpen != null) fileActions.open(fileToOpen);
-        if (!ctx.settings().onboardingDone) Extensions.startTour(ctx, this);
+        // first start: the tour (not during scripted UI checks, which start it explicitly with tool:tour)
+        if (!ctx.settings().onboardingDone && System.getProperty("embedlab.debugScript") == null) Extensions.startTour(ctx, this);
     }
 
     public void navigate(Nav nav) {

@@ -99,6 +99,21 @@ class ContentIntegrityTest {
             assertTrue(com.embedlab.workspace.examples.Examples.byId(id).topics().contains("case-studies"), id);
     }
 
+    @Test void helpAndTourTargetsExist() {
+        assertTrue(repo.help().size() >= 15, "help entries: " + repo.help().size());
+        for (var h : repo.help()) {
+            assertTrue(com.embedlab.app.ui.help.HowDoI.validTarget(h.go), h.q + " → " + h.go);
+            assertFalse(h.steps.isEmpty(), h.q);
+        }
+        for (var s : com.embedlab.app.ui.help.Tour.steps())
+            assertTrue(com.embedlab.app.ui.help.HowDoI.validTarget(s.go()), s.title() + " → " + s.go());
+        assertFalse(com.embedlab.app.ui.help.HowDoI.validTarget("NOWHERE"));
+        assertEquals("Decode UART, SPI, I2C or CAN with the logic analyzer", repo.searchHelp("decode i2c").get(0).q);
+        assertEquals("Write and export my lab record (PDF)", repo.searchHelp("pdf").get(0).q);
+        assertTrue(repo.searchHelp("xyzzy").isEmpty());
+        assertEquals(repo.help().size(), repo.searchHelp("").size());
+    }
+
     @Test void topicPagesShowTablesAndExamples() {
         var t = repo.topic("uart-serial").orElseThrow();
         var m = repo.module(t.moduleId).orElseThrow();

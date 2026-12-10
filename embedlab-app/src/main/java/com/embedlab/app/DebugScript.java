@@ -134,7 +134,18 @@ public final class DebugScript {
             for (javafx.stage.Window w : javafx.stage.Window.getWindows())
                 if (w.isShowing() && w instanceof javafx.stage.Stage s && s.getOwner() == window.stage() && s.getScene() != null) scene = s.getScene();
             WritableImage img = scene.snapshot(null);
-            ImageIO.write(SwingFXUtils.fromFXImage(img, null), "png", target.toFile());
+            java.awt.image.BufferedImage out = SwingFXUtils.fromFXImage(img, null);
+            // popups (onboarding tour, menus) are separate windows: paint them on top at their screen position
+            javafx.stage.Window base = scene.getWindow();
+            for (javafx.stage.Window w : javafx.stage.Window.getWindows())
+                if (w.isShowing() && w instanceof javafx.stage.PopupWindow p && p.getScene() != null && base != null) {
+                    java.awt.image.BufferedImage pi = SwingFXUtils.fromFXImage(p.getScene().snapshot(null), null);
+                    int x = (int) Math.round(p.getX() - base.getX() - scene.getX()), y = (int) Math.round(p.getY() - base.getY() - scene.getY());
+                    java.awt.Graphics2D g = out.createGraphics();
+                    g.drawImage(pi, x, y, null);
+                    g.dispose();
+                }
+            ImageIO.write(out, "png", target.toFile());
             LOG.info("Snapshot written to {}", target);
         } catch (Exception e) {
             LOG.error("Snapshot failed: " + e.getMessage(), e);

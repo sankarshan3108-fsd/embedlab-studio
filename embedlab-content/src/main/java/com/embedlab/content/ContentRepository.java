@@ -42,6 +42,7 @@ public final class ContentRepository {
     private final List<String> problems = new ArrayList<>();
     private final List<Architecture> architectures = new ArrayList<>();
     private final Map<String, ComparisonTable> tables = new LinkedHashMap<>();
+    private final List<HelpTopic> help = new ArrayList<>();
 
     public ContentRepository() { this(ContentRepository.class.getClassLoader()); }
 
@@ -102,6 +103,12 @@ public final class ContentRepository {
             } catch (IOException e) {
                 problems.add("Architecture " + id + ": " + e.getMessage());
             }
+        }
+        try {
+            String h = readOptional("content/help/howto.json");
+            if (h != null) help.addAll(List.of(json.readValue(h, HelpTopic[].class)));
+        } catch (IOException e) {
+            problems.add("Help: " + e.getMessage());
         }
         for (String id : index("content/tables/index.json")) {
             try {
@@ -180,6 +187,13 @@ public final class ContentRepository {
     public List<Topic> allTopics() { return List.copyOf(topicsById.values()); }
 
     public List<Architecture> architectures() { return Collections.unmodifiableList(architectures); }
+
+    public List<HelpTopic> help() { return Collections.unmodifiableList(help); }
+
+    /** Help entries matching a search, best first (all when the query is blank). */
+    public List<HelpTopic> searchHelp(String query) {
+        return help.stream().filter(h -> h.score(query) > 0).sorted((a, b) -> b.score(query) - a.score(query)).toList();
+    }
 
     public List<ComparisonTable> tables() { return List.copyOf(tables.values()); }
 

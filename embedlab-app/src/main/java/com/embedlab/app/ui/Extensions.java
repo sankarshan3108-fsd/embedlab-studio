@@ -20,6 +20,8 @@ public final class Extensions {
         com.embedlab.app.DebugScript.register("tool", arg -> {
             if (arg.equals("calc")) calculators(ctx, w);
             else if (arg.equals("rtos")) rtosVisualizer(ctx, w);
+            else if (arg.equals("tour")) startTour(ctx, w);
+            else if (arg.equals("help")) howDoI(ctx, w);
             else if (arg.startsWith("example=")) com.embedlab.app.ui.tools.ExamplePicker.open(ctx, w, arg.substring(8), false);
         });
     }
@@ -48,10 +50,10 @@ public final class Extensions {
     }
 
     public static void howDoI(AppContext ctx, MainWindow w) {
-        Dialogs.info("How do I…", "Help topics are not available yet.");
+        com.embedlab.app.ui.help.HowDoI.show(ctx, w);
     }
 
-    public static void startTour(AppContext ctx, MainWindow w) { /* onboarding tour added in a later phase */ }
+    public static void startTour(AppContext ctx, MainWindow w) { com.embedlab.app.ui.help.Tour.start(ctx, w); }
 
     public static void exportPracticalFolder(AppContext ctx, MainWindow w) {
         Dialogs.info("Export Practical Folder", "Export is not available yet.");
