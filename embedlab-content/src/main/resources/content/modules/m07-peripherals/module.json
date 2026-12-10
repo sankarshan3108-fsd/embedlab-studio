@@ -18,6 +18,13 @@
     }
   ],
   "topicIds": [
-    "gpio"
+    "gpio",
+    "timers-pwm",
+    "adc-dac-peripheral",
+    "uart-serial",
+    "spi-bus",
+    "i2c-bus",
+    "can-bus",
+    "dma-watchdog"
   ]
 }
