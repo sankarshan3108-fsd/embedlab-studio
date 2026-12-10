@@ -120,6 +120,7 @@ jobs:
             echo "::notice title=jpackage .dmg contents::$(ls -A /tmp/jp-dmg | tr '\n' ' ')"
             mkdir -p dmg-stage
             cp -R "/tmp/jp-dmg/EmbedLab Studio.app" dmg-stage/
+            cp /tmp/jp-dmg/.VolumeIcon.icns dmg-stage/ 2>/dev/null && (SetFile -a C dmg-stage || true)
             hdiutil detach /tmp/jp-dmg
             ln -s /Applications dmg-stage/Applications
             hdiutil create -volname "EmbedLab Studio" -srcfolder dmg-stage -fs HFS+ -format UDZO -ov "dist/${{ matrix.out }}"
@@ -164,12 +165,15 @@ jobs:
         run: |
           trap 'echo "::error title=Linux check failed (line $LINENO)::$BASH_COMMAND"' ERR
           dpkg-deb -f "dist/${{ matrix.out }}" Package Version Depends | tee deb-info.txt
+          # a desktop Ubuntu has menu directories; the bare CI image does not (xdg-desktop-menu needs one)
+          sudo mkdir -p /etc/xdg/menus/applications-merged /usr/share/desktop-directories
           sudo apt-get update -qq > apt.log 2>&1 || true
           sudo apt-get install -y "$PWD/dist/${{ matrix.out }}" >> apt.log 2>&1 || { tail -40 apt.log; false; }
           dpkg -s embedlab-studio | grep -E "^(Package|Version|Section|Maintainer):"
           ls -l /opt/embedlab-studio/bin/
           desktop=$(dpkg -L embedlab-studio | grep '\.desktop$' | head -1); echo "menu entry: $desktop"; cat "$desktop"
           grep -q "^Icon=" "$desktop" && grep -q "^Exec=" "$desktop"
+          echo "--- registered menu entry"; ls /usr/share/applications | grep -i embedlab
           mkdir -p target/screenshots
           JAVA_TOOL_OPTIONS="-Dembedlab.debugScript=wait:6000;shot:installed-linux.png;exit -Dembedlab.screenshotDir=$PWD/target/screenshots -Duser.home=$PWD/target/home" \
             timeout 180 xvfb-run -a /opt/embedlab-studio/bin/embedlab-studio "$PWD/$SAMPLE"

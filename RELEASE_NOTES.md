@@ -44,6 +44,9 @@ on Apple Silicon and `x86_64` on Intel.)
 1. In a terminal in the download folder: `sudo apt install ./embedlab-studio_1.0.0-1_amd64.deb`
 2. Start **EmbedLab Studio** from the applications menu (category *Education*), or run
    `/opt/embedlab-studio/bin/embedlab-studio`.
+3. On a minimal system without a desktop menu (e.g. a server or WSL), the install can stop with
+   *"xdg-desktop-menu: No writable system menu directory found"*. Run
+   `sudo mkdir -p /etc/xdg/menus/applications-merged && sudo dpkg --configure embedlab-studio` to finish it.
 
 ### Uninstall
 
