@@ -1,0 +1,66 @@
+name: build
+
+# Builds, tests and starts EmbedLab Studio on every supported platform. On each runner Maven must pick the JavaFX
+# natives of that machine by itself (javafx-* profiles in the parent POM); the first step checks exactly that.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS Apple Silicon (arm64)
+            os: macos-15
+            expect: mac-aarch64
+          - name: macOS Intel (x86_64)
+            os: macos-15-intel
+            expect: mac
+          - name: Windows x64
+            os: windows-latest
+            expect: win
+          - name: Linux x64
+            os: ubuntu-latest
+            expect: linux
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Check the JavaFX platform Maven detects
+        run: |
+          P=$(mvn -q -ntp -pl embedlab-app help:evaluate -Dexpression=javafx.platform -DforceStdout)
+          echo "CPU $(uname -m), Java $(java -XshowSettings:properties -version 2>&1 | grep 'os.arch' | xargs) → javafx.platform=$P"
+          test "$P" = "${{ matrix.expect }}"
+
+      - name: Build and run all tests
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} mvn -B -ntp clean verify
+
+      - name: Start the app and take screenshots
+        timeout-minutes: 8
+        run: >
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} mvn -B -ntp -q -Pui-check -pl embedlab-app package -DskipTests
+          "-Dui.script=size:1280x800;wait:3000;shot:start.png;nav:ARCHITECTURE;wait:1500;shot:explorer.png;topic:uart-serial;wait:2500;shot:topic.png;exit"
+
+      - name: Check the screenshots exist
+        run: ls -l target/screenshots && test -s target/screenshots/start.png && test -s target/screenshots/explorer.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: target/screenshots/*.png
+          if-no-files-found: ignore

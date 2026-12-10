@@ -129,7 +129,11 @@ public final class DebugScript {
         try {
             Path target = screenshotTarget(name);
             java.nio.file.Files.createDirectories(target.getParent());
-            WritableImage img = window.stage().getScene().snapshot(null);
+            // a tool window (calculators, RTOS visualizer) in front of the main window is captured instead
+            javafx.scene.Scene scene = window.stage().getScene();
+            for (javafx.stage.Window w : javafx.stage.Window.getWindows())
+                if (w.isShowing() && w instanceof javafx.stage.Stage s && s.getOwner() == window.stage() && s.getScene() != null) scene = s.getScene();
+            WritableImage img = scene.snapshot(null);
             ImageIO.write(SwingFXUtils.fromFXImage(img, null), "png", target.toFile());
             LOG.info("Snapshot written to {}", target);
         } catch (Exception e) {

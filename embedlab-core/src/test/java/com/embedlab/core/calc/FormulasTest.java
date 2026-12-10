@@ -155,6 +155,31 @@ class FormulasTest {
         assertEquals(0.75, Formulas.utilisation(new double[]{1, 1}, new double[]{2, 4}), 1e-12);
     }
 
+    @Test void timer555() {
+        // R1 = 1 k, R2 = 10 k, C = 10 µF: f = 1.4427 / (21 k × 10 µF) = 6.87 Hz, duty = 11/21 = 52.4 %
+        assertEquals(6.870, Formulas.astable555Frequency(1e3, 10e3, 10e-6), 0.001);
+        assertEquals(11.0 / 21.0, Formulas.astable555Duty(1e3, 10e3), 1e-12);
+        double f = Formulas.astable555Frequency(1e3, 10e3, 10e-6);
+        assertEquals(1 / f, Formulas.astable555High(1e3, 10e3, 10e-6) + Formulas.astable555Low(10e3, 10e-6), 1e-12);
+        assertEquals(0.11, Formulas.monostable555(10e3, 10e-6), 1e-12);
+    }
+
+    @Test void vmcuUart() {
+        assertEquals(103, Formulas.vmcuUartDivisor(16e6, 9600));
+        assertEquals(9615.38, Formulas.vmcuBaud(16e6, 103), 0.01);
+        assertEquals(0.16, Formulas.baudErrorPercent(Formulas.vmcuBaud(16e6, 103), 9600), 0.01);
+        assertEquals(8, Formulas.vmcuUartDivisor(16e6, 115200));
+    }
+
+    @Test void standardValues() {
+        assertEquals(130, Formulas.standardAtLeast(130, 24), 1e-9);
+        assertEquals(150, Formulas.standardAtLeast(130, 12), 1e-9);
+        assertEquals(220, Formulas.nearestStandard(210, 12), 1e-9);
+        assertEquals(4700, Formulas.nearestStandard(4600, 24), 1e-9);
+        assertEquals(1000, Formulas.standardAtLeast(910.5, 24), 1e-9);
+        assertEquals(0.47, Formulas.nearestStandard(0.5, 12), 1e-9);
+    }
+
     @Test void colorCode() {
         var d = ResistorColorCode.decode(List.of(ResistorColorCode.Band.YELLOW, ResistorColorCode.Band.VIOLET),
                 ResistorColorCode.Band.RED, ResistorColorCode.Band.GOLD);

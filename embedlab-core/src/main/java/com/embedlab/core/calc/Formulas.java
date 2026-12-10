@@ -123,6 +123,60 @@ public final class Formulas {
         return (vNoLoad - vFullLoad) / vFullLoad * 100;
     }
 
+    // ------------------------------------------------------------------ 555 timer
+
+    /** 555 astable frequency: f = 1.44 / ((R1 + 2·R2)·C)  (exactly 1 / (ln2·(R1 + 2R2)·C)). */
+    public static double astable555Frequency(double r1, double r2, double c) {
+        requirePositive(c, "Capacitance");
+        return 1.0 / (Math.log(2) * (r1 + 2 * r2) * c);
+    }
+
+    /** 555 astable high time: t_H = ln2·(R1 + R2)·C. */
+    public static double astable555High(double r1, double r2, double c) { return Math.log(2) * (r1 + r2) * c; }
+
+    /** 555 astable low time: t_L = ln2·R2·C. */
+    public static double astable555Low(double r2, double c) { return Math.log(2) * r2 * c; }
+
+    /** 555 astable duty cycle (0..1): (R1 + R2) / (R1 + 2·R2) — always above 50 % without a diode. */
+    public static double astable555Duty(double r1, double r2) { return (r1 + r2) / (r1 + 2 * r2); }
+
+    /** 555 monostable pulse width: t = 1.1·R·C. */
+    public static double monostable555(double r, double c) { return 1.1 * r * c; }
+
+    // ------------------------------------------------------------------ standard values
+
+    private static final double[] E12 = {1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2};
+    private static final double[] E24 = {1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3,
+            4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1};
+
+    /** Nearest E12 (series = 12) or E24 (series = 24) value, by ratio. */
+    public static double nearestStandard(double value, int series) {
+        requirePositive(value, "Value");
+        double[] e = series == 24 ? E24 : E12;
+        int dec = (int) Math.floor(Math.log10(value));
+        double best = Double.NaN, bestErr = Double.MAX_VALUE;
+        for (int d = dec - 1; d <= dec + 1; d++)
+            for (double m : e) {
+                double v = m * Math.pow(10, d);
+                double err = Math.abs(Math.log(v / value));
+                if (err < bestErr) { bestErr = err; best = v; }
+            }
+        return Math.round(best * 1e6) / 1e6;
+    }
+
+    /** Next standard value at or above {@code value} (e.g. a resistor that keeps the current below a limit). */
+    public static double standardAtLeast(double value, int series) {
+        requirePositive(value, "Value");
+        double[] e = series == 24 ? E24 : E12;
+        int dec = (int) Math.floor(Math.log10(value));
+        for (int d = dec; d <= dec + 1; d++)
+            for (double m : e) {
+                double v = Math.round(m * Math.pow(10, d) * 1e6) / 1e6;
+                if (v >= value * (1 - 1e-9)) return v;
+            }
+        return 10 * Math.pow(10, dec + 1);
+    }
+
     // ------------------------------------------------------------------ clocks & crystals
 
     /** Effective crystal load capacitance: C_L = (C1·C2)/(C1 + C2) + C_stray. */
@@ -174,6 +228,19 @@ public final class Formulas {
     public static double mcs51BaudFromTh1(double fOsc, int th1, boolean smod) {
         return (smod ? 2 : 1) * fOsc / (384.0 * (256 - th1));
     }
+
+    // ------------------------------------------------------------------ VMCU UART
+
+    /** VMCU UART divisor: BAUD = round(f_clk / (16·baud) − 1). 16 MHz, 9600 baud → 103. */
+    public static int vmcuUartDivisor(double fClk, double baud) {
+        requirePositive(baud, "Baud rate");
+        long d = Math.round(fClk / (16 * baud) - 1);
+        if (d < 0 || d > 0xFFFF) throw new IllegalArgumentException("That baud rate cannot be reached at this clock.");
+        return (int) d;
+    }
+
+    /** VMCU UART baud rate for a divisor: f_clk / (16·(BAUD + 1)). */
+    public static double vmcuBaud(double fClk, int divisor) { return fClk / (16.0 * (divisor + 1)); }
 
     // ------------------------------------------------------------------ AVR UART
 

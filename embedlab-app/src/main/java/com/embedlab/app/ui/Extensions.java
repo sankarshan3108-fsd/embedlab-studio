@@ -15,7 +15,13 @@ public final class Extensions {
 
     private static final List<Runnable> THEME_LISTENERS = new ArrayList<>();
 
-    public static void init(AppContext ctx, MainWindow w) { /* reserved for feature registration */ }
+    public static void init(AppContext ctx, MainWindow w) {
+        // UI-check scripts: tool:calc | tool:rtos opens a tool window
+        com.embedlab.app.DebugScript.register("tool", arg -> {
+            if (arg.equals("calc")) calculators(ctx, w);
+            else if (arg.equals("rtos")) rtosVisualizer(ctx, w);
+        });
+    }
 
     public static void onThemeChanged(Runnable r) { THEME_LISTENERS.add(r); }
     public static void themeChanged() { THEME_LISTENERS.forEach(Runnable::run); }
@@ -33,7 +39,7 @@ public final class Extensions {
     }
 
     public static void calculators(AppContext ctx, MainWindow w) {
-        Dialogs.info("Calculator Toolbox", "The calculator toolbox is not available yet.");
+        com.embedlab.app.ui.tools.CalculatorToolbox.show(ctx, w);
     }
 
     public static void rtosVisualizer(AppContext ctx, MainWindow w) {
