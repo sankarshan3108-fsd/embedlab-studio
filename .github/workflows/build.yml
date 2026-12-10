@@ -113,7 +113,19 @@ jobs:
           mvn -B -ntp -P${{ matrix.profile }} -pl embedlab-app -am package -DskipTests
           mkdir -p dist
           f=$(ls embedlab-app/target/installer/* | head -1)
-          cp "$f" "dist/${{ matrix.out }}"
+          if [ "$RUNNER_OS" = macOS ]; then
+            # jpackage arranges the .dmg window with Finder scripting, which does not run on a headless machine. Make sure the
+            # .dmg has the standard drag-to-Applications layout: the app next to a link to /Applications.
+            hdiutil attach -nobrowse -readonly -mountpoint /tmp/jp-dmg "$f"
+            echo "::notice title=jpackage .dmg contents::$(ls -A /tmp/jp-dmg | tr '\n' ' ')"
+            mkdir -p dmg-stage
+            cp -R "/tmp/jp-dmg/EmbedLab Studio.app" dmg-stage/
+            hdiutil detach /tmp/jp-dmg
+            ln -s /Applications dmg-stage/Applications
+            hdiutil create -volname "EmbedLab Studio" -srcfolder dmg-stage -fs HFS+ -format UDZO -ov "dist/${{ matrix.out }}"
+          else
+            cp "$f" "dist/${{ matrix.out }}"
+          fi
           ls -l dist
 
       # ---------------------------------------------------------------- Windows
@@ -142,8 +154,7 @@ jobs:
           if (-not ($log | Select-String "Opened practical")) { throw "the .embl was not opened" }
           if (-not (Test-Path target\screenshots\installed-windows.png)) { throw "no screenshot" }
           Remove-Item Env:\JAVA_TOOL_OPTIONS
-          $code = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object DisplayName -eq "EmbedLab Studio").PSChildName
-          $u = Start-Process msiexec.exe -ArgumentList "/x $code /qn" -Wait -PassThru
+          $u = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
           if ($u.ExitCode -ne 0 -or (Test-Path $exe)) { throw "uninstall failed" }
           "installed, launched, opened the practical and uninstalled cleanly"
 
@@ -152,7 +163,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           trap 'echo "::error title=Linux check failed (line $LINENO)::$BASH_COMMAND"' ERR
-          sudo apt-get install -y -qq "$PWD/dist/${{ matrix.out }}" >/dev/null || { sudo apt-get update -qq || true; sudo apt-get install -y "$PWD/dist/${{ matrix.out }}"; }
+          dpkg-deb -f "dist/${{ matrix.out }}" Package Version Depends | tee deb-info.txt
+          sudo apt-get update -qq > apt.log 2>&1 || true
+          sudo apt-get install -y "$PWD/dist/${{ matrix.out }}" >> apt.log 2>&1 || { tail -40 apt.log; false; }
           dpkg -s embedlab-studio | grep -E "^(Package|Version|Section|Maintainer):"
           ls -l /opt/embedlab-studio/bin/
           desktop=$(dpkg -L embedlab-studio | grep '\.desktop$' | head -1); echo "menu entry: $desktop"; cat "$desktop"
@@ -174,7 +187,7 @@ jobs:
           dmg="dist/${{ matrix.out }}"
           hdiutil attach -nobrowse -mountpoint /tmp/embedlab-dmg "$dmg"
           echo "--- .dmg contents (drag-to-Applications layout)"; ls -la /tmp/embedlab-dmg
-          test -L /tmp/embedlab-dmg/Applications
+          test -L /tmp/embedlab-dmg/Applications && [ "$(readlink /tmp/embedlab-dmg/Applications)" = /Applications ]
           app="/tmp/embedlab-dmg/EmbedLab Studio.app"
           echo "--- architecture (expected ${{ matrix.arch }})"
           file "$app/Contents/MacOS/EmbedLab Studio"
@@ -209,7 +222,7 @@ jobs:
       - name: Diagnostics (only when a check failed)
         if: failure()
         run: |
-          for f in target/home/.embedlab/logs/embedlab.log "$HOME/.embedlab/logs/embedlab.log" app-stdout.txt app-stderr.txt install.log; do
+          for f in target/home/.embedlab/logs/embedlab.log "$HOME/.embedlab/logs/embedlab.log" app-stdout.txt app-stderr.txt apt.log deb-info.txt; do
             if [ -s "$f" ]; then
               body=$(tail -c 2500 "$f" | tr -d '\r' | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}')
               echo "::error title=$(basename "$f")::$body"
