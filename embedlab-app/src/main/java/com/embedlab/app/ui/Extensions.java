@@ -21,6 +21,7 @@ public final class Extensions {
             if (arg.equals("calc")) calculators(ctx, w);
             else if (arg.equals("rtos")) rtosVisualizer(ctx, w);
             else if (arg.equals("tour")) startTour(ctx, w);
+            else if (arg.startsWith("scale=")) { ctx.settings().uiScale = Integer.parseInt(arg.substring(6)); w.refreshTheme(); }
             else if (arg.equals("help")) howDoI(ctx, w);
             else if (arg.startsWith("example=")) com.embedlab.app.ui.tools.ExamplePicker.open(ctx, w, arg.substring(8), false);
         });

@@ -224,7 +224,8 @@ public final class MainWindow {
                 item("Zoom UI Out", "Shortcut+Shift+MINUS", () -> zoomUi(-10)),
                 item("Reset UI Zoom", null, () -> { ctx.settings().uiScale = 100; ctx.settings().save(); refreshTheme(); }),
                 new SeparatorMenuItem(),
-                item("Toggle Bottom Dock", "Shortcut+J", this::toggleDock));
+                item("Toggle Bottom Dock", "Shortcut+J", this::toggleDock),
+                goToMenu());
 
         Menu sim = new Menu("Simulation");
         MenuItem run = item("Run", "F5", simControls::run);
@@ -342,6 +343,9 @@ public final class MainWindow {
             }
             ToggleButton b = new ToggleButton(n.icon + "  " + n.label);
             b.getStyleClass().add("nav-button");
+            b.setAccessibleText(n.label);                    // screen readers read the name, not the icon
+            String key = goToKey(n);
+            if (key != null) b.setTooltip(new javafx.scene.control.Tooltip(n.label + "  (" + Platform.shortcutKeyName() + "+" + key + ")"));
             b.setToggleGroup(navGroup);
             b.setMaxWidth(Double.MAX_VALUE);
             b.setOnAction(e -> {
@@ -351,7 +355,7 @@ public final class MainWindow {
             navButtons.put(n, b);
             box.getChildren().add(b);
         }
-        box.setPrefWidth(200);
+        box.setStyle("-fx-pref-width: 15.4em; -fx-min-width: 15.4em;");   // 200 px at 100 %, grows with the UI scale
         return box;
     }
 
@@ -411,6 +415,24 @@ public final class MainWindow {
             split.setDividerPositions(0.58);
     }
 
+    /** Ctrl/⌘ + digit for the sidebar views (keyboard-only navigation); Settings has no digit. */
+    static String goToKey(Nav n) {
+        return switch (n) {
+            case HOME -> "1"; case COURSE -> "2"; case WORKSPACE -> "3"; case WORKBENCH -> "4"; case CODE -> "5";
+            case INSTRUMENTS -> "6"; case COMPARE -> "7"; case ARCHITECTURE -> "8"; case ASSESSMENTS -> "9"; case PROGRESS -> "0";
+            default -> null;
+        };
+    }
+
+    private Menu goToMenu() {
+        Menu m = new Menu("Go To");
+        for (Nav n : Nav.values()) {
+            String key = goToKey(n);
+            m.getItems().add(item(n.label, key == null ? null : "Shortcut+" + key, () -> navigate(n)));
+        }
+        return m;
+    }
+
     private void showShortcuts() {
         String k = Platform.shortcutKeyName();
         Dialogs.info("Keyboard Shortcuts", String.join("\n",
@@ -419,6 +441,8 @@ public final class MainWindow {
                 k + "+K   Command palette", k + "+J   Toggle bottom dock", k + "+Shift+L   Light/dark theme",
                 k + "+Shift+=  /  " + k + "+Shift+-   Zoom UI", k + "+Shift+C   Calculator toolbox",
                 "F1   How do I…", "F5 / F6 / F10   Run / Pause / Step", k + "+F5   Reset simulation",
+                k + "+1 … " + k + "+9, " + k + "+0   Go to Home, Course, Workspace, Workbench, Code, Instruments, Compare, Architecture, Assessments, Progress",
+                "Tab / Shift+Tab   Move between controls   ·   Space / Enter   Press the focused button",
                 "", "Workbench:", "R   Rotate selected   ·   F   Flip   ·   W   Wire tool   ·   Esc   Select tool",
                 "Delete   Remove selection   ·   " + k + "+C / " + k + "+V   Copy / Paste   ·   " + k + "+D   Duplicate",
                 "Mouse wheel   Zoom   ·   Middle/right drag or Space+drag   Pan",
