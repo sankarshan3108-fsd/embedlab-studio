@@ -191,7 +191,7 @@ public final class ActuatorParts {
             datasheet = Datasheet.of("L293D", "Quadruple half-H driver, 600 mA per channel, with output clamp diodes.",
                     List.of("VCC1 — logic supply 5 V", "VCC2 — motor supply 4.5–36 V", "EN1 enables 1Y/2Y, EN2 enables 3Y/4Y (PWM here = speed)",
                             "nA → nY: output follows the input when enabled", "GND pins also sink heat"),
-                    List.of("Motor between 1Y and 2Y: 1A=1, 2A=0 forward; 1A=0, 2A=1 reverse; equal = brake", "Output drops ≈ 1.4 V (high side) + 1.2 V (low side)",
+                    List.of("Motor between 1Y and 2Y: 1A=1, 2A=0 forward; 1A=0, 2A=1 reverse; equal = brake", "Inputs TTL-compatible: HIGH ≥ 2.3 V, LOW ≤ 1.5 V (3.3 V logic works)", "Output drops ≈ 1.4 V (high side) + 1.2 V (low side)",
                             "Built-in flyback diodes: no external diodes needed"),
                     "Robot wheels: two motors, forward/backward, speed by PWM on EN.");
         }
@@ -200,6 +200,9 @@ public final class ActuatorParts {
             return new DigitalModel(pc.id, "VCC1", List.of("EN1", "EN2", "1A", "2A", "3A", "4A")) {
                 double vcc2;
                 { for (String y : List.of("1Y", "2Y", "3Y", "4Y")) output(y, false, Out.RELEASED); }
+                // TI L293D datasheet: V_IH ≥ 2.3 V, V_IL ≤ 1.5 V (TTL-compatible, so 3.3 V logic drives it)
+                @Override protected double vih() { return 2.3; }
+                @Override protected double vil() { return 1.5; }
                 @Override public void commit(SolutionView sol, long t) { vcc2 = sol.v("VCC2") - sol.v("GND"); super.commit(sol, t); }
                 @Override public void stamp(Stamper s) {
                     int g = s.node("GND");

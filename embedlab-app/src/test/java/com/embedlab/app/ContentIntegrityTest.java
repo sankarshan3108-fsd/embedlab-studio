@@ -88,4 +88,24 @@ class ContentIntegrityTest {
         assertTrue(repo.problems().isEmpty(), String.join("\n", repo.problems()));
         assertTrue(repo.allTopics().size() >= 15, "topics: " + repo.allTopics().size());
     }
+
+    @Test void examplesAndCalculatorsLinkToRealTopics() {
+        for (var x : com.embedlab.workspace.examples.Examples.all())
+            for (String t : x.topics()) assertTrue(repo.topic(t).isPresent(), "example " + x.id() + " → unknown topic " + t);
+        for (var c : com.embedlab.core.calc.Calculators.all())
+            assertTrue(repo.topic(c.topic()).isPresent(), "calculator " + c.id() + " → unknown topic " + c.topic());
+        // every case study named in the case-studies topic has an example practical
+        for (String id : List.of("traffic-light", "thermometer", "parking-sensor", "data-logger"))
+            assertTrue(com.embedlab.workspace.examples.Examples.byId(id).topics().contains("case-studies"), id);
+    }
+
+    @Test void topicPagesShowTablesAndExamples() {
+        var t = repo.topic("uart-serial").orElseThrow();
+        var m = repo.module(t.moduleId).orElseThrow();
+        String html = com.embedlab.app.ui.content.TopicHtml.topic(m, t, repo::table,
+                List.of(new com.embedlab.app.ui.content.TopicHtml.ExampleLink("x", "Example X", "summary")));
+        assertTrue(html.contains("class='sortable'") && html.contains("UART vs SPI vs I2C vs CAN"), "table rendered");
+        assertFalse(html.contains("<!-- table:"), "marker replaced");
+        assertTrue(html.contains("app.openPractical('x')"), "example button");
+    }
 }

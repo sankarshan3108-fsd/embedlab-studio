@@ -109,7 +109,10 @@ public final class CourseView implements View {
             }));
         } else if (item instanceof Topic t) {
             CourseModule m = ctx.content().module(t.moduleId).orElseThrow();
-            web.getEngine().loadContent(TopicHtml.topic(m, t, ctx.content()::table));
+            List<TopicHtml.ExampleLink> examples = com.embedlab.workspace.examples.Examples.all().stream()
+                    .filter(x -> x.topics().contains(t.id))
+                    .map(x -> new TopicHtml.ExampleLink(x.id(), x.title(), x.summary())).toList();
+            web.getEngine().loadContent(TopicHtml.topic(m, t, ctx.content()::table, examples));
             ctx.progress().visited(t.id, t.title);
             tree.refresh();
         }
@@ -205,6 +208,10 @@ public final class CourseView implements View {
 
         public void openTopic(String id) {
             javafx.application.Platform.runLater(() -> CourseView.this.openTopic(id));
+        }
+
+        public void openPractical(String exampleId) {
+            javafx.application.Platform.runLater(() -> com.embedlab.app.ui.tools.ExamplePicker.open(ctx, window, exampleId));
         }
     }
 

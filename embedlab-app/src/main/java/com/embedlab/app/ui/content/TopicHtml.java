@@ -20,10 +20,17 @@ import static com.embedlab.app.ui.content.MarkdownHtml.render;
 public final class TopicHtml {
     private TopicHtml() {}
 
-    public static String topic(CourseModule module, Topic t) { return topic(module, t, id -> Optional.empty()); }
+    /** A ready-made example practical linked from a topic. */
+    public record ExampleLink(String id, String title, String summary) {}
 
-    /** @param tables resolves {@code <!-- table:id -->} markers in the body to comparison tables */
-    public static String topic(CourseModule module, Topic t, Function<String, Optional<ComparisonTable>> tables) {
+    public static String topic(CourseModule module, Topic t) { return topic(module, t, id -> Optional.empty(), java.util.List.of()); }
+
+    /**
+     * @param tables resolves {@code <!-- table:id -->} markers in the body to comparison tables
+     * @param examples example practicals for this topic ("Open this example" buttons)
+     */
+    public static String topic(CourseModule module, Topic t, Function<String, Optional<ComparisonTable>> tables,
+                               java.util.List<ExampleLink> examples) {
         StringBuilder b = new StringBuilder();
         b.append("<div class='summary'>Module ").append(module.number).append(" · ").append(escape(module.title)).append("</div>");
         b.append("<h1>").append(escape(t.title)).append("</h1>");
@@ -55,6 +62,17 @@ public final class TopicHtml {
             b.append(escape(describeTryIt(t.tryIt))).append(" placed as a starting point — change anything you like.</p>");
             if (!t.tryIt.hint.isBlank()) b.append("<p class='summary'>").append(escape(t.tryIt.hint)).append("</p>");
             b.append("<button class='btn' onclick='app.tryIt()'>Try it in Workspace</button> <span class='sim'>SIMULATED</span></div>");
+        }
+
+        if (!examples.isEmpty()) {
+            b.append("<div class='box'><h3>Example practicals</h3><p>Complete circuits with working programs. Each opens as "
+                    + "your own unsaved copy — run it, measure it, change it.</p>");
+            for (ExampleLink x : examples) {
+                b.append("<p><b>").append(escape(x.title())).append("</b><br><span class='summary'>").append(escape(x.summary()))
+                        .append("</span><br><button class='btn secondary' onclick=\"app.openPractical('").append(escape(x.id()))
+                        .append("')\">Open this example</button> <span class='sim'>SIMULATED</span></p>");
+            }
+            b.append("</div>");
         }
 
         if (!t.keyPoints.isEmpty()) {

@@ -20,6 +20,7 @@ public final class Extensions {
         com.embedlab.app.DebugScript.register("tool", arg -> {
             if (arg.equals("calc")) calculators(ctx, w);
             else if (arg.equals("rtos")) rtosVisualizer(ctx, w);
+            else if (arg.startsWith("example=")) com.embedlab.app.ui.tools.ExamplePicker.open(ctx, w, arg.substring(8), false);
         });
     }
 

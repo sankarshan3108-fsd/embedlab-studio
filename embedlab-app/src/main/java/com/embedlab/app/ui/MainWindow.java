@@ -193,7 +193,8 @@ public final class MainWindow {
         file.getItems().addAll(
                 item("New Practical…", "Shortcut+N", fileActions::newPractical),
                 item("Open…", "Shortcut+O", fileActions::open),
-                recentMenu, new SeparatorMenuItem(), save, saveAs, dup, exportFolder, new SeparatorMenuItem(), close);
+                recentMenu,
+                item("Open Example Practical…", null, () -> com.embedlab.app.ui.tools.ExamplePicker.choose(ctx, this)), new SeparatorMenuItem(), save, saveAs, dup, exportFolder, new SeparatorMenuItem(), close);
         if (!Platform.isMac()) {
             file.getItems().addAll(new SeparatorMenuItem(), item("Exit", null, () -> {
                 if (fileActions.closeCurrent()) javafx.application.Platform.exit();
