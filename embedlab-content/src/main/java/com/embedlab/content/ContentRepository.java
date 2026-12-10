@@ -40,12 +40,15 @@ public final class ContentRepository {
     private final List<CourseModule> modules = new ArrayList<>();
     private final Map<String, Topic> topicsById = new LinkedHashMap<>();
     private final List<String> problems = new ArrayList<>();
+    private final List<Architecture> architectures = new ArrayList<>();
+    private final Map<String, ComparisonTable> tables = new LinkedHashMap<>();
 
     public ContentRepository() { this(ContentRepository.class.getClassLoader()); }
 
     public ContentRepository(ClassLoader loader) {
         this.loader = loader;
         load();
+        loadExtras();
     }
 
     private void load() {
@@ -86,6 +89,38 @@ public final class ContentRepository {
             } catch (IOException e) {
                 problems.add("Module " + id + ": " + e.getMessage());
             }
+        }
+    }
+
+    /** Architecture diagrams ({@code content/architecture/index.json}) and comparison tables ({@code content/tables/index.json}). */
+    private void loadExtras() {
+        for (String id : index("content/architecture/index.json")) {
+            try {
+                Architecture a = json.readValue(read("content/architecture/" + id + ".json"), Architecture.class);
+                if (a.id == null) a.id = id;
+                architectures.add(a);
+            } catch (IOException e) {
+                problems.add("Architecture " + id + ": " + e.getMessage());
+            }
+        }
+        for (String id : index("content/tables/index.json")) {
+            try {
+                ComparisonTable t = json.readValue(read("content/tables/" + id + ".json"), ComparisonTable.class);
+                if (t.id == null) t.id = id;
+                tables.put(t.id, t);
+            } catch (IOException e) {
+                problems.add("Table " + id + ": " + e.getMessage());
+            }
+        }
+    }
+
+    private String[] index(String path) {
+        try {
+            String s = readOptional(path);
+            return s == null ? new String[0] : json.readValue(s, String[].class);
+        } catch (IOException e) {
+            problems.add(path + ": " + e.getMessage());
+            return new String[0];
         }
     }
 
@@ -143,6 +178,12 @@ public final class ContentRepository {
     public Optional<Topic> topic(String id) { return Optional.ofNullable(topicsById.get(id)); }
 
     public List<Topic> allTopics() { return List.copyOf(topicsById.values()); }
+
+    public List<Architecture> architectures() { return Collections.unmodifiableList(architectures); }
+
+    public List<ComparisonTable> tables() { return List.copyOf(tables.values()); }
+
+    public Optional<ComparisonTable> table(String id) { return Optional.ofNullable(tables.get(id)); }
 
     /** Content load problems (shown in the console so authors can fix broken files). */
     public List<String> problems() { return Collections.unmodifiableList(problems); }

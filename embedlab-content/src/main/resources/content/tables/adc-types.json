@@ -1,0 +1,14 @@
+{
+  "id": "adc-types",
+  "title": "ADC architectures",
+  "caption": "Typical ranges; one architecture rarely gives both the highest speed and the highest resolution.",
+  "topic": "adc-dac-principles",
+  "columns": ["Type", "Resolution", "Speed", "How it converts", "Cost / power", "Typical use"],
+  "rows": [
+    ["Flash (parallel)", "6–8 bit", "very fast (GS/s)", "2ⁿ − 1 comparators decide at once", "high", "oscilloscopes, radar"],
+    ["Successive approximation (SAR)", "8–18 bit", "kS/s to a few MS/s", "binary search, one bit per step, n steps", "low", "microcontroller ADCs (VMCU, MCP3008)"],
+    ["Sigma-delta (ΣΔ)", "16–24 bit", "S/s to kS/s (audio: ~200 kS/s)", "oversampling and digital filtering", "low", "audio, weighing scales, precision sensors"],
+    ["Dual-slope (integrating)", "12–20 bit", "very slow (a few conversions/s)", "charge for a fixed time, discharge and count", "low", "digital multimeters"],
+    ["Pipelined", "10–16 bit", "MS/s to GS/s", "several coarse stages in a pipeline", "medium–high", "video, communications"]
+  ]
+}

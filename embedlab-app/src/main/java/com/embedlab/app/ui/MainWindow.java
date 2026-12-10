@@ -386,6 +386,11 @@ public final class MainWindow {
 
     private double lastDivider = 0.74;
 
+    /** Hides the bottom dock (pages that do not use instruments need the height); Ctrl+J brings it back. */
+    public void hideDock() {
+        if (split.getItems().contains(dock.node())) toggleDock();
+    }
+
     private void toggleDock() {
         if (split.getItems().contains(dock.node())) {
             lastDivider = split.getDividerPositions()[0];

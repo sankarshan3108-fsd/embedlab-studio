@@ -1,0 +1,108 @@
+{
+  "id": "rv32i",
+  "name": "RV32I (RISC-V, 5-stage pipeline)",
+  "summary": "A 32-bit RISC-V core with the base integer instruction set (RV32I): 32 registers, fixed 32-bit instructions, load/store architecture and a classic five-stage pipeline (IF, ID, EX, MEM, WB) with forwarding. Memory-mapped GPIO, UART and a machine timer. EmbedLab models the pipeline's stalls and flushes cycle by cycle.",
+  "width": 900, "height": 460,
+  "blocks": [
+    {"id": "if", "label": "IF — fetch", "kind": "cpu", "x": 20, "y": 20, "w": 150, "h": 90,
+     "description": "Instruction fetch: reads the 32-bit instruction at PC from memory and computes PC + 4 for the next fetch. A new instruction enters the pipeline every cycle unless the pipeline stalls.",
+     "facts": ["Every instruction is 4 bytes", "Fetches PC + 4 speculatively (predict not-taken)"],
+     "registers": ["PC — program counter"], "topic": "pipelining"},
+    {"id": "id", "label": "ID — decode", "kind": "cpu", "x": 195, "y": 20, "w": 150, "h": 90,
+     "description": "Instruction decode: splits the instruction into opcode, rd, rs1, rs2 and the immediate, and reads rs1 and rs2 from the register file. The hazard unit checks here whether an operand is still being loaded.",
+     "facts": ["Formats R, I, S, B, U, J", "Two register reads per cycle"],
+     "registers": [], "topic": "instruction-sets"},
+    {"id": "ex", "label": "EX — execute", "kind": "cpu", "x": 370, "y": 20, "w": 150, "h": 90,
+     "description": "Execute: the ALU computes the result (add, shift, compare…) or the memory address (base + offset). Branches are decided here — if taken, the two younger instructions already fetched are flushed.",
+     "facts": ["Branch resolved in EX → 2-cycle penalty when taken", "Forwarding feeds EX from MEM/WB"],
+     "registers": [], "topic": "pipelining"},
+    {"id": "mem", "label": "MEM — memory", "kind": "cpu", "x": 545, "y": 20, "w": 150, "h": 90,
+     "description": "Memory access: loads read from and stores write to memory or memory-mapped I/O. Other instructions just pass through.",
+     "facts": ["lb/lh/lw/lbu/lhu, sb/sh/sw", "I/O registers are ordinary addresses (MMIO)"],
+     "registers": [], "topic": "memory-hierarchy"},
+    {"id": "wb", "label": "WB — write back", "kind": "cpu", "x": 720, "y": 20, "w": 160, "h": 90,
+     "description": "Write back: the result (from the ALU or from a load) is written into register rd. Writes to x0 are discarded — x0 is always 0.",
+     "facts": ["One register write per cycle", "x0 is hard-wired to 0"],
+     "registers": [], "topic": "pipelining"},
+
+    {"id": "pc", "label": "PC & next-PC logic", "kind": "cpu", "x": 20, "y": 130, "w": 150, "h": 60,
+     "description": "Selects the next PC: PC + 4 normally, the branch/jump target after a taken branch or jump, mtvec on a trap, mepc after mret.",
+     "facts": ["Execution starts at 0x00000000"], "registers": ["PC"], "topic": "rv32i-architecture"},
+    {"id": "regs", "label": "Register file x0–x31", "kind": "cpu", "x": 195, "y": 130, "w": 150, "h": 60,
+     "description": "32 general registers of 32 bits. ABI names: zero (x0), ra (x1), sp (x2), gp, tp, t0–t6 temporaries, s0–s11 saved, a0–a7 arguments/results. sp starts at the top of RAM (0x20000).",
+     "facts": ["x0 = 0 always", "a7 selects the ecall service"],
+     "registers": ["x0 zero", "x1 ra — return address", "x2 sp — stack pointer", "x5–x7, x28–x31 t0–t6", "x8–x9, x18–x27 s0–s11", "x10–x17 a0–a7"],
+     "topic": "rv32i-architecture"},
+    {"id": "hazard", "label": "Hazard & forwarding unit", "kind": "cpu", "x": 370, "y": 130, "w": 150, "h": 60,
+     "description": "Forwarding passes a result from MEM or WB straight to EX, so dependent ALU instructions need no wait. Only a load followed immediately by an instruction using the loaded register must stall one cycle (load-use hazard).",
+     "facts": ["Load-use: +1 stall cycle", "ALU → ALU dependency: 0 stalls (forwarded)"],
+     "registers": [], "topic": "pipelining"},
+    {"id": "csr", "label": "CSRs, traps & ecall", "kind": "cpu", "x": 720, "y": 130, "w": 160, "h": 60,
+     "description": "Machine-mode control and status registers handle interrupts and exceptions: on a trap the core saves PC in mepc, the reason in mcause and jumps to mtvec; mret returns. ecall asks the environment for a service (print, exit) chosen by a7.",
+     "facts": ["Interrupts: machine timer, UART receive", "ecall a7: 1 int, 4 string, 11 char, 34 hex, 10 exit"],
+     "registers": ["mstatus — MIE global enable", "mie / mip — enabled / pending interrupts", "mtvec — trap handler address", "mepc — return address", "mcause — trap reason (bit 31 = interrupt)", "mscratch — scratch", "mcycle, minstret — counters"],
+     "topic": "interrupt-system"},
+
+    {"id": "bus", "label": "Memory bus (32-bit, little-endian)", "kind": "bus", "x": 20, "y": 220, "w": 860, "h": 26,
+     "description": "One memory space for code, data and I/O (von Neumann). Instruction fetch (IF) and data access (MEM) share it; EmbedLab's model assumes separate instruction and data ports, so they never conflict.",
+     "facts": ["32-bit addresses", "Little-endian"], "registers": [], "topic": "memory-hierarchy"},
+
+    {"id": "ram", "label": "RAM 128 KB", "kind": "memory", "x": 20, "y": 275, "w": 250, "h": 70,
+     "description": "Code is placed from address 0, the .data section from 0x10000; the stack grows down from 0x20000.",
+     "facts": ["0x00000000 – 0x0001FFFF", ".text at 0, .data at 0x10000"], "registers": [], "topic": "memory-architecture"},
+    {"id": "gpio", "label": "GPIO (16 pins)", "kind": "peripheral", "x": 290, "y": 275, "w": 180, "h": 70,
+     "description": "Memory-mapped GPIO at 0x40000000: GPIO0–GPIO15 with direction, output, input, atomic set/clear/toggle and pull-ups.",
+     "facts": ["Base 0x40000000"],
+     "registers": ["+0x00 DIR", "+0x04 OUT", "+0x08 IN", "+0x0C SET", "+0x10 CLR", "+0x14 TOGGLE", "+0x18 PULLUP"], "topic": "gpio"},
+    {"id": "uart", "label": "UART", "kind": "peripheral", "x": 490, "y": 275, "w": 180, "h": 70,
+     "description": "Serial port (8N1) at 0x40001000 on the TX and RX pins; BAUDDIV is the number of clocks per bit. An RX interrupt can be enabled.",
+     "facts": ["Base 0x40001000", "baud = f_clk / BAUDDIV"],
+     "registers": ["+0x00 TX", "+0x04 RX", "+0x08 STATUS (b0 TX busy, b1 RX ready)", "+0x0C BAUDDIV", "+0x10 CTRL (b0 RX irq)"], "topic": "uart-serial"},
+    {"id": "timer", "label": "Machine timer", "kind": "peripheral", "x": 690, "y": 275, "w": 190, "h": 70,
+     "description": "64-bit mtime counts clock cycles; when mtime ≥ mtimecmp (unsigned) the machine timer interrupt becomes pending (mip.MTIP).",
+     "facts": ["Base 0x40002000"],
+     "registers": ["+0x00 mtime (lo, hi)", "+0x08 mtimecmp (lo, hi)"], "topic": "interrupt-system"},
+
+    {"id": "pins", "label": "GPIO0–GPIO15 · TX · RX", "kind": "io", "x": 290, "y": 390, "w": 380, "h": 44,
+     "description": "The board's I/O pins: 16 GPIO pins plus the UART's TX and RX.",
+     "facts": ["3.3 V I/O"], "registers": [], "topic": "gpio"}
+  ],
+  "links": [
+    {"from": "if", "to": "id", "bus": false}, {"from": "id", "to": "ex", "bus": false}, {"from": "ex", "to": "mem", "bus": false}, {"from": "mem", "to": "wb", "bus": false},
+    {"from": "pc", "to": "if", "bus": false}, {"from": "regs", "to": "id", "bus": false}, {"from": "hazard", "to": "ex", "bus": false}, {"from": "csr", "to": "wb", "bus": false},
+    {"from": "pc", "to": "bus", "label": "fetch"}, {"from": "mem", "to": "bus", "label": "load/store"},
+    {"from": "ram", "to": "bus"}, {"from": "gpio", "to": "bus"}, {"from": "uart", "to": "bus"}, {"from": "timer", "to": "bus"},
+    {"from": "gpio", "to": "pins", "bus": false}, {"from": "uart", "to": "pins", "bus": false}
+  ],
+  "flows": [
+    {"name": "add t0, t1, t2 through the pipeline", "code": "add t0, t1, t2",
+     "steps": [
+       {"stage": "IF", "blocks": ["pc", "if", "bus", "ram"], "text": "Cycle 1: the word at PC is fetched (0x007302B3) and PC becomes PC + 4."},
+       {"stage": "ID", "blocks": ["id", "regs"], "text": "Cycle 2: R-type, funct = add; rs1 = t1 (x6), rs2 = t2 (x7) are read, rd = t0 (x5). Meanwhile the next instruction is being fetched."},
+       {"stage": "EX", "blocks": ["ex", "hazard"], "text": "Cycle 3: the ALU adds. If t1 or t2 was written by the previous instruction, the forwarding unit supplies the new value."},
+       {"stage": "MEM", "blocks": ["mem"], "text": "Cycle 4: nothing to do for an ALU instruction — the result passes through."},
+       {"stage": "WB", "blocks": ["wb", "regs"], "text": "Cycle 5: t0 is written. Latency is 5 cycles, but because a new instruction starts every cycle the throughput is 1 instruction per cycle (CPI = 1)."}
+     ]},
+    {"name": "Load-use hazard: lw then add", "code": "lw t0, 0(a0)\nadd t1, t0, t2",
+     "steps": [
+       {"stage": "lw EX", "blocks": ["ex"], "text": "lw computes the address a0 + 0 in EX while add is being decoded."},
+       {"stage": "Detect", "blocks": ["id", "hazard"], "text": "The hazard unit sees that add needs t0, which lw only has after MEM. Forwarding cannot go back in time."},
+       {"stage": "Stall", "blocks": ["hazard", "if", "id"], "text": "IF and ID hold their instructions for one cycle and a bubble (no-op) is sent into EX: +1 cycle."},
+       {"stage": "lw MEM", "blocks": ["mem", "bus", "ram"], "text": "lw reads the word from memory."},
+       {"stage": "Forward", "blocks": ["mem", "hazard", "ex"], "text": "The loaded value is forwarded from MEM/WB into add's EX stage. Scheduling an independent instruction between lw and add would hide the stall."}
+     ]},
+    {"name": "Taken branch: beq flushes two instructions", "code": "beq t0, zero, done",
+     "steps": [
+       {"stage": "Fetch on", "blocks": ["if", "id", "pc"], "text": "While beq moves to EX, the next two sequential instructions are already in IF and ID (the pipeline assumes not taken)."},
+       {"stage": "Resolve", "blocks": ["ex", "pc"], "text": "In EX the ALU compares t0 with zero. Taken: the target address becomes the next PC."},
+       {"stage": "Flush", "blocks": ["if", "id"], "text": "The two wrongly fetched instructions are turned into bubbles: +2 cycles. Loops therefore cost 2 extra cycles per taken backward branch."},
+       {"stage": "Refetch", "blocks": ["pc", "if", "bus", "ram"], "text": "Fetching restarts at the branch target."}
+     ]},
+    {"name": "Memory-mapped I/O: sw to GPIO OUT", "code": "li t0, 0x40000000\nsw t1, 4(t0)",
+     "steps": [
+       {"stage": "Address", "blocks": ["ex", "regs"], "text": "EX computes t0 + 4 = 0x40000004 — the GPIO OUT register."},
+       {"stage": "Store", "blocks": ["mem", "bus", "gpio"], "text": "MEM puts the address and t1 on the bus. The address decoder selects the GPIO block instead of RAM."},
+       {"stage": "Pins", "blocks": ["gpio", "pins"], "text": "The output latch changes and every pin configured as output (DIR bit = 1) follows. No special I/O instructions are needed — I/O is just memory."}
+     ]}
+  ]
+}

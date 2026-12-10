@@ -1,0 +1,14 @@
+{
+  "id": "scheduling-policies",
+  "title": "Scheduling approaches for embedded software",
+  "caption": "U = Σ Cᵢ / Tᵢ (execution time / period). Tests assume independent periodic tasks with deadline = period.",
+  "topic": "rt-scheduling",
+  "columns": ["Approach", "Priorities", "Preemptive", "Schedulability test", "Strengths", "Weaknesses"],
+  "rows": [
+    ["Super-loop (round robin)", "none", "no", "one pass of the loop ≤ shortest deadline", "simple, no OS", "one slow task delays all others"],
+    ["Super-loop + interrupts", "ISRs above the loop", "ISRs only", "ISR time + loop time analysis", "fast response to events", "shared data needs care (volatile, critical sections)"],
+    ["Cooperative scheduler", "optional", "no — tasks yield", "longest task ≤ shortest deadline", "little locking between tasks", "a task that never yields blocks everything"],
+    ["Rate-monotonic (RM)", "fixed: shorter period = higher priority", "yes", "U ≤ n(2^(1/n) − 1) is sufficient; exact: response-time analysis", "predictable, standard in RTOSes", "may leave capacity unused (bound → 69 %)"],
+    ["Earliest deadline first (EDF)", "dynamic: nearest deadline first", "yes", "U ≤ 1 (exact)", "can use 100 % of the CPU", "behaviour under overload hard to predict"]
+  ]
+}

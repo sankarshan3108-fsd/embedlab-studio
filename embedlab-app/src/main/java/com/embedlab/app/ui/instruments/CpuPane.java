@@ -161,7 +161,7 @@ public final class CpuPane extends BorderPane {
         g.setFill(Color.web(Theme.bg()));
         g.fillRect(0, 0, w, h);
         g.setFont(Font.font(11));
-        Color fg = Color.web(Theme.fg()), muted = Color.web(Theme.muted()), grid = Color.web(Theme.grid());
+        Color muted = Color.web(Theme.muted());
         if (rv == null) {
             g.setFill(muted);
             g.setTextAlign(TextAlignment.CENTER);
@@ -172,54 +172,8 @@ public final class CpuPane extends BorderPane {
             return;
         }
         List<Rv32Machine.PipeRecord> all = rv.pipelineHistory();
-        int rowH = 16, top = 20, left = 170;
-        int rows = Math.max(1, Math.min(all.size(), (int) ((h - top - 4) / rowH)));
-        List<Rv32Machine.PipeRecord> recs = all.subList(all.size() - rows, all.size());
-        if (recs.isEmpty()) return;
-        long c0 = recs.get(0).fetchCycle();
-        int cellW = 30;
-        int cols = (int) Math.max(1, (w - left - 4) / cellW);
-        g.setFill(muted);
-        g.setTextBaseline(VPos.CENTER);
-        g.fillText("Instruction", 4, 10);
-        for (int c = 0; c < cols; c++) g.fillText("c" + (c0 + c), left + c * cellW + 2, 10);
-        for (int i = 0; i < recs.size(); i++) {
-            Rv32Machine.PipeRecord r = recs.get(i);
-            double y = top + i * rowH;
-            g.setFill(r.flushed() ? muted : fg);
-            String t = r.text().length() > 24 ? r.text().substring(0, 23) + "…" : r.text();
-            g.fillText(t, 4, y + rowH / 2.0);
-            long start = r.fetchCycle() - c0;
-            List<String> stages = new ArrayList<>();
-            if (r.flushed()) { stages.add("IF"); stages.add("✕"); }
-            else {
-                stages.add("IF");
-                stages.add("ID");
-                for (int k = 0; k < r.stalls(); k++) stages.add("stall");
-                stages.add("EX");
-                stages.add("MEM");
-                stages.add("WB");
-            }
-            for (int k = 0; k < stages.size(); k++) {
-                long col = start + k;
-                if (col < 0 || col >= cols) continue;
-                double x = left + col * cellW;
-                String st = stages.get(k);
-                Color c = switch (st) {
-                    case "IF" -> Color.web("#0969DA"); case "ID" -> Color.web("#8250DF"); case "EX" -> Color.web("#1A7F37");
-                    case "MEM" -> Color.web("#BC4C00"); case "WB" -> Color.web("#0E7490"); default -> Color.web("#CF222E");
-                };
-                g.setFill(c.deriveColor(0, 1, 1, r.flushed() ? 0.35 : 0.85));
-                g.fillRect(x + 1, y + 1, cellW - 2, rowH - 2);
-                g.setFill(Color.WHITE);
-                g.setFont(Font.font(9));
-                g.fillText(st.equals("stall") ? "—" : st, x + 4, y + rowH / 2.0);
-                g.setFont(Font.font(11));
-            }
-            g.setStroke(grid);
-            g.strokeLine(left, y + rowH, w, y + rowH);
-        }
-        g.setFill(muted);
-        g.fillText("— = load-use stall   ✕ = fetched but flushed (taken branch/jump)", 4, h - 8);
+        if (all.isEmpty()) return;
+        int rows = Math.max(1, Math.min(all.size(), (int) ((h - PipelineDiagram.TOP - 18) / PipelineDiagram.ROW_H)));
+        PipelineDiagram.draw(g, w, h, all.subList(all.size() - rows, all.size()));
     }
 }

@@ -242,6 +242,11 @@ Cross TX and RX between devices and connect the grounds. A 5 V device's TX into 
 2. TX ↔ RX crossed, grounds connected?
 3. Is the logic analyzer's UART decoder showing the expected bytes on TX?
 
+## Comparison of serial interfaces
+
+<!-- table:serial-buses -->
+
+
 <!-- topic -->
 ```json
 {

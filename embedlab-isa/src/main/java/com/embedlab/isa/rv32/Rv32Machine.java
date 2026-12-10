@@ -37,6 +37,8 @@ public final class Rv32Machine implements Machine {
     private int pc;
     private long cycles;
     private boolean filled;
+    /** Pipeline-fill cycles already charged: fetch cycle of an instruction = cycles before it − this. */
+    private long fetchShift;
     private int lastLoadRd = -1;
     private final ArrayDeque<PipeRecord> history = new ArrayDeque<>();
     private int gpioDir, gpioOut, gpioPull, gpioIn;
@@ -95,6 +97,7 @@ public final class Rv32Machine implements Machine {
         pc = (int) entry;
         cycles = 0;
         filled = false;
+        fetchShift = 0;
         lastLoadRd = -1;
         synchronized (history) { history.clear(); }
         gpioDir = gpioOut = gpioPull = 0;
@@ -310,7 +313,7 @@ public final class Rv32Machine implements Machine {
 
     private void record(long at, String text, int stalls, boolean flushed, String note) {
         synchronized (history) {
-            history.add(new PipeRecord(at & 0xFFFFFFFFL, text, cycles, stalls, flushed, note));
+            history.add(new PipeRecord(at & 0xFFFFFFFFL, text, cycles - fetchShift, stalls, flushed, note));
             while (history.size() > 40) history.poll();
         }
     }
@@ -424,13 +427,14 @@ public final class Rv32Machine implements Machine {
             for (int k = 1; k <= 2; k++) {
                 long fa = at + 4L * k;
                 String t = inRam(fa, 4) ? Rv32Isa.disassemble(load32Quiet(fa), fa) : "?";
-                synchronized (history) { history.add(new PipeRecord(fa, t, cycles + stall + k, 0, true, "flushed")); }
+                synchronized (history) { history.add(new PipeRecord(fa, t, cycles - fetchShift + stall + k, 0, true, "flushed")); }
             }
             synchronized (history) { while (history.size() > 40) history.poll(); }
         }
         lastLoadRd = op == 0x03 ? rd : -1;
         cycles += cost;
         stats.cpuCycles += cost;
+        if (filled) fetchShift = 4;
         if (fault == null) pc = next;
         return stop;
     }

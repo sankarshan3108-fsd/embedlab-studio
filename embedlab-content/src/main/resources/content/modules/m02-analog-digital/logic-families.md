@@ -31,3 +31,7 @@ For 74LS: NM_H = 2.7 − 2.0 = **0.7 V** and NM_L = 0.8 − 0.5 = **0.3 V**.
 * **3.3 V → 5 V TTL input:** 2.9 V ≥ 2.0 V, so it works directly.
 * **3.3 V → 5 V CMOS (74HC) input:** 2.9 V < 3.5 V, so it is *not* guaranteed — use a level shifter (74HCT, BSS138).
 * **5 V → 3.3 V input:** usually exceeds the absolute maximum (VDD + 0.3 V) — use a divider or level shifter unless the pin is 5 V-tolerant.
+
+## Logic families compared
+
+<!-- table:logic-families -->

@@ -76,6 +76,11 @@ The 8051 instead has **separate spaces**: CODE (64 KB, read with `MOVC`), intern
 
 Peripheral registers have addresses. Writing `0x20` to the address of GPIOA_SET turns PA5 on — there are no special I/O instructions. In C you access them through `volatile` pointers; the Registers dock shows every register live.
 
+## Memory technologies compared
+
+<!-- table:memory-types -->
+
+
 <!-- topic -->
 ```json
 {

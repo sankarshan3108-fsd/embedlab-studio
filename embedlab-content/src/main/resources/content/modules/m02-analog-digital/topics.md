@@ -245,6 +245,11 @@ Without a DAC, **PWM + RC filter** works: a square wave of duty cycle D averages
 - **Supply noise** — decouple AVDD and keep digital switching away from analog tracks.
 - **Offset and gain errors** — calibrate with two known inputs.
 
+## ADC architectures compared
+
+<!-- table:adc-types -->
+
+
 <!-- topic -->
 ```json
 {

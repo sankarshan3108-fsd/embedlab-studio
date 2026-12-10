@@ -1,0 +1,26 @@
+{
+  "id": "platforms",
+  "title": "The three EmbedLab boards: 8051 vs RV32I vs VMCU",
+  "caption": "Values are those of the simulated boards; the 8051 column also matches the original Intel 8051.",
+  "topic": "instruction-sets",
+  "columns": ["Property", "8051", "RV32I", "VMCU"],
+  "rows": [
+    ["Data word", "8 bit", "32 bit", "32 bit"],
+    ["Instruction set style", "CISC, accumulator based", "RISC, load/store", "programmed in C (core not exposed)"],
+    ["Instruction length", "1–3 bytes", "always 4 bytes", "—"],
+    ["General registers", "8 (R0–R7) × 4 banks + A, B", "32 (x0 = 0)", "—"],
+    ["Memory organisation", "Harvard: separate code and data", "von Neumann: one space for code, data, I/O", "von Neumann: flash, SRAM, peripherals in one map"],
+    ["Program memory", "64 KB space (4 KB on chip originally)", "128 KB RAM shared with data", "256 KB flash"],
+    ["Data memory", "128 B + 128 B internal, 64 KB external", "same 128 KB RAM", "64 KB SRAM"],
+    ["I/O access", "SFRs (direct addresses 80H–FFH)", "memory-mapped (0x40000000)", "memory-mapped (0x40000000)"],
+    ["Pipeline", "none", "5 stages (IF ID EX MEM WB)", "— (cycle-cost model)"],
+    ["Timing model in EmbedLab", "cycle-exact, 12 clocks per machine cycle", "1 cycle per instruction + stalls + flushes", "approximate: documented cost per C statement"],
+    ["Default clock", "11.0592 MHz", "50 MHz", "16 MHz"],
+    ["I/O pins", "32 (P0–P3)", "16 GPIO + TX, RX", "48 (PA, PB, PC)"],
+    ["Interrupts", "5 sources, 2 priority levels", "machine timer, UART RX (via mtvec)", "17 IRQs, 16 priority levels, nesting"],
+    ["Timers", "2 × 16-bit", "64-bit mtime / mtimecmp", "4 × 16-bit with PWM and capture"],
+    ["Serial", "1 UART", "1 UART", "2 UARTs, SPI, I2C, CAN"],
+    ["Analog", "none", "none", "12-bit ADC (8 channels), 10-bit DAC"],
+    ["Programmed in", "8051 assembly", "RISC-V assembly", "Embedded C"]
+  ]
+}

@@ -21,7 +21,7 @@ public final class Extensions {
     public static void themeChanged() { THEME_LISTENERS.forEach(Runnable::run); }
 
     public static View architectureView(AppContext ctx, MainWindow w) {
-        return new PlaceholderView("Architecture Explorer", "Platform block diagrams and comparison tables.");
+        return new com.embedlab.app.ui.explorer.ArchitectureView(ctx, w);
     }
 
     public static View assessmentsView(AppContext ctx, MainWindow w) {

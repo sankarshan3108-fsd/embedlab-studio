@@ -21,26 +21,26 @@
     {"name": "LED series resistor", "expr": "R = (Vsupply − Vf) / If", "note": ""},
     {"name": "Power", "expr": "P = V × I = I²R = V²/R", "note": ""},
     {"name": "RC time constant", "expr": "τ = R × C", "note": "63 % after τ, ≈ 99 % after 5τ"},
-    {"name": "ADC result", "expr": "N = Vin / Vref × (2ⁿ − 1)", "note": ""},
+    {"name": "ADC result", "expr": "N = ⌊Vin / Vref × 2ⁿ⌋", "note": "clamped to 0 … 2ⁿ − 1"},
     {"name": "Timer period", "expr": "T = (PSC + 1)(ARR + 1) / fclk", "note": "VMCU timers"},
     {"name": "8051 Timer reload (mode 2 baud)", "expr": "TH1 = 256 − fosc / (384 × baud)", "note": "SMOD = 0"},
-    {"name": "UART divider", "expr": "BRR = fclk / baud", "note": "VMCU"},
+    {"name": "UART divisor (VMCU)", "expr": "BAUD = fclk / (16 × baud) − 1", "note": "16 MHz, 9600 baud → 103"},
     {"name": "CPU time", "expr": "t = instructions × CPI / f", "note": ""},
     {"name": "RM bound", "expr": "U ≤ n(2^(1/n) − 1)", "note": ""}
   ],
   "workedExample": {
     "problem": "A 12-bit ADC with Vref = 3.3 V reads 1861. What is the input voltage?",
-    "solution": "Vin = N / 4095 × 3.3 V = 1861 / 4095 × 3.3 V = **1.50 V**."
+    "solution": "Vin ≈ N × Vref / 2ⁿ = 1861 × 3.3 V / 4096 = **1.50 V** (the true input lies within one LSB = 0.81 mV above this)."
   },
   "quiz": [
     {"q": "LED: 3.3 V supply, Vf = 2.0 V, If = 10 mA. R = ?", "options": ["130 Ω", "330 Ω", "200 Ω", "13 Ω"], "answer": 0, "explain": "(3.3 − 2.0) / 0.01 = 130 Ω."},
     {"q": "τ for 10 kΩ and 100 µF is…", "options": ["1 ms", "0.1 s", "1 s", "10 s"], "answer": 2, "explain": "10⁴ × 10⁻⁴ = 1 s."},
-    {"q": "A 10-bit ADC (Vref 5 V) has a resolution of about…", "options": ["4.9 mV", "1.2 mV", "19.5 mV", "0.5 V"], "answer": 0, "explain": "5 / 1023."},
+    {"q": "A 10-bit ADC (Vref 5 V) has a resolution of about…", "options": ["4.9 mV", "1.2 mV", "19.5 mV", "0.5 V"], "answer": 0, "explain": "5 V / 1024 = 4.88 mV."},
     {"q": "1 million instructions, CPI 1.5, 50 MHz: time = ?", "options": ["20 ms", "30 ms", "15 ms", "75 ms"], "answer": 1, "explain": "1e6 × 1.5 / 50e6."},
     {"q": "Power in a 100 Ω resistor carrying 50 mA is…", "options": ["0.25 W", "5 W", "2.5 W", "0.05 W"], "answer": 0, "explain": "I²R = 0.0025 × 100."}
   ],
   "viva": [
-    {"q": "Why is (2ⁿ − 1) used instead of 2ⁿ in the ADC formula?", "a": "With this convention the full-scale code 2ⁿ − 1 corresponds to Vref; some datasheets use 2ⁿ (code 2ⁿ would be Vref, never reached). Both are within one LSB — state the convention you use."},
+    {"q": "Why can an ADC never output the code 2ⁿ?", "a": "The input range 0 … Vref is split into 2ⁿ steps numbered 0 … 2ⁿ − 1; inputs at or above Vref − 1 LSB all give the top code 2ⁿ − 1. Some textbooks divide by (2ⁿ − 1) instead — the difference is below one LSB, but state the convention you use. EmbedLab uses Vref / 2ⁿ like most datasheets."},
     {"q": "What is the 8051's machine cycle at 12 MHz?", "a": "12 clock periods = 1 µs."}
   ]
 }
@@ -62,7 +62,7 @@
 | Quantity | Formula |
 |---|---|
 | Nyquist | fs > 2 fmax |
-| ADC step | LSB = Vref / (2ⁿ − 1) |
+| ADC step and code | LSB = Vref / 2ⁿ ; code = ⌊Vin / LSB⌋ |
 | Quantisation SNR | ≈ 6.02 n + 1.76 dB |
 | Noise margins | NMH = VOH − VIH, NML = VIL − VOL |
 | Max clock | fmax = 1 / (tpd,max + tsetup) |
@@ -73,7 +73,7 @@
 |---|---|
 | Timer period (VMCU) | T = (PSC+1)(ARR+1) / fclk |
 | PWM duty | D = CCR / (ARR+1) |
-| UART divider | BRR = fclk / baud ; byte time = 10 / baud |
+| UART divisor (VMCU) | BAUD = fclk / (16 · baud) − 1 ; byte time (8N1) = 10 / baud |
 | 8051 machine cycle | 12 / fosc |
 | 8051 timer mode 1 delay | (65536 − TH:TL) · 12 / fosc |
 | 8051 baud (T1 mode 2) | TH1 = 256 − (2^SMOD · fosc) / (384 · baud) |
@@ -124,7 +124,7 @@
   ],
   "viva": [
     {"q": "What happens if an ISR on the 8051 modifies A without saving it?", "a": "The interrupted code finds a changed accumulator — random, hard-to-reproduce errors. PUSH ACC / PUSH PSW at the start and POP in reverse order before RETI."},
-    {"q": "Why is integer division a common pitfall?", "a": "In C, 3/4 is 0. Multiply first or use floating point: (x * 100) / 4095 instead of x / 4095 * 100."}
+    {"q": "Why is integer division a common pitfall?", "a": "In C, 3/4 is 0. Multiply first or use floating point: (x * 100) / 4096 instead of x / 4096 * 100."}
   ]
 }
 ```
@@ -146,7 +146,7 @@
 | ISR-shared variable not `volatile` | `volatile` on every ISR-shared variable |
 | `=` instead of `==` | write `if (5 == x)` or read warnings |
 | overflow (`uint8_t` counter to 300) | choose the type from the range |
-| integer division `x / 4095 * 100` = 0 | multiply first |
+| integer division `x / 4096 * 100` = 0 | multiply first |
 | `delay()` everywhere | `millis()`-based non-blocking timing |
 | interrupt flag not cleared | clear it in the ISR |
 | long ISR (printing, delays) | set a flag, do the work in the loop |

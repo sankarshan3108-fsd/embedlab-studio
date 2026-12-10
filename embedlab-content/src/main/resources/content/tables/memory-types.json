@@ -1,0 +1,17 @@
+{
+  "id": "memory-types",
+  "title": "Memory technologies",
+  "caption": "Typical characteristics; endurance is the number of erase/write cycles a cell survives.",
+  "topic": "memory-architecture",
+  "columns": ["Type", "Volatile", "Read", "Write", "Endurance", "Cell", "Typical use"],
+  "rows": [
+    ["SRAM", "yes", "very fast (ns)", "fast, any byte", "unlimited", "6 transistors", "MCU RAM, caches, registers"],
+    ["DRAM", "yes (needs refresh)", "fast", "fast", "unlimited", "1 transistor + 1 capacitor", "PC and phone main memory"],
+    ["Mask ROM", "no", "fast", "only at manufacture", "—", "1 transistor", "fixed code in high-volume chips"],
+    ["EPROM (UV-erasable)", "no", "fast", "with a programmer; erase with UV light", "~100", "floating-gate transistor", "older 8051 variants (87C51)"],
+    ["EEPROM", "no", "fast", "slow (ms), byte by byte", "~10⁵ – 10⁶", "floating gate", "settings, calibration (24C02)"],
+    ["NOR flash", "no", "fast, random access (execute in place)", "slow; erase in sectors", "~10⁴ – 10⁵", "floating gate", "MCU program memory"],
+    ["NAND flash", "no", "page by page", "fast pages; erase in blocks", "~10³ – 10⁵", "floating gate, very dense", "SD cards, SSDs, USB sticks"],
+    ["FRAM", "no", "fast", "fast, byte by byte", "~10¹⁴", "ferroelectric capacitor", "data loggers with frequent writes"]
+  ]
+}

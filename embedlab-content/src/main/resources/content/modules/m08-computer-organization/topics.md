@@ -70,6 +70,11 @@ Modern chips blur the line (x86 decodes CISC instructions into RISC-like micro-o
 
 More modes make programs shorter but decoding harder; RV32I keeps one memory mode (base + 12-bit offset) and builds everything else from it.
 
+## The three EmbedLab boards compared
+
+<!-- table:platforms -->
+
+
 <!-- topic -->
 ```json
 {

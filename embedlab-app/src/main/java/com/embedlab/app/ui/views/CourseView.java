@@ -109,7 +109,7 @@ public final class CourseView implements View {
             }));
         } else if (item instanceof Topic t) {
             CourseModule m = ctx.content().module(t.moduleId).orElseThrow();
-            web.getEngine().loadContent(TopicHtml.topic(m, t));
+            web.getEngine().loadContent(TopicHtml.topic(m, t, ctx.content()::table));
             ctx.progress().visited(t.id, t.title);
             tree.refresh();
         }

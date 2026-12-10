@@ -1,7 +1,13 @@
 package com.embedlab.app.ui.content;
 
+import com.embedlab.content.ComparisonTable;
 import com.embedlab.content.CourseModule;
 import com.embedlab.content.Topic;
+
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static com.embedlab.app.ui.content.MarkdownHtml.escape;
 import static com.embedlab.app.ui.content.MarkdownHtml.render;
@@ -14,7 +20,10 @@ import static com.embedlab.app.ui.content.MarkdownHtml.render;
 public final class TopicHtml {
     private TopicHtml() {}
 
-    public static String topic(CourseModule module, Topic t) {
+    public static String topic(CourseModule module, Topic t) { return topic(module, t, id -> Optional.empty()); }
+
+    /** @param tables resolves {@code <!-- table:id -->} markers in the body to comparison tables */
+    public static String topic(CourseModule module, Topic t, Function<String, Optional<ComparisonTable>> tables) {
         StringBuilder b = new StringBuilder();
         b.append("<div class='summary'>Module ").append(module.number).append(" · ").append(escape(module.title)).append("</div>");
         b.append("<h1>").append(escape(t.title)).append("</h1>");
@@ -26,7 +35,7 @@ public final class TopicHtml {
             b.append("</ul></div>");
         }
 
-        b.append(render(t.body));
+        b.append(withTables(render(t.body), tables));
 
         for (Topic.Diagram d : t.diagrams) {
             b.append("<div class='diagram'>");
@@ -107,6 +116,48 @@ public final class TopicHtml {
         b.append("<p style='margin-top:30px'><button class='btn secondary' onclick='app.markDone()'>Mark topic as completed</button></p>");
         return MarkdownHtml.page(b.toString());
     }
+
+    private static final Pattern TABLE_MARK = Pattern.compile("<!--\\s*table:([a-z0-9-]+)\\s*-->");
+
+    static String withTables(String html, Function<String, Optional<ComparisonTable>> tables) {
+        Matcher m = TABLE_MARK.matcher(html);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            String id = m.group(1);
+            String rep = tables.apply(id).map(TopicHtml::table).orElse("<p class='summary'>(table " + escape(id) + " not found)</p>");
+            m.appendReplacement(out, Matcher.quoteReplacement(rep));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    private static int tableSeq;
+
+    /** A comparison table; clicking a heading sorts by that column (numbers numerically). */
+    public static String table(ComparisonTable t) {
+        String tid = "cmp" + (++tableSeq);
+        StringBuilder b = new StringBuilder("<div class='cmp'><table class='sortable' id='").append(tid).append("'><caption>")
+                .append(escape(t.title)).append("</caption><thead><tr>");
+        for (int c = 0; c < t.columns.size(); c++)
+            b.append("<th onclick=\"sortTable('").append(tid).append("',").append(c).append(")\" title='Click to sort'>")
+                    .append(escape(t.columns.get(c))).append(" <span class='arrow'>⇅</span></th>");
+        b.append("</tr></thead><tbody>");
+        for (var row : t.rows) {
+            b.append("<tr>");
+            for (String cell : row) b.append("<td>").append(escape(cell)).append("</td>");
+            b.append("</tr>");
+        }
+        b.append("</tbody></table>");
+        if (!t.caption.isBlank()) b.append("<div class='caption'>").append(escape(t.caption)).append("</div>");
+        b.append("</div>").append(SORT_JS);
+        return b.toString();
+    }
+
+    private static final String SORT_JS = "<script>if(!window.sortTable){window.sortTable=function(id,c){var t=document.getElementById(id);"
+            + "var tb=t.tBodies[0];var rows=Array.prototype.slice.call(tb.rows);var asc=t.getAttribute('data-col')!=String(c)||t.getAttribute('data-dir')!='asc';"
+            + "function key(r){var s=r.cells[c]?r.cells[c].innerText:'';var n=parseFloat(s.replace(',','.'));return isNaN(n)?s.toLowerCase():n;}"
+            + "rows.sort(function(a,b){var x=key(a),y=key(b);if(typeof x!==typeof y){x=String(x);y=String(y);}return (x<y?-1:x>y?1:0)*(asc?1:-1);});"
+            + "rows.forEach(function(r){tb.appendChild(r);});t.setAttribute('data-col',c);t.setAttribute('data-dir',asc?'asc':'desc');};}</script>";
 
     private static String describeTryIt(Topic.TryIt t) {
         int parts = t.components.size();

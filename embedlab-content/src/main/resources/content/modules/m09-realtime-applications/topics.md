@@ -72,6 +72,11 @@ EDF picks, at every moment, the ready task whose absolute deadline is nearest. P
 
 The **RTOS visualizer** (Tools) lets you enter tasks, choose RM or EDF and see the Gantt chart, utilisation and missed deadlines.
 
+## Scheduling approaches compared
+
+<!-- table:scheduling-policies -->
+
+
 <!-- topic -->
 ```json
 {

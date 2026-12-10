@@ -55,6 +55,8 @@ public final class MarkdownHtml {
                 + "pre.formula,pre:has(code.language-formula){border-left:4px solid " + accent + ";font-size:1.0em}"
                 + "table{border-collapse:collapse;margin:10px 0}th,td{border:1px solid " + border + ";padding:5px 10px;text-align:left}"
                 + "th{background:" + codeBg + "}"
+                + "caption{font-weight:bold;text-align:left;padding:4px 0}.cmp{overflow-x:auto;margin:12px 0}"
+                + "table.sortable th{cursor:pointer;white-space:nowrap}table.sortable th:hover{color:" + accent + "}.arrow{color:" + muted + ";font-size:.8em}"
                 + ".summary{color:" + muted + ";font-size:1.1em;margin-bottom:10px}"
                 + ".box{border:1px solid " + border + ";border-radius:10px;padding:10px 16px;margin:14px 0}"
                 + ".box h3{margin-top:4px}"

@@ -192,7 +192,7 @@ Every instrument has **Add to Graphs**. On the Graphs tab edit titles, axis labe
 | Result | the answer to the aim with numbers |
 | Viva notes | your answers to likely questions |
 
-The **Record** tab builds all of this; you can reorder, disable or add sections and export a PDF with a header (name, roll number, course) from Settings. The practical number is typed by you — EmbedLab never assigns numbers to practicals.
+The **Record** tab builds all of this; you can reorder, disable or add sections and export a PDF with a header (name, register number, department, course) from Settings. The practical number is typed by you — EmbedLab never assigns numbers to practicals.
 
 ## Good habits
 

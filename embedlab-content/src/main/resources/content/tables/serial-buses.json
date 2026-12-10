@@ -1,0 +1,21 @@
+{
+  "id": "serial-buses",
+  "title": "Serial interfaces: UART vs SPI vs I2C vs CAN",
+  "caption": "Typical values; real limits depend on the parts, cable length and bus capacitance.",
+  "topic": "uart-serial",
+  "columns": ["Property", "UART", "SPI", "I2C", "CAN"],
+  "rows": [
+    ["Signal wires (+ GND)", "2 (TX, RX)", "3 + one CS per slave", "2 (SCL, SDA)", "2 (CANH, CANL) via a transceiver"],
+    ["Clock", "none — asynchronous, agreed baud rate", "SCK from the master", "SCL from the master", "none — receivers resynchronise on edges"],
+    ["Duplex", "full", "full", "half", "half"],
+    ["Topology", "point to point", "one master, several slaves", "multi-master bus, up to 112 usable 7-bit addresses", "multi-master bus"],
+    ["Addressing", "none", "chip-select line", "7-bit address at the start of each transfer", "11-bit message identifier (also the priority)"],
+    ["Typical speed", "9.6–115.2 kbit/s", "1–50 Mbit/s", "100 or 400 kbit/s", "125 kbit/s – 1 Mbit/s"],
+    ["Distance", "short at logic levels; RS-485 up to ~1 km", "on the board", "on the board (bus capacitance ≤ 400 pF)", "~40 m at 1 Mbit/s, longer at lower rates"],
+    ["Output type", "push-pull", "push-pull", "open-drain + pull-up resistors", "differential, dominant / recessive"],
+    ["Acknowledge", "none", "none", "ACK bit after every byte", "ACK slot driven by every receiver"],
+    ["Error detection", "optional parity, framing", "none", "ACK / NACK only", "CRC-15, bit stuffing, form and ACK checks"],
+    ["Typical use", "debug console, GPS, Bluetooth modules", "displays, SD cards, ADCs, flash", "sensors, RTC, EEPROM, port expanders", "vehicles, industrial networks"],
+    ["EmbedLab VMCU pins", "UART0 PA9/PA10, UART1 PB6/PB7", "SCK PB13, MISO PB14, MOSI PB15", "SCL PB8, SDA PB9", "TX PA12, RX PA11"]
+  ]
+}

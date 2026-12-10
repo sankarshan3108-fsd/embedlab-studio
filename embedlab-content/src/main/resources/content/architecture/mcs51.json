@@ -1,0 +1,105 @@
+{
+  "id": "mcs51",
+  "name": "8051 (MCS-51)",
+  "summary": "The classic 8-bit CISC microcontroller (Intel, 1980): an accumulator-based CPU, separate code and data memories (Harvard), 4 I/O ports, two timers, a serial port and five interrupt sources. EmbedLab simulates it cycle-exactly: one machine cycle = 12 oscillator clocks.",
+  "width": 900, "height": 420,
+  "blocks": [
+    {"id": "osc", "label": "Oscillator & timing", "kind": "clock", "x": 20, "y": 20, "w": 140, "h": 100,
+     "description": "A crystal (often 11.0592 MHz or 12 MHz) clocks the chip. The timing unit divides it so that one machine cycle takes 12 oscillator periods: 1 µs at 12 MHz.",
+     "facts": ["Machine cycle = 12 / f_osc", "11.0592 MHz gives exact standard baud rates", "Most instructions take 1 or 2 machine cycles, MUL/DIV take 4"],
+     "registers": ["PCON — SMOD (baud doubler), idle / power-down bits"],
+     "topic": "mcs51-architecture"},
+    {"id": "alu", "label": "CPU: ALU, ACC, B, PSW", "kind": "cpu", "x": 180, "y": 20, "w": 220, "h": 100,
+     "description": "The 8-bit ALU works mainly through the accumulator A: most arithmetic and logic results land in A. B is used by MUL and DIV. PSW holds the flags (carry CY, auxiliary carry AC, overflow OV, parity P) and selects the register bank (RS1, RS0). The 8051 also has a Boolean processor for single-bit operations using the carry as 'bit accumulator'.",
+     "facts": ["8-bit data path", "Bit-addressable instructions (SETB, CLR, JB, ANL C,bit …)", "255 opcodes, 1–3 bytes long"],
+     "registers": ["A (ACC) — accumulator", "B — MUL/DIV helper", "PSW — CY AC F0 RS1 RS0 OV P", "R0–R7 — registers of the selected bank"],
+     "topic": "mcs51-architecture"},
+    {"id": "pc", "label": "PC, DPTR, SP", "kind": "cpu", "x": 420, "y": 20, "w": 140, "h": 100,
+     "description": "The 16-bit program counter addresses code memory. DPTR (DPH:DPL) is a 16-bit pointer for MOVC (tables in code memory) and MOVX (external RAM). SP is the 8-bit stack pointer: the stack lives in internal RAM and grows upwards.",
+     "facts": ["PC resets to 0000H", "SP resets to 07H — move it (e.g. MOV SP,#5FH) before using banks 1–3", "Interrupt vectors at 0003H, 000BH, 0013H, 001BH, 0023H"],
+     "registers": ["PC — program counter (16-bit)", "DPTR = DPH:DPL — data pointer", "SP — stack pointer"],
+     "topic": "mcs51-architecture"},
+    {"id": "rom", "label": "Code memory", "kind": "memory", "x": 580, "y": 20, "w": 140, "h": 100,
+     "description": "Program memory, read-only while running. The original 8051 has 4 KB on chip; the address space is 64 KB. Constant tables are read with MOVC A,@A+DPTR. EmbedLab provides the full 64 KB.",
+     "facts": ["0000H – FFFFH (64 KB space)", "4 KB on-chip in the original 8051", "Separate from data memory (Harvard)"],
+     "registers": [],
+     "topic": "memory-architecture"},
+    {"id": "ram", "label": "Internal RAM + SFRs", "kind": "memory", "x": 740, "y": 20, "w": 140, "h": 100,
+     "description": "00H–1FH: four banks of R0–R7. 20H–2FH: 128 individually addressable bits. 30H–7FH: general scratch RAM and the stack. 80H–FFH: with direct addressing these are the special function registers (ports, timers, serial, interrupts); with indirect addressing (@R0, @R1) the extra 128 bytes of the 8052, which EmbedLab provides.",
+     "facts": ["Banks 00H–1FH, bits 20H–2FH, scratch 30H–7FH", "SFRs at 80H–FFH (direct)", "Upper 128 B via @Ri (8052 style)"],
+     "registers": [],
+     "topic": "memory-architecture"},
+
+    {"id": "bus", "label": "Internal 8-bit data bus", "kind": "bus", "x": 20, "y": 150, "w": 860, "h": 26,
+     "description": "Connects the CPU to RAM, the SFRs and all on-chip peripherals. Peripherals are controlled through SFRs, which are addressed like RAM locations 80H–FFH.",
+     "facts": ["8-bit data"], "registers": [], "topic": "mcs51-architecture"},
+
+    {"id": "irq", "label": "Interrupt control", "kind": "peripheral", "x": 20, "y": 205, "w": 160, "h": 80,
+     "description": "Five sources: external INT0, Timer 0, external INT1, Timer 1 and the serial port. Each can be enabled in IE and given high or low priority in IP; EA enables them all. On an interrupt the CPU pushes PC and jumps to the fixed vector; RETI returns.",
+     "facts": ["Vectors: IE0 0003H, TF0 000BH, IE1 0013H, TF1 001BH, RI/TI 0023H", "Two priority levels", "Same-level polling order: IE0, TF0, IE1, TF1, serial"],
+     "registers": ["IE — EA ES ET1 EX1 ET0 EX0", "IP — PS PT1 PX1 PT0 PX0", "TCON — IT0/IT1 (edge/level), IE0/IE1 flags"],
+     "topic": "interrupt-system"},
+    {"id": "timers", "label": "Timer 0 / Timer 1", "kind": "peripheral", "x": 195, "y": 205, "w": 160, "h": 80,
+     "description": "Two 16-bit timer/counters. As timers they count machine cycles; as counters they count falling edges on T0/T1 (P3.4/P3.5). Modes: 0 = 13-bit, 1 = 16-bit, 2 = 8-bit auto-reload (used for baud rates), 3 = split timer 0. GATE lets INTx start and stop the timer (pulse-width measurement).",
+     "facts": ["Mode 1 delay = (65536 − TH:TL) × 12 / f_osc", "Overflow sets TF0/TF1"],
+     "registers": ["TMOD — GATE C/T M1 M0 for each timer", "TCON — TR0/TR1 run, TF0/TF1 overflow", "TH0 TL0 TH1 TL1 — counters"],
+     "topic": "timers-pwm"},
+    {"id": "serial", "label": "Serial port (UART)", "kind": "peripheral", "x": 370, "y": 205, "w": 160, "h": 80,
+     "description": "Full-duplex UART on P3.0 (RXD) and P3.1 (TXD). In mode 1 (8-bit, variable baud) the baud rate comes from Timer 1 in mode 2: TH1 = 256 − (2^SMOD × f_osc) / (384 × baud). Writing SBUF starts a transmission; TI and RI flag the end of transmit and receive.",
+     "facts": ["11.0592 MHz, 9600 baud → TH1 = FDH", "EmbedLab simulates mode 1 only"],
+     "registers": ["SCON — SM0 SM1 SM2 REN TB8 RB8 TI RI", "SBUF — transmit / receive buffer"],
+     "topic": "uart-serial"},
+    {"id": "ports", "label": "Ports P0–P3", "kind": "peripheral", "x": 545, "y": 205, "w": 160, "h": 80,
+     "description": "Four 8-bit ports. P1–P3 are quasi-bidirectional: writing 0 sinks current strongly, writing 1 leaves only a weak pull-up — write 1 to a pin before using it as an input. P0 is open-drain and needs external pull-ups. Reading the port reads the pins; read-modify-write instructions (ANL, ORL, CPL, SETB…) read the latch.",
+     "facts": ["Drive LEDs active-low: VCC → resistor → LED → pin", "P3 pins have alternate functions"],
+     "registers": ["P0, P1, P2, P3 — port latches / pins (bit-addressable)"],
+     "topic": "gpio"},
+    {"id": "ext", "label": "External memory interface", "kind": "peripheral", "x": 720, "y": 205, "w": 160, "h": 80,
+     "description": "With external memory, P0 carries the multiplexed low address and data (AD0–AD7, latched by ALE), P2 the high address A8–A15, and P3.6/P3.7 the WR and RD strobes. EmbedLab simulates the 64 KB external data RAM for MOVX but not the bus signals.",
+     "facts": ["MOVX A,@DPTR / MOVX @DPTR,A", "64 KB external data space"],
+     "registers": ["DPTR — 16-bit address for MOVX"],
+     "topic": "memory-architecture"},
+
+    {"id": "pins", "label": "P0 (AD0–7) · P1 · P2 (A8–15) · P3 (RXD TXD INT0 INT1 T0 T1 WR RD)", "kind": "io", "x": 20, "y": 330, "w": 860, "h": 44,
+     "description": "The 32 I/O pins of the 40-pin package (the others are VCC, GND, XTAL1/2, RST, EA, ALE and PSEN). P3 pins double as RXD (P3.0), TXD (P3.1), INT0 (P3.2), INT1 (P3.3), T0 (P3.4), T1 (P3.5), WR (P3.6) and RD (P3.7).",
+     "facts": ["32 I/O pins"], "registers": [], "topic": "mcs51-architecture"}
+  ],
+  "links": [
+    {"from": "osc", "to": "bus", "bus": false}, {"from": "alu", "to": "bus"}, {"from": "pc", "to": "bus"}, {"from": "rom", "to": "bus"}, {"from": "ram", "to": "bus"},
+    {"from": "alu", "to": "pc", "bus": false},
+    {"from": "irq", "to": "bus"}, {"from": "timers", "to": "bus"}, {"from": "serial", "to": "bus"}, {"from": "ports", "to": "bus"}, {"from": "ext", "to": "bus"},
+    {"from": "irq", "to": "pins", "bus": false}, {"from": "timers", "to": "pins", "bus": false}, {"from": "serial", "to": "pins", "bus": false},
+    {"from": "ports", "to": "pins"}, {"from": "ext", "to": "pins"}
+  ],
+  "flows": [
+    {"name": "ADD A, R2 (1 machine cycle)", "code": "ADD A, R2",
+     "steps": [
+       {"stage": "Fetch", "blocks": ["pc", "rom", "bus"], "text": "PC addresses code memory; the opcode 2AH is read and PC advances by 1 (a one-byte instruction)."},
+       {"stage": "Decode", "blocks": ["alu"], "text": "The opcode says: add register R2 of the current bank to A. RS1:RS0 in PSW pick the bank, so R2 is at internal RAM 02H, 0AH, 12H or 1AH."},
+       {"stage": "Operand", "blocks": ["alu", "bus", "ram"], "text": "R2 is read from internal RAM."},
+       {"stage": "Execute", "blocks": ["alu"], "text": "The ALU adds A + R2. The result goes to A; CY, AC, OV and P in PSW are updated."},
+       {"stage": "Timing", "blocks": ["osc"], "text": "The whole instruction takes 1 machine cycle = 12 oscillator clocks (1.085 µs at 11.0592 MHz)."}
+     ]},
+    {"name": "MOVC A, @A+DPTR (table lookup, 2 cycles)", "code": "MOVC A, @A+DPTR",
+     "steps": [
+       {"stage": "Fetch", "blocks": ["pc", "rom", "bus"], "text": "Opcode 93H is fetched from code memory."},
+       {"stage": "Address", "blocks": ["alu", "pc"], "text": "The address A + DPTR is formed — DPTR points at the start of a table, A is the index."},
+       {"stage": "Read code", "blocks": ["pc", "rom", "bus", "alu"], "text": "A second code-memory read fetches the table byte into A. Because constant data is in code memory (Harvard), a special instruction is needed. 2 machine cycles."}
+     ]},
+    {"name": "Timer 0 overflow interrupt", "code": "ORG 000BH ... RETI",
+     "steps": [
+       {"stage": "Count", "blocks": ["osc", "timers"], "text": "Timer 0 counts machine cycles (C/T = 0). In mode 1 it overflows from FFFFH to 0000H."},
+       {"stage": "Flag", "blocks": ["timers", "irq"], "text": "TF0 is set. If ET0 and EA are set in IE, an interrupt is requested."},
+       {"stage": "Vector", "blocks": ["irq", "pc", "ram", "bus"], "text": "After the current instruction the CPU pushes PC onto the stack (internal RAM, SP increases by 2) and loads PC = 000BH. TF0 is cleared by hardware."},
+       {"stage": "Handler", "blocks": ["alu", "rom", "timers"], "text": "The handler reloads TH0/TL0, does its work and must save and restore A and PSW (PUSH/POP) if it changes them."},
+       {"stage": "Return", "blocks": ["pc", "ram", "irq"], "text": "RETI pops PC from the stack and re-enables interrupts of the same priority."}
+     ]},
+    {"name": "Send a byte: MOV SBUF, A", "code": "MOV SBUF, A",
+     "steps": [
+       {"stage": "Write", "blocks": ["alu", "bus", "serial"], "text": "Writing SBUF (SFR 99H) starts the transmission."},
+       {"stage": "Baud clock", "blocks": ["timers", "serial"], "text": "Timer 1 in mode 2 overflows at a fixed rate; 16 (SMOD = 1) or 32 overflows make one bit time."},
+       {"stage": "Shift out", "blocks": ["serial", "pins"], "text": "Start bit, 8 data bits (LSB first) and a stop bit leave on TXD (P3.1)."},
+       {"stage": "Done", "blocks": ["serial", "irq"], "text": "TI is set at the stop bit. The program polls TI (JNB TI,$) or uses the serial interrupt, and clears TI in software."}
+     ]}
+  ]
+}
