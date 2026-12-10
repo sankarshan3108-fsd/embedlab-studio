@@ -128,6 +128,50 @@ public final class Decoders {
         return out;
     }
 
+    // ------------------------------------------------------------------ CAN
+
+    /**
+     * CAN 2.0A frames on a logic-level line (controller RX/TX or a transceiver's RXD): LOW = dominant. Hard-syncs on the
+     * start-of-frame edge after bus idle, resynchronises on every falling edge and samples in the middle of each bit.
+     */
+    public static List<Annotation> can(Trace line, double bitrate, double threshold, long from, long to) {
+        List<Annotation> out = new ArrayList<>();
+        if (line == null || bitrate <= 0) return out;
+        long bit = Math.round(1e9 / bitrate);
+        List<Trace.Edge> edges = line.edges(threshold, from, to);
+        int ei = 0;
+        long idleSince = from;
+        while (ei < edges.size()) {
+            Trace.Edge sof = edges.get(ei++);
+            if (sof.rising() || sof.time() - idleSince < 7 * bit) { if (sof.rising()) idleSince = sof.time(); continue; }
+            com.embedlab.core.can.CanFrame.Decoder dec = new com.embedlab.core.can.CanFrame.Decoder();
+            long sample = sof.time() + bit / 2;
+            long end = -1;
+            String label = null;
+            boolean error = false;
+            for (int guard = 0; guard < 200 && sample <= to; guard++) {
+                while (ei < edges.size() && edges.get(ei).time() <= sample) {              // resync on falling edges
+                    Trace.Edge e = edges.get(ei++);
+                    if (!e.rising()) sample = e.time() + bit / 2;
+                }
+                var st = dec.feed(line.valueAt(sample) > threshold);
+                if (st == com.embedlab.core.can.CanFrame.Decoder.Status.DONE || st == com.embedlab.core.can.CanFrame.Decoder.Status.ERROR) {
+                    end = sample + bit / 2;
+                    if (st == com.embedlab.core.can.CanFrame.Decoder.Status.ERROR) { label = "CAN error: " + dec.error(); error = true; }
+                    else label = dec.frame() + (dec.crcOk() ? "" : " CRC ERROR") + (dec.acked() ? " ACK" : " no ACK");
+                    error |= !dec.crcOk();
+                    break;
+                }
+                sample += bit;
+            }
+            if (end < 0) break;
+            out.add(new Annotation(sof.time(), end, label, error));
+            idleSince = end;
+            while (ei < edges.size() && edges.get(ei).time() < end) ei++;
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------------ pulse widths
 
     /** HIGH pulses (e.g. HC-SR04 echo): width in µs and, optionally, the distance it means. */

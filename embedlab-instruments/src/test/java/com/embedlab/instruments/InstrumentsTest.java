@@ -96,6 +96,28 @@ class InstrumentsTest {
         assertEquals(List.of("S", "Addr 0x3C W ACK", "0x41 'A' ACK", "P"), labels);
     }
 
+    @Test void canDecoder() {
+        long bit = 2_000;                                          // 500 kbit/s
+        Trace t = new Trace("can", "V");
+        t.add(0, 3.3);
+        long now = 30 * bit;                                       // idle first
+        for (com.embedlab.core.can.CanFrame f : List.of(new com.embedlab.core.can.CanFrame(0x123, new byte[]{1, 2, 3}),
+                new com.embedlab.core.can.CanFrame(0x7FF, new byte[0]))) {
+            boolean[] bits = f.transmitBits(null);
+            int[] len = new int[1];
+            f.transmitBits(len);
+            bits[len[0] + 1] = false;                              // a receiver acknowledges
+            for (boolean b : bits) { t.add(now, b ? 3.3 : 0); now += bit; }
+            now += 15 * bit;
+        }
+        t.add(now, 3.3);
+        List<Decoders.Annotation> a = Decoders.can(t, 500_000, 1.65, 0, now);
+        assertEquals(2, a.size(), a.toString());
+        assertEquals("ID 0x123 [3] 01 02 03 ACK", a.get(0).label());
+        assertEquals("ID 0x7FF [0] ACK", a.get(1).label());
+        assertFalse(a.get(0).error());
+    }
+
     @Test void pulseWidthsForUltrasonic() {
         Trace t = new Trace("echo", "V");
         t.add(0, 0);

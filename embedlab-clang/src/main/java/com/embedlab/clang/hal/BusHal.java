@@ -164,6 +164,23 @@ public final class BusHal {
         });
     }
 
+    /** START, address + W, a control byte, len data bytes, STOP. Returns true if every byte was acknowledged. */
+    static boolean i2cWrite(Runtime rt, int addr, int control, byte[] data, int from, int len) {
+        cmd(rt, 1);
+        rt.store(reg("I2C0_DATA"), 4, (addr & 0x7F) << 1);
+        boolean ok = (cmd(rt, 3) & 2) != 0;
+        if (ok) {
+            rt.store(reg("I2C0_DATA"), 4, control & 0xFF);
+            ok = (cmd(rt, 3) & 2) != 0;
+        }
+        for (int i = 0; ok && i < len; i++) {
+            rt.store(reg("I2C0_DATA"), 4, data[from + i] & 0xFF);
+            ok = (cmd(rt, 3) & 2) != 0;
+        }
+        cmd(rt, 2);
+        return ok;
+    }
+
     // ------------------------------------------------------------------ CAN (arduino-CAN API)
 
     private static void can(Builtins b) {

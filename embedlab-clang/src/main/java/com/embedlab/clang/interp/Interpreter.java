@@ -118,6 +118,10 @@ public final class Interpreter implements Runtime {
         });
     }
 
+    private String self;
+
+    @Override public String self() { return self; }
+
     @Override public void work(long cycles) { pending += cycles; }
 
     @Override public void idle(long cycles) {
@@ -221,10 +225,12 @@ public final class Interpreter implements Runtime {
         for (ObjectDecl o : prog.unit().objects) {
             Builtin ctor = prog.builtins().get(o.className(), "<init>");
             if (ctor == null) continue;
+            self = o.name();
             Val[] args = new Val[o.args().size() + 1];
             args[0] = Val.ofObject(CType.VOID, o.name());
             for (int i = 0; i < o.args().size(); i++) args[i + 1] = Val.ofInt(evalI(o.args().get(i)));
             ctor.impl().call(this, args);
+            self = null;
         }
     }
 
@@ -889,9 +895,12 @@ public final class Interpreter implements Runtime {
         List<String> prevTrace = trace;
         trace = new ArrayList<>();
         Val r;
+        String prevSelf = self;
+        self = c.object;
         try {
             r = b.impl().call(this, args);
         } finally {
+            self = prevSelf;
             halTraces.computeIfAbsent(key, k -> new java.util.LinkedHashMap<>()).put(c.displayName(), trace);
             trace = prevTrace;
         }

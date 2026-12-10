@@ -29,6 +29,8 @@ public final class Sema {
 
     private final Unit unit;
     private final Builtins builtins;
+    /** Declared library objects: instance name → class (lcd → LiquidCrystal). */
+    private final Map<String, String> instanceClass = new HashMap<>();
     private final Map<String, Long> enums;
     private final List<Diagnostic> warnings = new ArrayList<>();
     private final Map<String, Var> globals = new LinkedHashMap<>();
@@ -98,6 +100,12 @@ public final class Sema {
                     throw err(f.file, f.line, 1, "'" + f.name + "' is a built-in function and cannot be redefined.", "Choose a different name.");
                 functions.put(f.name, f);
             }
+        }
+        for (ObjectDecl o : unit.objects) {
+            if (builtins.get(o.className(), "<init>") == null && builtins.all().stream().noneMatch(x -> o.className().equals(x.object())))
+                throw err(o.file(), o.line(), 1, o.className() + " is not a library class in EmbedLab.", "Available classes: " + String.join(", ", builtins.classes()));
+            if (instanceClass.put(o.name(), o.className()) != null)
+                throw err(o.file(), o.line(), 1, "'" + o.name() + "' is declared twice.", "Use a different name for the second object.");
         }
         // 2. strings and globals
         for (StrLit s : unit.strings) allocString(s);
@@ -679,11 +687,12 @@ public final class Sema {
                 return f.ret;
             }
         }
-        Builtin b = builtins.get(c.object, c.name);
+        String cls = c.object == null ? null : instanceClass.getOrDefault(c.object, c.object);
+        Builtin b = builtins.get(cls, c.name);
         if (b == null) {
             String why = builtins.unsupportedReason(c.name);
             if (why != null) throw err(c, "'" + c.name + "' is not supported in EmbedLab's C subset.", why);
-            if (c.object != null) throw err(c, c.object + " has no method '" + c.name + "'.", methodSuggestion(c.object, c.name));
+            if (c.object != null) throw err(c, c.object + " has no method '" + c.name + "'.", methodSuggestion(cls, c.name));
             throw err(c, "Function '" + c.name + "' is not defined.", suggestion(c.name));
         }
         c.builtin = b;

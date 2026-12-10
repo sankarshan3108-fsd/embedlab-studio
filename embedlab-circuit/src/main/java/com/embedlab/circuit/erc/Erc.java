@@ -154,6 +154,21 @@ public final class Erc {
                                 + "Without it the LED (and the pin driving it) can be damaged."));
             }
         }
+        // relay coil without a flyback diode
+        for (PlacedComponent c : s.components) {
+            if (!"RELAY".equals(c.type)) continue;
+            int plus = nl.netOf(c.id, "COIL+"), minus = nl.netOf(c.id, "COIL-");
+            if (plus < 0 || minus < 0) continue;
+            boolean diode = false;
+            for (PlacedComponent d : s.components) {
+                if (!"DIODE".equals(d.type)) continue;
+                if (nl.netOf(d.id, "K") == plus && nl.netOf(d.id, "A") == minus) diode = true;
+            }
+            if (!diode) out.add(new Issue(Severity.WARNING, c.id, null,
+                    "Relay " + c.id + " has no flyback diode across its coil.",
+                    "When the coil is switched off it produces a high-voltage spike that can destroy the transistor or pin. "
+                            + "Add a diode (1N4148/1N4007) across the coil: cathode to COIL+, anode to COIL−."));
+        }
         return out;
     }
 

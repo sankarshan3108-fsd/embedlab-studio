@@ -61,6 +61,7 @@ public final class VmcuHal {
         mathAndUtil(b);
         text(b);
         BusHal.install(b);
+        DeviceHal.install(b);
         unsupported(b);
         return b;
     }

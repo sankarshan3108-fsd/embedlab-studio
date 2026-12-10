@@ -27,6 +27,13 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
   `I8051_BOARD` / `RV32I_BOARD` parts + IsaBoardModel; app: assembling Build, breakpoints/step per instruction,
   register view in the debugger, CPU / Pipeline dock pane, ISA memory spaces, Compare tab (pin runs, table,
   assumptions, bar charts → Graphs, lock-step stepping). Sample: `embedlab-workspace/target/test-practicals/phase5-compare.embl`.
+- **Phase 6 — Buses, devices, actuators** (commit "Phase 6 complete"): VMCU SPI0, I2C0, CAN0 (bit level: stuffing,
+  CRC, arbitration, ACK, filter), 2-channel DMA, independent watchdog + software reset (board restarts the program,
+  SYS_RSTCAUSE); C library objects (instance methods); Arduino-style libraries SPI, Wire, CAN, wdt_*, LiquidCrystal,
+  Servo, Stepper, SSD1306, tone/noTone; parts 24C02, TMP102, DS1307, PCF8574, 74HC595, MCP3008, CAN transceiver,
+  HD44780 16×2 LCD, SSD1306 OLED, 7-segment (1 and 4 digits, persistence of vision), RGB LED, buzzer, servo, DC motor,
+  L293D, 28BYJ-48 stepper, ULN2003, relay (+ ERC flyback-diode rule), 4×4 keypad, serial radio pair; CAN decoder in
+  the logic analyzer. Samples: `phase6-buses.embl`, `phase6-devices.embl` in `embedlab-workspace/target/test-practicals`.
 
 ## Phase 3 contents
 - `embedlab-vmcu`: VMCU (GPIO×3 with SET/CLR, EXTI, NVIC priorities, 4 timers with PWM + input capture, SYS regs),
@@ -76,27 +83,35 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 - Watchdog/software reset: the board creates a fresh VMCU (SYS_RSTCAUSE set) that continues at the same cycle count and
   restarts the program from the beginning.
 
-## In progress / Next
-**Phase 5 complete** (130 tests). Phase 6: 6.1 VMCU SPI0/I2C0/CAN0/DMA/WDT + board reset + HAL (SPI, Wire, CAN, wdt_*, resetCause, systemReset) DONE; 6.2 bus devices 24C02, TMP102, DS1307, PCF8574, 74HC595, MCP3008, CAN transceiver DONE (BusDeviceTest). **Next: 6.2b library classes (instance methods in the C compiler) + LCD HD44780 / SSD1306 OLED / Servo, then 6.3 actuators.**
+- Phase 6 substitutions: PCF8574 instead of MCP23017 (simpler, and it is the chip on LCD I2C backpacks); TMP102
+  instead of a BMP280 (real register map, no undocumented calibration maths); no MAX7219 (74HC595 + 7-segment cover
+  the same lesson). HD44780 and ULN2003 inputs are TTL-compatible (3.3 V logic drives them), other ICs use CMOS
+  thresholds. Stepper model works on the electrical angle, so a wrong coil order really fails to turn. The serial
+  radio is a documented abstraction (no RF physics). The OLED font is the classic 5×7 font.
 
-### Phase 6 plan (decided)
-6.1 VMCU peripherals: SPI0 (master, modes 0–3, SCK/MOSI/MISO/CS pins, 8-bit, prescaler), I2C0 (master, 100/400 kHz,
-    START/STOP/ACK, open-drain SDA/SCL needing pull-ups), CAN0 (frames on a 2-wire bus part, bit-level waveform), DMA
-    (memory↔peripheral, 2 channels), WDT (timeout → reset, refresh key); IRQs; vmcu.h updated; HAL Wire/SPI/CAN APIs.
-6.2 Bus devices: I2C — 24C02 EEPROM, DS1307 RTC, BMP280-like temperature/pressure (simplified, documented), MCP23017
-    expander, SSD1306 OLED 128×64 (rendered); SPI — MCP3008 ADC, 74HC595 shift register, MAX7219 8×8 matrix;
-    HD44780 16×2 LCD (4/8-bit parallel) rendered on the canvas.
-6.3 Actuators/outputs: DC motor + L293D driver (speed ∝ PWM avg, direction), servo (pulse width → angle), stepper +
-    ULN2003 (steps/direction), relay with flyback check, buzzer (frequency readout), RGB LED, 7-segment (CA/CC),
-    4-digit multiplexed display, keypad 4×4.
-6.4 Wireless link: a "serial radio" pair (HC-05/nRF-like, documented as an abstraction) passing bytes between boards
-    with delay and optional loss.
-6.5 Instruments: CAN decoder; I2C/SPI decoders verified against the new peripherals; Logic analyzer presets.
-6.6 Tests + acceptance (I2C EEPROM write/read, SPI 74HC595, LCD text, servo angle, CAN frame decode, WDT reset),
-    `mvn clean verify`, commit "Phase 6 complete".
+## In progress / Next
+**Phase 6 complete** (144 tests, `mvn clean verify` green). **Next: Phase 7, step 7.1.**
+
+### Phase 7 plan (decided)
+7.1 Content: every module gets 4–8 real topics (markdown 400–900 words with worked examples, key points, formulas,
+    quiz 5–8 questions with explanations, viva Q&A, flashcards, "Try it" starter practicals that open in the
+    workspace). Accuracy rules: cite datasheet values, no invented numbers; RISC/CISC appears only as ordinary
+    computer-organization content, never as a built-in feature. ContentRepositoryTest checks every topic.
+7.2 Architecture explorer (sidebar entry): interactive block diagrams of the VMCU, 8051 and RV32I (CPU, buses,
+    memories, peripherals) — click a block for its explanation, registers and the related topic; data-flow animation
+    of one instruction (fetch/decode/execute; RV32I pipeline stages).
+7.3 Comparison tables: 8051 vs RV32I vs VMCU, UART vs SPI vs I2C vs CAN, logic families, memory types — data in JSON,
+    rendered as sortable tables inside topics.
+7.4 Calculators toolbox (Tools menu + Ctrl+Shift+C): LED resistor, divider, RC, timer reload (8051 + VMCU), baud
+    divisor/error, ADC LSB/code, PWM, 555 astable, LM317, power/battery life, resistor colour code — all from
+    `core/calc/Formulas` with tests.
+7.5 Hardware-design circuits + case studies: ready-made example practicals (traffic light, digital thermometer,
+    parking sensor, data logger, motor speed control, CAN node pair) reachable from topics ("Open this example").
+7.6 RTOS visualizer: tasks with priorities/periods/execution times, rate-monotonic and EDF schedulers, mutex with
+    priority inversion and priority inheritance, Gantt chart, utilisation bound check; in m09 and as a tool.
+7.7 Tests, `mvn clean verify`, commit "Phase 7 complete".
 
 ### Later phases
-- Phase 7: content completion, architecture explorer, comparison tables, calculators, case studies, RTOS visualizer.
 - Phase 8: assessment, mock exam, viva, dashboard, tour, How-do-I help, scaling, jpackage, README.
 
 ## Known issues / limitations

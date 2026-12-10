@@ -66,6 +66,12 @@ public abstract class DigitalModel implements ComponentModel {
     /** Inputs changed (edges available through rose/fell). */
     protected abstract void inputsChanged(long t);
 
+    /** Input HIGH threshold (default CMOS 0.7·VCC). */
+    protected double vih() { return 0.7 * vcc; }
+
+    /** Input LOW threshold (default CMOS 0.3·VCC). */
+    protected double vil() { return 0.3 * vcc; }
+
     /** Output drive resistance (Ω). */
     protected double outputResistance() { return 50; }
 
@@ -112,7 +118,7 @@ public abstract class DigitalModel implements ComponentModel {
         for (String p : inputs) {
             double v = sol.v(p) - g;
             boolean old = in.get(p);
-            boolean lvl = v > 0.7 * vcc || (old && v > 0.3 * vcc);
+            boolean lvl = v > vih() || (old && v > vil());
             if (Double.isNaN(v)) lvl = old;
             if (lvl != old) { in.put(p, lvl); any = true; }
         }

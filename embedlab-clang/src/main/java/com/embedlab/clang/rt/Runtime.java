@@ -29,4 +29,7 @@ public interface Runtime {
     /** A runtime warning shown in the console (once per message). */
     void warn(String message);
 
+    /** Name of the object a class method is called on (e.g. "lcd" for lcd.print()); null for plain functions. */
+    default String self() { return null; }
+
 }

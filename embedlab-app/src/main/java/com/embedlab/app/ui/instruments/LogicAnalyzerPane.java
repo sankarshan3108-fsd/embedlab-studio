@@ -35,7 +35,7 @@ public final class LogicAnalyzerPane extends BorderPane {
 
     enum Decoder {
         NONE("No decoder"), UART("UART (line)"), SPI("SPI (SCK, then MOSI, MISO, CS)"),
-        I2C("I2C (SCL, then SDA)"), PULSE("Pulse width"), ULTRASONIC("HC-SR04 echo → distance");
+        I2C("I2C (SCL, then SDA)"), CAN("CAN (RX/TX line, LOW = dominant)"), PULSE("Pulse width"), ULTRASONIC("HC-SR04 echo → distance");
         final String label;
         Decoder(String l) { label = l; }
         @Override public String toString() { return label; }
@@ -111,7 +111,7 @@ public final class LogicAnalyzerPane extends BorderPane {
 
     private void updateParam() {
         Decoder d = decoder.getValue();
-        boolean show = d == Decoder.UART || d == Decoder.SPI;
+        boolean show = d == Decoder.UART || d == Decoder.SPI || d == Decoder.CAN;
         decodeCh.setVisible(d != Decoder.NONE);
         decodeCh.setManaged(d != Decoder.NONE);
         param.setVisible(show);
@@ -124,6 +124,9 @@ public final class LogicAnalyzerPane extends BorderPane {
         } else if (d == Decoder.SPI) {
             paramLabel.setText("Mode 0–3");
             if (!param.getText().matches("[0-3]")) param.setText("0");
+        } else if (d == Decoder.CAN) {
+            paramLabel.setText("Bit rate");
+            if (Units.parseOr(param.getText(), 0) < 10_000) param.setText("500000");
         }
     }
 
@@ -220,6 +223,7 @@ public final class LogicAnalyzerPane extends BorderPane {
                 case UART -> Decoders.uart(c1, Units.parseOr(param.getText(), 9600), th, from, to);
                 case SPI -> Decoders.spi(c1, at.apply(1), at.apply(2), at.apply(3), (int) Units.parseOr(param.getText(), 0) & 3, th, from, to);
                 case I2C -> Decoders.i2c(c1, at.apply(1), th, from, to);
+                case CAN -> Decoders.can(c1, Units.parseOr(param.getText(), 500_000), th, from, to);
                 case PULSE -> Decoders.pulses(c1, th, from, to, false);
                 case ULTRASONIC -> Decoders.pulses(c1, th, from, to, true);
                 default -> List.of();

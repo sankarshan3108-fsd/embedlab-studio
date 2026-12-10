@@ -87,6 +87,11 @@ public final class Compiler {
         h.put("SPI.h", "/* SPI: SPI0 master (SCK PB13, MISO PB14, MOSI PB15) — built in */\n#include \"vmcu.h\"\n");
         h.put("CAN.h", "/* CAN: CAN0 (TX PA12, RX PA11), arduino-CAN style API — built in */\n#include \"vmcu.h\"\n");
         h.put("avr/wdt.h", "/* watchdog: wdt_enable(ms), wdt_reset() — built in */\n#include \"vmcu.h\"\n");
+        h.put("LiquidCrystal.h", "/* LiquidCrystal lcd(rs, en, d4, d5, d6, d7) — HD44780 in 4-bit mode, built in */\n#include \"vmcu.h\"\n");
+        h.put("Servo.h", "/* Servo s; s.attach(PA6); s.write(90) — 50 Hz PWM on a timer pin, built in */\n#include \"vmcu.h\"\n");
+        h.put("Stepper.h", "/* Stepper m(steps, in1, in2, in3, in4); m.setSpeed(rpm); m.step(n) — built in */\n#include \"vmcu.h\"\n");
+        h.put("SSD1306.h", "/* SSD1306 display; display.begin(); display.print(...); display.display() — I2C OLED, built in */\n#include \"vmcu.h\"\n");
+        h.put("Adafruit_SSD1306.h", "/* EmbedLab's built-in SSD1306 class has a simplified Adafruit-style API */\n#include \"SSD1306.h\"\n");
         return h;
     }
 
