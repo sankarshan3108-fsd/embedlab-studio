@@ -5,6 +5,10 @@
   "summary": "Delivered through the open Practical Workspace: create your own practicals, build, run, measure and record.",
   "flashcards": [],
   "topicIds": [
-    "using-workspace"
+    "using-workspace",
+    "instruments-guide",
+    "debugging-guide",
+    "lab-records",
+    "good-practice"
   ]
 }

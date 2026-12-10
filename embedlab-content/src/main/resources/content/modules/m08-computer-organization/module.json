@@ -18,6 +18,10 @@
     }
   ],
   "topicIds": [
-    "performance"
+    "instruction-sets",
+    "performance",
+    "pipelining",
+    "memory-hierarchy",
+    "assembly-programming"
   ]
 }

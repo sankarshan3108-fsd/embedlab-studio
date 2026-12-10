@@ -387,22 +387,21 @@ public final class DeviceHal {
     // ------------------------------------------------------------------ tone
 
     private static void tone(Builtins b) {
-        b.fn("tone", VOID, List.of(INT, ULONG), 30,
-                "tone(pin, frequency[, ms]): 50 % square wave from the pin's timer (PA6, PA7, PB0, PB1) — for a passive buzzer.", (rt, a) -> {
+        b.add(new Builtin(null, "tone", VOID, List.of(INT, ULONG), true, 30,
+                "tone(pin, frequency[, ms]): 50 % square wave from the pin's timer (PA6, PA7, PB0, PB1) — for a passive buzzer. With ms it plays for that time and then stops (waits meanwhile).", (rt, a) -> {
                     int p = pin(rt, a[0].i, "tone");
                     int t = -1;
                     for (int i = 0; i < 4; i++) if (Vmcu.TIMER_PIN[i] == p) t = i;
                     if (t < 0) throw new RuntimeFault(null, 0, "tone(" + Vmcu.pinName(p) + "): this pin has no timer.", "Use PA6, PA7, PB0 or PB1.");
                     long f = Math.max(31, a[1].asLong());
                     output(rt, p);
-                    long ticks = rt.mcu().clockHz() / 1_000_000 * 1_000_000 / f;   // 1 µs ticks
                     rt.store(reg("TIM" + t + "_PSC"), 4, rt.mcu().clockHz() / 1_000_000 - 1);
                     rt.store(reg("TIM" + t + "_ARR"), 4, Math.max(1, 1_000_000 / f - 1));
                     rt.store(reg("TIM" + t + "_CCR1"), 4, Math.max(1, 1_000_000 / f / 2));
                     rt.store(reg("TIM" + t + "_CTRL"), 4, 0x9);
                     if (a.length > 2) { delayUs(rt, a[2].asLong() * 1000.0); rt.store(reg("TIM" + t + "_CTRL"), 4, 0); write(rt, p, false); }
                     return Val.VOID;
-                });
+                }));
         b.fn("noTone", VOID, List.of(INT), 10, "Stops tone() on the pin.", (rt, a) -> {
             int p = pin(rt, a[0].i, "noTone");
             for (int i = 0; i < 4; i++) if (Vmcu.TIMER_PIN[i] == p) rt.store(reg("TIM" + i + "_CTRL"), 4, 0);

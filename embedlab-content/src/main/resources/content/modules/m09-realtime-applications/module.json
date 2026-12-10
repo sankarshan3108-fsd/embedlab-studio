@@ -18,6 +18,10 @@
     }
   ],
   "topicIds": [
-    "rtos-fundamentals"
+    "rtos-fundamentals",
+    "rt-scheduling",
+    "rt-synchronization",
+    "case-studies",
+    "system-design"
   ]
 }
