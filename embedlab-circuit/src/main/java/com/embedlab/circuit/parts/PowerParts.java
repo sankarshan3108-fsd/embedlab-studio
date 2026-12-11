@@ -168,18 +168,39 @@ public final class PowerParts {
             return false;
         }
 
+        /** Constant-current mode shorter than this is start-up inrush (a motor starting, capacitors charging). */
+        static final long INRUSH_NS = 200 * com.embedlab.core.SimTime.MS;
+        long ccSince = -1, lastT;
+
         @Override public void commit(SolutionView sol, long t) {
+            lastT = t;
             vout = sol.v("+") - sol.v("-");
             current = cc ? limit : (v - vout) / R;
             // sub-nanoamp values are model leakage (open switches, off diodes), not a real load current
             if (Math.abs(current) < 1e-9) current = 0;
-            if (cc && !warnedCc) {
-                warnings.add(id + " is current-limiting at " + Units.format(limit, "A")
-                        + " — the load is drawing too much (possible short circuit).");
+            if (cc && ccSince < 0) ccSince = t;
+            if (cc) checkLong(t);
+            if (!cc && ccSince >= 0) {
+                if (!warnedCc) warnings.add(id + " limited the current to " + Units.format(limit, "A") + " for "
+                        + Units.format(Math.max(1, t - ccSince) / 1e9, "s") + " at start-up — normal inrush (e.g. a motor starting"
+                        + " or capacitors charging). Raise the current limit if it should not limit at all.");
+                ccSince = -1;
+                warnedCc = false;
+            }
+        }
+
+        private void checkLong(long t) {
+            if (!warnedCc && ccSince >= 0 && t - ccSince >= INRUSH_NS) {
+                warnings.add(id + " is current-limiting at " + Units.format(limit, "A") + " for more than "
+                        + Units.format(INRUSH_NS / 1e9, "s") + " — the load draws too much (possible short circuit) or the limit is set too low.");
                 warnedCc = true;
             }
-            if (!cc) warnedCc = false;
         }
+
+        @Override public long nextEvent(long now) { return cc && !warnedCc && ccSince >= 0 ? Math.max(now, ccSince + INRUSH_NS) : Long.MAX_VALUE; }
+
+        /** Re-solving when the warning is raised lets the engine collect it (component warnings are drained per solve). */
+        @Override public boolean onTime(long now) { boolean was = warnedCc; checkLong(now); return warnedCc && !was; }
 
         @Override public boolean setProperty(String k, String val) {
             if (k.equals("voltage")) { v = Units.parseOr(val, v); return true; }

@@ -171,7 +171,9 @@ class CircuitEngineTest {
         e.solve();
         // 5 V across 1 Ω would be 5 A → limited to 0.5 A → 0.5 V
         assertEquals(0.5, e.pinVoltage("R1", "1"), 1e-3);
-        assertTrue(e.drainWarnings().stream().anyMatch(w -> w.contains("current-limiting")));
+        // a short keeps limiting: after 0.2 s it is reported as a possible short circuit (brief inrush is not)
+        e.advanceTo(300 * com.embedlab.core.SimTime.MS);
+        assertTrue(e.drainWarnings().stream().anyMatch(w -> w.contains("current-limiting") && w.contains("possible short circuit")));
     }
 
     @Test void ledWithoutResistorBurnsAndErcWarns() {

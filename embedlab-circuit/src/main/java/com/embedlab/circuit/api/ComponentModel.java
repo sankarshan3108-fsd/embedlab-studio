@@ -56,4 +56,15 @@ public interface ComponentModel {
     default void dispose() {}
 
     record Readout(String label, String value) {}
+
+    /** A measured number (motor speed, meter reading, part current…) that instruments can plot and sweeps can measure. */
+    record Quantity(String name, String unit, double value) {
+        public String label() { return unit.isBlank() ? name : name + " (" + unit + ")"; }
+    }
+
+    /**
+     * Numeric measurements of this part. The default derives them from {@link #readouts} that start with a number and a
+     * unit (e.g. "8.67 mA" → Current 0.00867 A); parts with signed or extra values override it.
+     */
+    default List<Quantity> quantities(long now) { return Quantities.fromReadouts(readouts(now)); }
 }

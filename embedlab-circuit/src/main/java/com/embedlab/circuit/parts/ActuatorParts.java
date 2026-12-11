@@ -118,44 +118,57 @@ public final class ActuatorParts {
             super("DC_MOTOR", "DC motor", "Motors & actuators", "M", "Brushed DC motor: speed ∝ average voltage, direction = polarity. Never drive it straight from a pin.");
             pin("+", -20, 40, PinDef.Kind.PASSIVE, "Terminal +");
             pin("-", 20, 40, PinDef.Kind.PASSIVE, "Terminal −");
-            props.add(PropertyDef.number("rated", "Rated voltage", "6", "V", "Voltage at which it turns at its rated speed."));
-            props.add(PropertyDef.number("rpm", "No-load speed", "6000", "rpm", "Speed at the rated voltage."));
-            props.add(PropertyDef.number("resistance", "Winding resistance", "10", "Ω", "Stall current = V / R."));
+            props.add(PropertyDef.number("rated", "Rated voltage", "6", "V", "Voltage at which it turns at its no-load speed."));
+            props.add(PropertyDef.number("rpm", "No-load speed", "6000", "rpm", "Speed at the rated voltage with nothing attached."));
+            props.add(PropertyDef.number("noload", "No-load current", "60m", "A", "Current at the rated voltage with no load (friction losses), typically tens of mA."));
+            props.add(PropertyDef.number("resistance", "Armature resistance", "10", "Ω", "Start-up (stall) current = V / Ra."));
+            props.add(PropertyDef.number("load", "Load torque", "0", "N·m", "Extra torque from what the motor drives (e.g. 1m = 1 mN·m). Slows it and raises the current."));
+            props.add(PropertyDef.number("tau", "Mechanical time constant", "50m", "s", "How quickly it spins up: ≈ 63 % of the final speed after this time."));
             bounds = new Bounds(-36, -40, 72, 80);
-            datasheet = Datasheet.of("Small brushed DC motor (e.g. 130 size)", "Back-EMF = k·ω; current = (V − k·ω) / R.",
-                    List.of("+ and − terminals: swap them to reverse"),
-                    List.of("Stall (start-up) current = V / R ≈ 0.6 A at 6 V — far above a GPIO's 20 mA", "Use an H-bridge (L293D) or a transistor + flyback diode",
-                            "Speed control: PWM on the driver's enable pin"),
+            datasheet = Datasheet.of("Small brushed DC motor (e.g. 130 size)",
+                    "V = Ra·i + Ke·ω (back-EMF);  torque Kt·i = friction + load + J·dω/dt;  Kt = Ke (SI units).",
+                    List.of("+ and − terminals: swap them to reverse the rotation"),
+                    List.of("Start-up (stall) current = V / Ra ≈ 0.6 A at 6 V — far above a GPIO's 20 mA",
+                            "Running current with no load ≈ the no-load current (tens of mA); a load torque raises it",
+                            "Speed rises linearly with voltage above a small starting voltage (friction)",
+                            "Use an H-bridge (L293D) or a transistor + flyback diode; PWM on the enable pin controls the speed"),
                     "Fans, wheels, pumps.");
         }
 
         @Override public ComponentModel createModel(PlacedComponent pc) {
-            double rated = SensorParts.num(pc, "rated", 6), rpmMax = SensorParts.num(pc, "rpm", 6000), r = Math.max(0.5, SensorParts.num(pc, "resistance", 10));
-            double k = rated / (rpmMax * 2 * Math.PI / 60);                // V per rad/s (no-load: V = k·ω)
+            DcMotorPhysics m = DcMotorPhysics.of(SensorParts.num(pc, "rated", 6), SensorParts.num(pc, "rpm", 6000),
+                    SensorParts.num(pc, "noload", 0.06), SensorParts.num(pc, "resistance", 10), SensorParts.num(pc, "load", 0),
+                    SensorParts.num(pc, "tau", 0.05));
             return new ComponentModel() {
-                double w, v, i, angle;
+                double v, i, angle;
                 long lastT;
-                @Override public void stamp(Stamper s) { s.thevenin(s.node("+"), s.node("-"), k * w, r); }
+                @Override public void stamp(Stamper s) { s.thevenin(s.node("+"), s.node("-"), m.ke * m.w, m.ra); }
                 @Override public void commit(SolutionView sol, long t) {
                     integrate(t);
                     v = sol.v("+") - sol.v("-");
-                    i = (v - k * w) / r;
+                    i = m.current(v);
                 }
                 void integrate(long t) {
-                    double dt = Math.min(0.01, (t - lastT) / 1e9);
+                    double dt = (t - lastT) / 1e9;
                     lastT = t;
-                    double tau = 0.08;                                     // mechanical time constant
-                    double wTarget = v / k;
-                    w += (wTarget - w) * (1 - Math.exp(-dt / tau));
-                    angle += w * dt;
+                    if (dt <= 0) return;
+                    double before = m.w;
+                    m.advance(v, Math.min(dt, 1.0));
+                    angle += (before + m.w) / 2 * Math.min(dt, 1.0);
+                    i = m.current(v);
                 }
-                @Override public long nextEvent(long now) { return Math.abs(v / k - w) > 1 || Math.abs(w) > 1 ? now + SimTime.MS : Long.MAX_VALUE; }
+                @Override public long nextEvent(long now) { return m.settled(v) ? Long.MAX_VALUE : now + SimTime.MS; }
                 @Override public boolean onTime(long now) { integrate(now); return true; }
                 @Override public List<Readout> readouts(long t) {
-                    double rpm = w * 60 / (2 * Math.PI);
+                    double rpm = m.rpm();
+                    double shown = angle + m.w * Math.max(0, (t - lastT) / 1e9);     // keeps the shaft turning between events
                     return List.of(new Readout("Speed", String.format("%.0f rpm %s", Math.abs(rpm), rpm > 1 ? "(clockwise)" : rpm < -1 ? "(anticlockwise)" : "")),
-                            new Readout("Current", String.format("%.0f mA", i * 1e3)), new Readout("Voltage", String.format("%.2f V", v)),
-                            new Readout("angle", String.valueOf(angle)));
+                            new Readout("Current", Units.format(i, "A")), new Readout("Voltage", String.format("%.2f V", v)),
+                            new Readout("angle", String.valueOf(shown)));
+                }
+                @Override public List<Quantity> quantities(long t) {
+                    return List.of(new Quantity("Speed", "rpm", m.rpm()), new Quantity("Current", "A", i), new Quantity("Voltage", "V", v),
+                            new Quantity("Torque", "N·m", m.kt * i));
                 }
             };
         }
