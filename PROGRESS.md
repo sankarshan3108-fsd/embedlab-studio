@@ -131,7 +131,7 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 macOS Intel, Windows and Linux. Possible next steps (not planned yet): PDF of mock-exam results, a smaller jlink
 runtime for the installers, code signing / notarisation for macOS and Windows.
 
-### Release 1.0.0 (standalone installers) — in progress 2026-12-10
+### Release 1.0.0 (standalone installers) — done 2026-12-11
 - Windows .msi built on this PC with jpackage + portable WiX 3.14.1 (`~/.embedlab-tools/wix314`, added to env.sh):
   name "EmbedLab Studio", vendor "Sankar S", 1.0.0, icon, Start-menu group, desktop shortcut, folder chooser,
   per-user install (no admin), fixed upgrade UUID b2b1d20f-3957-4de7-8c2c-35cb6ea68029 (never change), .embl
@@ -144,6 +144,11 @@ runtime for the installers, code signing / notarisation for macOS and Windows.
   arm64 vs x86_64 launcher, runtime and JavaFX natives, drag-to-Applications .dmg layout), launched (macOS via
   LaunchServices = how Spotlight/Launchpad/Finder start apps) with a .embl and uninstalled. Tag v* → release job
   (gh release create with GITHUB_TOKEN) attaches the four installers and RELEASE_NOTES.md.
+- CI fixes on the way: uninstall the MSI by path (the runner registers it outside HKCU); jpackage .dmg window layout
+  needs Finder, so CI rebuilds the .dmg with hdiutil (app + /Applications symlink + volume icon); the Linux postinst
+  needs a system menu directory (/etc/xdg/menus), present on desktops but not on the bare runner (troubleshooting note
+  added to the release notes); installer jobs no longer wait for the test jobs (macOS runner capacity cancellations).
+- Local .msi copy: dist/EmbedLab-Studio-1.0.0-Windows-x64.msi (dist/ is git-ignored and survives mvn clean).
 
 ### Phase 8 plan (decided)
 8.1 Assessments: question banks per module (from the topic quizzes + extra numericals), module tests with timer and
