@@ -131,7 +131,7 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 macOS Intel, Windows and Linux. Possible next steps (not planned yet): PDF of mock-exam results, a smaller jlink
 runtime for the installers, code signing / notarisation for macOS and Windows.
 
-### Release 1.1.0 — tagged 2026-12-11 (CI release pending)
+### Release 1.1.0 — done 2026-12-11 (CI green on all 4 platforms; release has .msi, .deb, 2× .dmg)
 - DC motor rewritten on `parts/DcMotorPhysics` (V = Ra·i + Ke·ω, J·dω/dt = Kt·i − B·ω − (Tc + T_load)·sign ω; Kt = Ke;
   constants from rated V, no-load rpm, no-load current, Ra, τm; half of the no-load friction Coulomb, half viscous;
   semi-implicit integration). New props noload, load, tau. DcMotorTest checks start-up and settled current/speed.
