@@ -5,7 +5,7 @@
     <parent>
         <groupId>com.embedlab</groupId>
         <artifactId>embedlab-studio</artifactId>
-        <version>1.0.0</version>
+        <version>1.1.0</version>
     </parent>
     <artifactId>embedlab-app</artifactId>
 
@@ -14,7 +14,7 @@
         <app.mainClass>com.embedlab.app.Launcher</app.mainClass>
         <app.name>EmbedLab Studio</app.name>
         <app.vendor>Sankar S</app.vendor>
-        <app.version>1.0.0</app.version>
+        <app.version>1.1.0</app.version>
         <app.description>Embedded systems practical workspace (simulated)</app.description>
         <app.copyright>Copyright 2026 Sankar S</app.copyright>
         <app.url>https://github.com/sankarshan3108-fsd/embedlab-studio</app.url>

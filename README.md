@@ -18,15 +18,20 @@ practicals; the course content offers "Try it in Workspace" starting points.
 ## Download & install
 
 **Get the latest version from the [Releases page](https://github.com/sankarshan3108-fsd/embedlab-studio/releases/latest)**
-(version 1.0.0: [release v1.0.0](https://github.com/sankarshan3108-fsd/embedlab-studio/releases/tag/v1.0.0)). The
+(version 1.1.0: [release v1.1.0](https://github.com/sankarshan3108-fsd/embedlab-studio/releases/tag/v1.1.0)). The
 installers include their own Java runtime — you do not need Java, Maven or VS Code.
+
+**New in 1.1.0:** a realistic DC motor (back-EMF, friction, inertia, load torque; start-up current settles to the
+no-load current), part values (rpm, current, voltage, torque) that instruments can plot, and a supply warning that tells
+start-up inrush apart from a real short circuit. See [RELEASE_NOTES.md](RELEASE_NOTES.md). Upgrading: install the new
+file over 1.0.0.
 
 | Your computer | File | How to install |
 |---|---|---|
-| Windows 10 / 11 (64-bit) | `EmbedLab-Studio-1.0.0-Windows-x64.msi` | Double-click it. If SmartScreen says *"Windows protected your PC"*, click **More info → Run anyway** (the app is not code-signed). Start it from the Start menu or by typing "EmbedLab" in Windows Search. |
-| Mac with Apple Silicon (M1–M4) | `EmbedLab-Studio-1.0.0-macOS-AppleSilicon-arm64.dmg` | Open the .dmg and drag **EmbedLab Studio** to **Applications**. First launch: **right-click → Open** (not notarized). On macOS 15+: System Settings → Privacy & Security → **Open Anyway**. Then use Spotlight or Launchpad. |
-| Mac with an Intel processor | `EmbedLab-Studio-1.0.0-macOS-Intel-x64.dmg` | Same as above. |
-| Ubuntu / Debian (64-bit) | `embedlab-studio_1.0.0-1_amd64.deb` | `sudo apt install ./embedlab-studio_1.0.0-1_amd64.deb`, then start it from the applications menu (Education). |
+| Windows 10 / 11 (64-bit) | `EmbedLab-Studio-1.1.0-Windows-x64.msi` | Double-click it. If SmartScreen says *"Windows protected your PC"*, click **More info → Run anyway** (the app is not code-signed). Start it from the Start menu or by typing "EmbedLab" in Windows Search. |
+| Mac with Apple Silicon (M1–M4) | `EmbedLab-Studio-1.1.0-macOS-AppleSilicon-arm64.dmg` | Open the .dmg and drag **EmbedLab Studio** to **Applications**. First launch: **right-click → Open** (not notarized). On macOS 15+: System Settings → Privacy & Security → **Open Anyway**. Then use Spotlight or Launchpad. |
+| Mac with an Intel processor | `EmbedLab-Studio-1.1.0-macOS-Intel-x64.dmg` | Same as above. |
+| Ubuntu / Debian (64-bit) | `embedlab-studio_1.1.0-1_amd64.deb` | `sudo apt install ./embedlab-studio_1.1.0-1_amd64.deb`, then start it from the applications menu (Education). |
 
 Not sure which Mac you have? Apple menu  → **About This Mac**: *Chip: Apple M…* = Apple Silicon, *Processor: Intel* =
 Intel. Double-clicking a saved practical (`.embl`) opens it in EmbedLab Studio on every system.
@@ -160,15 +165,15 @@ installers include their own Java runtime and are built with `jpackage` (part of
 
 | Platform | Command (from the `embedlab-studio` folder) | Result in `embedlab-app/target/installer/` | Needs |
 |---|---|---|---|
-| Windows | `mvn -Pwindows -pl embedlab-app -am package -DskipTests` | `EmbedLab Studio-1.0.0.msi` (per-user install, Start-menu entry, desktop shortcut) | [WiX Toolset 3.14](https://github.com/wixtoolset/wix3/releases) on the PATH (the portable `wix314-binaries.zip` is enough) |
-| Linux | `mvn -Plinux -pl embedlab-app -am package -DskipTests` | `embedlab-studio_1.0.0-1_amd64.deb` (or `_arm64`) | `dpkg-deb` and `fakeroot` |
-| macOS (Apple Silicon or Intel) | `mvn -Pmac -pl embedlab-app -am package -DskipTests` | `EmbedLab Studio-1.0.0.dmg` for the Mac's own CPU | Xcode command-line tools |
+| Windows | `mvn -Pwindows -pl embedlab-app -am package -DskipTests` | `EmbedLab Studio-1.1.0.msi` (per-user install, Start-menu entry, desktop shortcut) | [WiX Toolset 3.14](https://github.com/wixtoolset/wix3/releases) on the PATH (the portable `wix314-binaries.zip` is enough) |
+| Linux | `mvn -Plinux -pl embedlab-app -am package -DskipTests` | `embedlab-studio_1.1.0-1_amd64.deb` (or `_arm64`) | `dpkg-deb` and `fakeroot` |
+| macOS (Apple Silicon or Intel) | `mvn -Pmac -pl embedlab-app -am package -DskipTests` | `EmbedLab Studio-1.1.0.dmg` for the Mac's own CPU | Xcode command-line tools |
 
 All installers register `.embl` files, so double-clicking a practical opens it in EmbedLab Studio. The Windows
 installer uses a fixed upgrade code, so installing a newer version replaces the old one.
 
 Every CI run builds all four installers, really installs each one, launches it (on macOS through LaunchServices, like
-Spotlight and Launchpad), opens a `.embl` practical and uninstalls it again. Pushing a tag such as `v1.0.0` also
+Spotlight and Launchpad), opens a `.embl` practical and uninstalls it again. Pushing a tag such as `v1.1.0` also
 publishes a GitHub Release with the four installers and [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ### First steps in the app

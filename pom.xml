@@ -6,7 +6,7 @@
 
     <groupId>com.embedlab</groupId>
     <artifactId>embedlab-studio</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <packaging>pom</packaging>
     <name>EmbedLab Studio</name>
     <description>Embedded Systems Practical Laboratory - open practical workspace (simulated hardware)</description>

@@ -131,6 +131,16 @@ UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.scrip
 macOS Intel, Windows and Linux. Possible next steps (not planned yet): PDF of mock-exam results, a smaller jlink
 runtime for the installers, code signing / notarisation for macOS and Windows.
 
+### Release 1.1.0 — tagged 2026-12-11 (CI release pending)
+- DC motor rewritten on `parts/DcMotorPhysics` (V = Ra·i + Ke·ω, J·dω/dt = Kt·i − B·ω − (Tc + T_load)·sign ω; Kt = Ke;
+  constants from rated V, no-load rpm, no-load current, Ra, τm; half of the no-load friction Coulomb, half viscous;
+  semi-implicit integration). New props noload, load, tau. DcMotorTest checks start-up and settled current/speed.
+- `ComponentModel.quantities()` + `api/Quantities` (numbers parsed from readouts; motor overrides with signed values + torque).
+- DC supply: constant-current mode under 0.2 s = start-up inrush (informational note); ≥ 0.2 s = possible short warning.
+  onTime returns true when it raises that warning, because component warnings are only collected during a solve.
+- Version 1.1.0 in all POMs (app.version), CI installer names, README, RELEASE_NOTES ("What's new"). Same MSI upgrade
+  UUID, so 1.1.0 replaces 1.0.0 on Windows.
+
 ### Release 1.0.0 (standalone installers) — done 2026-12-11
 - Windows .msi built on this PC with jpackage + portable WiX 3.14.1 (`~/.embedlab-tools/wix314`, added to env.sh):
   name "EmbedLab Studio", vendor "Sankar S", 1.0.0, icon, Start-menu group, desktop shortcut, folder chooser,

@@ -78,21 +78,21 @@ jobs:
           - name: Windows x64 (.msi)
             os: windows-2022
             profile: windows
-            out: EmbedLab-Studio-1.0.0-Windows-x64.msi
+            out: EmbedLab-Studio-1.1.0-Windows-x64.msi
           - name: Linux x64 (.deb)
             os: ubuntu-latest
             profile: linux
-            out: embedlab-studio_1.0.0-1_amd64.deb
+            out: embedlab-studio_1.1.0-1_amd64.deb
           - name: macOS Apple Silicon (.dmg)
             os: macos-15
             profile: mac
             arch: arm64
-            out: EmbedLab-Studio-1.0.0-macOS-AppleSilicon-arm64.dmg
+            out: EmbedLab-Studio-1.1.0-macOS-AppleSilicon-arm64.dmg
           - name: macOS Intel (.dmg)
             os: macos-15-intel
             profile: mac
             arch: x86_64
-            out: EmbedLab-Studio-1.0.0-macOS-Intel-x64.dmg
+            out: EmbedLab-Studio-1.1.0-macOS-Intel-x64.dmg
     defaults:
       run:
         shell: bash
@@ -246,7 +246,7 @@ jobs:
           path: target/screenshots/*.png
           if-no-files-found: ignore
 
-  # A tag like v1.0.0 publishes a GitHub Release with the four installers.
+  # A tag like v1.1.0 publishes a GitHub Release with the four installers.
   release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
