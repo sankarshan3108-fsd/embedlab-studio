@@ -48,7 +48,7 @@ public final class ComponentRegistry {
 
     /** Definitions grouped by category in a stable order. */
     public Map<String, List<ComponentDefinition>> byCategory() {
-        List<String> order = List.of("Boards & ICs", "Power", "Passives", "Inputs", "Sensors", "Outputs", "Actuators",
+        List<String> order = List.of("Boards", "Boards & ICs", "Power", "Passives", "Semiconductors", "Inputs", "Sensors", "Outputs", "Actuators",
                 "Communication", "Instruments");
         Map<String, List<ComponentDefinition>> m = new LinkedHashMap<>();
         for (String c : order) m.put(c, new ArrayList<>());

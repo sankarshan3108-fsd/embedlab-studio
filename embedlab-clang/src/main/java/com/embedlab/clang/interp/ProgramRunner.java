@@ -1,7 +1,7 @@
 package com.embedlab.clang.interp;
 
 import com.embedlab.clang.Program;
-import com.embedlab.vmcu.Vmcu;
+import com.embedlab.mcu.McuCore;
 
 import java.util.Collections;
 import java.util.List;
@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Runs a {@link Program} on a {@link Vmcu} as a coroutine of the simulation thread: the interpreter has its own
+ * Runs a {@link Program} on an {@link McuCore} as a coroutine of the simulation thread: the interpreter has its own
  * thread, but only one of the two ever runs at a time. {@link #runUntil} lets the CPU run until a cycle limit,
  * a pin change (so the circuit can react at the exact time), a breakpoint, or a fault.
  */
@@ -20,7 +20,7 @@ public final class ProgramRunner {
     private enum Step { NONE, INTO, OVER, OUT }
 
     private final Program program;
-    private final Vmcu mcu;
+    private final McuCore mcu;
     private final Interpreter interp;
     private final Object lock = new Object();
     private Thread thread;
@@ -41,7 +41,7 @@ public final class ProgramRunner {
     private volatile String pausedFile;
     private volatile int pausedLine;
 
-    public ProgramRunner(Program program, Vmcu mcu) {
+    public ProgramRunner(Program program, McuCore mcu) {
         this.program = program;
         this.mcu = mcu;
         this.interp = new Interpreter(program, mcu, new Interpreter.Hooks() {
@@ -54,7 +54,13 @@ public final class ProgramRunner {
 
     public Program program() { return program; }
     public Interpreter interpreter() { return interp; }
-    public Vmcu mcu() { return mcu; }
+    public McuCore mcu() { return mcu; }
+
+    /** A pin changed outside the CPU (an input edge or a peripheral): the CPU should yield at the next statement. */
+    public void pinChanged() { yieldRequested = true; }
+
+    /** Cycle until which the CPU is only waiting (delay, empty loop), or -1 while it executes. */
+    public long idleUntil() { return interp.idleUntil(); }
     public State state() { return state; }
     public RuntimeFault fault() { return fault; }
     public String pausedFile() { return pausedFile; }
@@ -73,7 +79,7 @@ public final class ProgramRunner {
         limit = limitCycle;
         yieldRequested = false;
         if (thread == null) {
-            thread = new Thread(this::cpuMain, "vmcu-" + mcu.name());
+            thread = new Thread(this::cpuMain, "cpu-" + mcu.name());
             thread.setDaemon(true);
             state = State.RUNNING;
             thread.start();

@@ -12,7 +12,7 @@ import com.embedlab.core.Units;
 import com.embedlab.instruments.graph.GraphData;
 import com.embedlab.instruments.signal.Measurements;
 import com.embedlab.instruments.signal.Trace;
-import com.embedlab.workspace.boards.VmcuBoardModel;
+
 import com.embedlab.workspace.model.Practical;
 
 import java.util.Locale;
@@ -86,7 +86,7 @@ public final class SweepRunner {
                 }
                 case VARIABLE -> {
                     ComponentModel m = e.model(cp[0]);
-                    if (!(m instanceof VmcuBoardModel b) || b.program() == null) yield Double.NaN;
+                    if (!(m instanceof com.embedlab.workspace.boards.ProgrammableModel b) || b.program() == null) yield Double.NaN;
                     Ast.Var v = b.program().globals().stream().filter(gv -> gv.name.equals(cp[1])).findFirst()
                             .orElseThrow(() -> new IllegalArgumentException(cp[0] + " has no global variable " + cp[1]));
                     long raw = b.mcu().peek(v.address, v.type.size());

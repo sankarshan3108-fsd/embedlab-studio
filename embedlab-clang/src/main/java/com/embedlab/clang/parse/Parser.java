@@ -20,7 +20,8 @@ public final class Parser {
     private static final Set<String> TYPE_KEYWORDS = Set.of("void", "char", "short", "int", "long", "signed", "unsigned",
             "float", "double", "bool", "_Bool", "struct", "enum", "union", "const", "volatile", "static", "extern", "register",
             "inline", "typedef", "auto");
-    private static final Set<String> UNSUPPORTED_KEYWORDS = Set.of("goto", "union", "asm", "__asm");
+    private static final Set<String> UNSUPPORTED_KEYWORDS = Set.of("goto", "union");
+    private static final Set<String> ASM_KEYWORDS = Set.of("asm", "__asm", "__asm__");
 
     private final List<Token> t;
     private int p;
@@ -30,6 +31,10 @@ public final class Parser {
     private final Map<String, Long> enumConsts = new HashMap<>();
     private final Set<String> classNames;
     private final Set<String> objectNames = new HashSet<>();
+    /** const integer variables with constant initialisers: allowed as array sizes in C++ (Arduino sketches). */
+    private final Map<String, Long> constInts = new HashMap<>();
+    private boolean cpp = true;
+    private int hiddenVars;
 
     public Parser(List<Token> tokens, Set<String> classNames, Set<String> builtinObjects) {
         this.t = tokens;
@@ -38,6 +43,9 @@ public final class Parser {
     }
 
     public Map<String, Long> enumConstants() { return enumConsts; }
+
+    /** C++ rules (Arduino sketches) or C rules (LPC2148 programs). */
+    public Parser cpp(boolean on) { cpp = on; return this; }
 
     // ------------------------------------------------------------------ token helpers
 
@@ -110,6 +118,9 @@ public final class Parser {
                 Function f = new Function(d.name, d.type, d.tok.file(), d.tok.line());
                 f.params.addAll(d.funcParams);
                 f.variadic = d.variadic;
+                String attr = spec.interrupt;
+                while (at("__attribute__")) { next(); String k = attribute(); if (k != null) attr = k; }
+                if (attr != null) f.isrVector = d.name;          // handler registered by name (VIC / CMSIS naming)
                 if (accept("__interrupt")) {
                     if (accept("(")) { f.isrVector = ident("interrupt vector"); expect(")", "after the vector name"); }
                     else f.isrVector = d.name.startsWith("ISR_") ? d.name.substring(4) + "_vect" : d.name;
@@ -129,6 +140,7 @@ public final class Parser {
                 v.isConst = spec.isConst;
                 if (accept("=")) v.init = initializer();
                 fixArrayLength(v);
+                rememberConst(v);
                 if (!spec.isExtern || v.init != null) unit.globals.add(v);
             }
             if (accept(",")) continue;
@@ -138,7 +150,7 @@ public final class Parser {
     }
 
     private String hintForType(String name) {
-        if (name.matches("u?int(8|16|32|64)_t") || name.equals("size_t")) return "Add #include <stdint.h> (or #include \"vmcu.h\") at the top.";
+        if (name.matches("u?int(8|16|32|64)_t") || name.equals("size_t")) return "Add #include <stdint.h> (or #include <Arduino.h>) at the top.";
         if (name.equals("bool")) return "bool is built in; check the spelling.";
         if (classNames.stream().anyMatch(c -> c.equalsIgnoreCase(name))) return "Class names are case-sensitive.";
         return "Check the spelling, or declare it with typedef/struct before using it.";
@@ -200,6 +212,25 @@ public final class Parser {
     private static final class Spec {
         CType type;
         boolean isStatic, isVolatile, isConst, typedef, isExtern;
+        /** "IRQ" / "FIQ" from __attribute__((interrupt("IRQ"))), else null. */
+        String interrupt;
+    }
+
+    /** Skips __attribute__((...)); returns the interrupt kind if it is an interrupt attribute. */
+    private String attribute() throws CompileException {
+        expect("(", "after __attribute__");
+        int depth = 1;
+        String kind = null;
+        boolean sawInterrupt = false;
+        while (depth > 0) {
+            Token x = next();
+            if (x.kind() == Token.Kind.EOF) throw err(x, "Unclosed __attribute__((...)).", "");
+            if (x.kind() == Token.Kind.PUNCT && x.is("(")) depth++;
+            else if (x.kind() == Token.Kind.PUNCT && x.is(")")) depth--;
+            else if (x.kind() == Token.Kind.IDENT && (x.is("interrupt") || x.is("isr") || x.is("__interrupt__"))) { sawInterrupt = true; kind = "IRQ"; }
+            else if (sawInterrupt && x.kind() == Token.Kind.STRING) kind = x.text().toUpperCase();
+        }
+        return kind;
     }
 
     private Spec specifiers() throws CompileException {
@@ -216,6 +247,7 @@ public final class Parser {
                 case "static" -> s.isStatic = true;
                 case "extern" -> s.isExtern = true;
                 case "register", "inline", "auto" -> { }
+                case "__attribute__" -> { p++; String k = attribute(); if (k != null) s.interrupt = k; continue; }
                 case "volatile" -> s.isVolatile = true;
                 case "const" -> s.isConst = true;
                 case "typedef" -> s.typedef = true;
@@ -363,7 +395,7 @@ public final class Parser {
             if (accept("]")) { dims.add(-1); continue; }
             Token at = peek();
             long n = constInt(conditional(), "array size");
-            if (n <= 0 || n > 65536) throw err(at, "Array size must be between 1 and 65536 (got " + n + ").", "The VMCU has 64 KB of SRAM.");
+            if (n <= 0 || n > 65536) throw err(at, "Array size must be between 1 and 65536 (got " + n + ").", "Large arrays do not fit in the SRAM of a microcontroller.");
             dims.add((int) n);
             expect("]", "after the array size");
         }
@@ -395,10 +427,24 @@ public final class Parser {
 
     // ------------------------------------------------------------------ constant expressions
 
+    private void rememberConst(Var v) {
+        if (!v.isConst || !(v.type instanceof CType.Int) || v.init == null || v.init instanceof InitList) return;
+        Long c = ConstEval.eval(v.init, merged());
+        if (c != null) constInts.put(v.name, ((CType.Int) v.type).normalize(c));
+    }
+
+    private Map<String, Long> merged() {
+        if (!cpp || constInts.isEmpty()) return enumConsts;
+        Map<String, Long> m = new HashMap<>(constInts);
+        m.putAll(enumConsts);
+        return m;
+    }
+
     private long constInt(Expr e, String what) throws CompileException {
-        Long v = ConstEval.eval(e, enumConsts);
+        Long v = ConstEval.eval(e, merged());
         if (v == null) throw new CompileException(Diagnostic.error(e.file, e.line, e.col,
-                "The " + what + " must be a constant number.", "Use a literal, a #define or an enum constant."));
+                "The " + what + " must be a constant number.", cpp ? "Use a literal, a #define, an enum constant or a const int with a constant value."
+                : "Use a literal, a #define or an enum constant (in C a const variable is not a constant expression)."));
         return v;
     }
 
@@ -421,6 +467,7 @@ public final class Parser {
     private Stmt statement() throws CompileException {
         Token x = peek();
         unsupportedCheck(x);
+        if (x.kind() == Token.Kind.IDENT && ASM_KEYWORDS.contains(x.text())) return inlineAsm();
         if (at("{")) return block();
         if (accept(";")) return new Empty(x.file(), x.line());
         if (x.kind() == Token.Kind.IDENT) {
@@ -454,6 +501,8 @@ public final class Parser {
                 case "for" -> {
                     next();
                     expect("(", "after 'for'");
+                    Stmt range = rangeFor(x);
+                    if (range != null) return range;
                     Stmt init;
                     if (accept(";")) init = null;
                     else if (startsType()) init = localDecl();
@@ -507,6 +556,79 @@ public final class Parser {
         return new ExprStmt(x.file(), x.line(), e);
     }
 
+    /**
+     * C++ range-based for over an array: {@code for (T v : arr) body} becomes
+     * {@code for (int i = 0; i < sizeof(arr) / sizeof(arr[0]); i++) { T v = arr[i]; body }}.
+     */
+    private Stmt rangeFor(Token forTok) throws CompileException {
+        int save = p;
+        if (!startsType()) return null;
+        Spec spec = specifiers();
+        Declarator d;
+        try {
+            d = declaratorOptionalName(spec.type);
+        } catch (CompileException e) { p = save; return null; }
+        if (d.name == null || !at(":")) { p = save; return null; }
+        next();
+        Token arrTok = peek();
+        String arr = ident("the array to loop over");
+        expect(")", "to close the for(... : ...)");
+        Stmt body = statement();
+        String f = forTok.file();
+        int l = forTok.line(), c = forTok.col();
+        String idx = "__range_i" + (hiddenVars++);
+        Var iv = new Var(idx, CType.INT, f, l);
+        iv.init = new IntLit(f, l, c, 0, CType.INT);
+        Stmt init = new DeclStmt(f, l, new ArrayList<>(List.of(iv)));
+        Expr count = new Binary(f, l, c, "/", new SizeofType(f, l, c, null, new Ident(f, l, c, arr)),
+                new SizeofType(f, l, c, null, new Index(f, l, c, new Ident(f, l, c, arr), new IntLit(f, l, c, 0, CType.INT))));
+        Expr cond = new Binary(f, l, c, "<", new Ident(f, l, c, idx), count);
+        Expr step = new Postfix(f, l, c, "++", new Ident(f, l, c, idx));
+        Var ev = new Var(d.name, d.type, d.tok.file(), d.tok.line());
+        ev.isConst = spec.isConst;
+        ev.init = new Index(arrTok.file(), arrTok.line(), arrTok.col(), new Ident(f, l, c, arr), new Ident(f, l, c, idx));
+        Block b = new Block(f, l, new ArrayList<>(List.of(new DeclStmt(f, l, new ArrayList<>(List.of(ev))), body)));
+        b.endLine = body instanceof Block bb ? bb.endLine : l;
+        return new For(f, l, init, cond, step, b);
+    }
+
+    /** {@code __asm__ [volatile] ("template" [: outputs [: inputs [: clobbers]]]);} */
+    private Stmt inlineAsm() throws CompileException {
+        Token start = next();
+        while (accept("volatile") || accept("__volatile__")) { }
+        expect("(", "after " + start.text());
+        StringBuilder tmpl = new StringBuilder();
+        if (peek().kind() != Token.Kind.STRING) throw err(peek(), "Inline assembly needs a string with the instruction(s).",
+                "e.g. __asm__ volatile (\"MLA %0, %1, %2, %0\" : \"+r\" (acc) : \"r\" (s), \"r\" (w));");
+        while (peek().kind() == Token.Kind.STRING) tmpl.append(next().text());
+        List<InlineAsm.Operand> outs = new ArrayList<>(), ins = new ArrayList<>();
+        List<String> clob = new ArrayList<>();
+        if (accept(":")) {
+            asmOperands(outs);
+            if (accept(":")) {
+                asmOperands(ins);
+                if (accept(":")) {
+                    while (peek().kind() == Token.Kind.STRING) { clob.add(next().text()); if (!accept(",")) break; }
+                }
+            }
+        }
+        expect(")", "to close the inline assembly");
+        expect(";", "after the inline assembly");
+        return new InlineAsm(start.file(), start.line(), tmpl.toString(), outs, ins, clob);
+    }
+
+    private void asmOperands(List<InlineAsm.Operand> list) throws CompileException {
+        if (at(":") || at(")")) return;
+        do {
+            if (peek().kind() != Token.Kind.STRING) throw err(peek(), "Expected an operand constraint such as \"r\" or \"+r\".", "");
+            String cons = next().text();
+            expect("(", "after the operand constraint");
+            Expr e = expression();
+            expect(")", "after the operand");
+            list.add(new InlineAsm.Operand(cons, e));
+        } while (accept(","));
+    }
+
     private Stmt localDecl() throws CompileException {
         Token start = peek();
         Spec spec = specifiers();
@@ -522,6 +644,7 @@ public final class Parser {
             v.isConst = spec.isConst;
             if (accept("=")) v.init = initializer();
             fixArrayLength(v);
+            rememberConst(v);
             vars.add(v);
         } while (accept(","));
         expect(";", "after the declaration");

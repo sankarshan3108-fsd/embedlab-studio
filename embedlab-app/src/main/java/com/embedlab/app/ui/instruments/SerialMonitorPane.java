@@ -202,7 +202,7 @@ public final class SerialMonitorPane extends BorderPane {
     private void updateStatus() {
         InstrumentHub.SerialPort p = port.getValue();
         String s;
-        if (p == null) s = "No board with UART/Serial is in this circuit. Add a VMCU board and use Serial.begin(9600) / Serial.println(...).";
+        if (p == null) s = "No board with UART/Serial is in this circuit. Add an ESP32 DevKit or Arduino Uno and use Serial.begin(115200) / Serial.println(...).";
         else if (hub.runner() == null) s = "Press Run (F5) to see what " + p.label() + " prints. Monitor set to " + baud.getValue() + " baud.";
         else if (lastSenderBaud > 0 && !SerialLine.compatible(lastSenderBaud, baud.getValue()))
             s = String.format(Locale.ROOT, "⚠ %s sends at about %.0f baud but this monitor is set to %d baud, so the text is garbled. "

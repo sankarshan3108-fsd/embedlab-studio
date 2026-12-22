@@ -27,8 +27,9 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 |---|---|---|
 | 1 | Design system (Paper/Graphite tokens in one theme file, IBM Plex Sans/Mono, Feather line icons) and the new shell: icon rail (Home, Lab Manual, Workspace, Course, Progress, Settings), status bar, toasts, resizable instrument dock (bottom or right, saved per user), 5-step tour, theme follows the OS | **done** |
 | 2 | Removed: 8051 and RV32I simulators, generic VMCU board, Compare Runs, CPU/Pipeline pane, RTOS visualizer, example practicals, the 11-module course, CAN, parts no 25CS211 practical uses (basics kept). Old `.embl` files open with a clear notice; removed parts stay in the file as placeholders | **done** |
-| 3 | ESP32 DevKit + Arduino Uno boards, C/C++ language extensions, Static/Dynamic programs | next |
-| 4–8 | New components + power cycle/NVS, Wi-Fi/MQTT, ARM7 + LPC2148, VHDL + FPGA, TinyML tools | planned |
+| 3 | **ESP32 DevKit V1** (30 pins, 3.3 V, 12-bit ADC, LEDC PWM, input-only GPIO34–39, hardware timers core 3.x) and **Arduino Uno** (5 V, 10-bit ADC, I2C slave with Wire pull-ups to 5 V) replace the VMCU. The manual's sketches run unmodified (range-for, `const int` array sizes, `IRAM_ATTR`, `&callback`, `Serial.printf`/`parseInt` with the real 1 s timeout, `snprintf`, `round` half-away, C-exact `%f`, busy-wait fast-forward, inline-asm syntax). Every board holds a **Static** and a **Dynamic** program with a toggle in the Code tab and a **Compare** view | **done** |
+| 4 | New components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration sensor, pulse generator), I2C/level-shifter ERC, Reset/Power cycle and NVS | next |
+| 5–8 | New components + power cycle/NVS, Wi-Fi/MQTT, ARM7 + LPC2148, VHDL + FPGA, TinyML tools | planned |
 | 9–12 | Lab Manual guides + Check my circuit, OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the

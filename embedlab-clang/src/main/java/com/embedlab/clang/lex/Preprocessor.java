@@ -52,7 +52,13 @@ public final class Preprocessor {
 
     /** Preprocess a source file into a token stream ending with EOF. */
     public List<Token> process(String source, String file) throws CompileException {
+        return process(source, file, List.of());
+    }
+
+    /** Like {@link #process(String, String)} with headers included first (the Arduino IDE adds Arduino.h to every sketch). */
+    public List<Token> process(String source, String file, List<String> forcedIncludes) throws CompileException {
         List<Token> out = new ArrayList<>();
+        for (String h : forcedIncludes) processInto(Lexer.lex("#include <" + h + ">" + System.lineSeparator(), "<built-in>"), out);
         processInto(Lexer.lex(source, file), out);
         Token last = out.isEmpty() ? Token.of(Token.Kind.EOF, "", file, 1, 1) : out.get(out.size() - 1);
         out.add(Token.of(Token.Kind.EOF, "", file, last.line(), last.col()));
@@ -397,7 +403,7 @@ public final class Preprocessor {
         }
     }
 
-    /** Resolver over a fixed map plus a fallback (used by tests and the VMCU toolchain). */
+    /** Resolver over a fixed map plus a fallback (used by tests and the board toolchains). */
     public static IncludeResolver of(Map<String, String> headers, Function<String, String> userFiles) {
         return new IncludeResolver() {
             @Override public String resolve(String name, boolean angle) {

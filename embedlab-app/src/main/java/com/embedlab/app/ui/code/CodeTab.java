@@ -14,15 +14,13 @@ import com.embedlab.clang.Compiler;
 import com.embedlab.clang.Diagnostic;
 import com.embedlab.clang.Program;
 import com.embedlab.clang.ast.Ast;
-import com.embedlab.clang.hal.VmcuHal;
-import com.embedlab.clang.interp.Costs;
 import com.embedlab.clang.interp.Interpreter;
 import com.embedlab.clang.interp.ProgramRunner;
 import com.embedlab.clang.rt.Builtin;
 import com.embedlab.clang.rt.Builtins;
 import com.embedlab.circuit.model.Schematic.PlacedComponent;
 import com.embedlab.core.Units;
-import com.embedlab.workspace.boards.VmcuBoardModel;
+import com.embedlab.workspace.boards.ProgrammableModel;
 import com.embedlab.workspace.model.Practical;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -139,6 +137,8 @@ public final class CodeTab implements PracticalTab, EditTarget {
         SplitPane.setResizableWithParent(left, false);
         root.setCenter(split);
         root.setTop(toolbar());
+        com.embedlab.app.DebugScript.register("compare", arg -> compareRuns());   // UI checks
+        com.embedlab.app.DebugScript.register("program", arg -> setActive(arg)); // program:static | program:dynamic
         setTimingNote("c");
         timing.getStyleClass().add("assumption-note");
         Region sp = new Region();
@@ -165,8 +165,22 @@ public final class CodeTab implements PracticalTab, EditTarget {
         Button out = small(org.kordamp.ikonli.feather.Feather.ARROW_UP_LEFT, "Out", "Step out: run until the current function returns (Shift+F11)", () -> debugStep("out"));
         Button hal = small(Icons.INFO, "What does this call do?", "Shows the register writes behind the HAL call on the caret line", this::explainHal);
         boardBox.setPromptText("board");
-        boardBox.setTooltip(new Tooltip("Which board the debugger controls"));
-        return new ToolBar(build, new Separator(), cont, pause, into, over, out, new Label("Board"), boardBox, new Separator(), hal);
+        boardBox.setTooltip(new Tooltip("Which board the Static/Dynamic switch and the debugger control"));
+        staticBtn.setToggleGroup(programGroup);
+        dynamicBtn.setToggleGroup(programGroup);
+        staticBtn.getStyleClass().add("first");
+        dynamicBtn.getStyleClass().add("last");
+        staticBtn.setTooltip(new Tooltip("Run the board's Static program (the manual's fixed test)"));
+        dynamicBtn.setTooltip(new Tooltip("Run the board's Dynamic program (sensor-driven / interactive)"));
+        javafx.scene.layout.HBox seg = new javafx.scene.layout.HBox(staticBtn, dynamicBtn);
+        seg.getStyleClass().add("segmented");
+        staticBtn.setOnAction(e -> setActive("static"));
+        dynamicBtn.setOnAction(e -> setActive("dynamic"));
+        boardBox.valueProperty().addListener((o, a, v) -> syncActive());
+        Button compare = small(org.kordamp.ikonli.feather.Feather.COLUMNS, "Compare", "Run the Static and the Dynamic program and show their outputs side by side",
+                this::compareRuns);
+        return new ToolBar(new Label("Board"), boardBox, seg, compare, new Separator(), build, new Separator(), cont, pause, into, over, out,
+                new Separator(), hal);
     }
 
     private Node debuggerPanel() {
@@ -212,7 +226,10 @@ public final class CodeTab implements PracticalTab, EditTarget {
 
     private String boardsUsing(String file) {
         List<String> ids = new ArrayList<>();
-        for (PlacedComponent c : p().schematic.components) if (file.equals(c.props.get("program"))) ids.add(c.id);
+        for (PlacedComponent c : p().schematic.components) {
+            if (file.equals(c.props.get("program"))) ids.add(c.id + " (Static)");
+            else if (file.equals(c.props.get("programDynamic"))) ids.add(c.id + " (Dynamic)");
+        }
         return String.join(", ", ids);
     }
 
@@ -230,6 +247,50 @@ public final class CodeTab implements PracticalTab, EditTarget {
         }
     }
 
+    private final javafx.scene.control.ToggleGroup programGroup = new javafx.scene.control.ToggleGroup();
+    private final javafx.scene.control.ToggleButton staticBtn = new javafx.scene.control.ToggleButton("Static");
+    private final javafx.scene.control.ToggleButton dynamicBtn = new javafx.scene.control.ToggleButton("Dynamic");
+
+    private PlacedComponent selectedBoardComponent() {
+        String id = boardBox.getValue();
+        return id == null ? null : p().schematic.component(id).orElse(null);
+    }
+
+    /** Reflect the selected board's active program in the segmented switch. */
+    private void syncActive() {
+        PlacedComponent c = selectedBoardComponent();
+        boolean has = c != null && c.props.containsKey("programDynamic");
+        staticBtn.setDisable(!has);
+        dynamicBtn.setDisable(!has);
+        if (!has) { programGroup.selectToggle(null); return; }
+        (c.prop("active", "static").equals("dynamic") ? dynamicBtn : staticBtn).setSelected(true);
+    }
+
+    /** Switch the board between its Static and Dynamic program and open that file. */
+    private void setActive(String which) {
+        PlacedComponent c = selectedBoardComponent();
+        if (c == null) return;
+        if (!which.equals(c.prop("active", "static"))) {
+            c.props.put("active", which);
+            ctx.changed();
+            ctx.app().console(AppContext.ConsoleLevel.INFO, "Code", c.id + " now runs its " + (which.equals("dynamic") ? "Dynamic" : "Static")
+                    + " program. Press Run to start it.");
+        }
+        String f = c.props.get(which.equals("dynamic") ? "programDynamic" : "program");
+        if (f != null && files.contains(f)) fileList.getSelectionModel().select(f);
+        syncActive();
+    }
+
+    private void compareRuns() {
+        PlacedComponent c = selectedBoardComponent();
+        if (c == null || !c.props.containsKey("programDynamic")) {
+            Dialogs.info("Compare Static and Dynamic", "Select a board that has a Static and a Dynamic program first.");
+            return;
+        }
+        flush();
+        CompareView.show(ctx, c);
+    }
+
     private void refreshBoards() {
         String sel = boardBox.getValue();
         List<String> ids = new ArrayList<>();
@@ -237,10 +298,13 @@ public final class CodeTab implements PracticalTab, EditTarget {
         boardBox.getItems().setAll(ids);
         if (sel != null && ids.contains(sel)) boardBox.setValue(sel);
         else if (!ids.isEmpty()) boardBox.setValue(ids.get(0));
+        syncActive();
     }
 
     private String languageOf(String file) {
-        return p().source(file).map(s -> s.language).orElse(file.endsWith(".c") || file.endsWith(".h") ? "c" : "asm8051");
+        return p().source(file).map(s -> s.language).orElse(file.endsWith(".s") || file.endsWith(".S") ? "arm-asm"
+                : file.endsWith(".vhd") || file.endsWith(".vhdl") ? "vhdl" : file.endsWith(".py") ? "python"
+                : file.endsWith(".ino") || file.endsWith(".cpp") ? "cpp" : "c");
     }
 
     private CodeArea editorFor(String file) {
@@ -324,15 +388,14 @@ public final class CodeTab implements PracticalTab, EditTarget {
         status.setText(file + (boards.isEmpty() ? "  (not used by any board — select it in a board's Program property)" : "  ·  runs on " + boards));
     }
 
-    /** The timing assumption depends on what runs the file: C on the VMCU is approximate, assembly is cycle-counted. */
+    /** The timing assumption depends on the board that runs the file. */
     private void setTimingNote(String lang) {
         switch (lang) {
-            case "asm8051" -> { timing.setText("8051 timing: cycle-exact, 12 clocks per machine cycle · SIMULATED — not real hardware");
-                timing.setTooltip(new Tooltip("Every instruction takes its datasheet number of machine cycles (1, 2 or 4).")); }
-            case "rv32i" -> { timing.setText("RV32I timing: 5-stage pipeline model · SIMULATED — not real hardware");
-                timing.setTooltip(new Tooltip("1 cycle per instruction + 1 per load-use stall + 2 per taken branch or jump (flush).")); }
-            default -> { timing.setText("Approximate timing (cycle-cost model) · SIMULATED — not real hardware");
-                timing.setTooltip(new Tooltip(Costs.DESCRIPTION)); }
+            default -> {
+                var t = targetFor(current == null ? "" : current);
+                timing.setText(t.displayName() + ": approximate timing (cycle-cost model) · SIMULATED — not real hardware");
+                timing.setTooltip(new Tooltip(t.costs().description()));
+            }
         }
     }
 
@@ -401,19 +464,12 @@ public final class CodeTab implements PracticalTab, EditTarget {
             status.setText("This file type is built by its board's own tool.");
             return;
         }
-        long clock = 16_000_000;
-        double vdd = 3.3;
-        for (PlacedComponent c : p().schematic.components) {
-            if (current.equals(c.props.get("program"))) {
-                clock = (long) (Units.parseOr(c.props.get("clock"), 16) * 1e6);
-                vdd = c.prop("io", "3.3 V").startsWith("5") ? 5.0 : 3.3;
-            }
-        }
+        com.embedlab.clang.Target target = targetFor(current);
         try {
-            Program prog = Compiler.compile(current, n -> p().source(n).map(s -> s.text).orElse(null), new Compiler.Options(clock, vdd));
+            Program prog = Compiler.compile(current, n -> p().source(n).map(s -> s.text).orElse(null), target);
             List<Diagnostic> w = new ArrayList<>(prog.warnings());
             problems.put(current, w);
-            status.setText("Build OK: ~" + prog.codeSizeBytes() + " bytes of code (estimate), " + prog.globalsBytes() + " bytes of globals"
+            status.setText("Build OK for " + target.displayName() + ": ~" + prog.codeSizeBytes() + " bytes of code (estimate), " + prog.globalsBytes() + " bytes of globals"
                     + (w.isEmpty() ? "." : ", " + w.size() + " warning(s)."));
             ctx.app().console(AppContext.ConsoleLevel.INFO, "Build", current + ": build OK (" + w.size() + " warnings).");
             for (Diagnostic d : w) ctx.app().console(AppContext.ConsoleLevel.WARN, "Build", d.toString(), () -> openAt(d.file(), d.line()));
@@ -425,6 +481,19 @@ public final class CodeTab implements PracticalTab, EditTarget {
         }
         refreshProblems();
         markLines(current);
+    }
+
+    /** The toolchain of the board that runs this file (ESP32 if no board uses it yet). */
+    private com.embedlab.clang.Target targetFor(String file) {
+        for (PlacedComponent c : p().schematic.components) {
+            if (file.equals(c.props.get("program")) || file.equals(c.props.get("programDynamic"))) {
+                if (c.type.equals(com.embedlab.workspace.boards.ArduinoBoard.TYPE_UNO))
+                    return com.embedlab.clang.Targets.arduino(com.embedlab.mcu.BoardProfile.UNO);
+                if (c.type.equals(com.embedlab.workspace.boards.ArduinoBoard.TYPE_ESP32))
+                    return com.embedlab.clang.Targets.arduino(com.embedlab.mcu.BoardProfile.ESP32);
+            }
+        }
+        return com.embedlab.clang.Targets.arduino(com.embedlab.mcu.BoardProfile.ESP32);
     }
 
     private void addProblem(com.embedlab.workspace.sim.SimEnvironment.Report r) {
@@ -466,20 +535,20 @@ public final class CodeTab implements PracticalTab, EditTarget {
     private void pushBreakpoints() {
         Set<String> all = new HashSet<>();
         breakpoints.forEach((f, lines) -> lines.forEach(l -> all.add(f + ":" + l)));
-        for (VmcuBoardModel b : boards()) if (b.runner() != null) b.runner().setBreakpoints(all);
+        for (ProgrammableModel b : boards()) if (b.runner() != null) b.runner().setBreakpoints(all);
         Map<String, Set<Integer>> copy = new HashMap<>();
         breakpoints.forEach((f, l) -> copy.put(f, Set.copyOf(l)));
     }
 
-    private List<VmcuBoardModel> boards() {
-        List<VmcuBoardModel> out = new ArrayList<>();
+    private List<ProgrammableModel> boards() {
+        List<ProgrammableModel> out = new ArrayList<>();
         var r = ctx.sim().runner();
         if (r == null) return out;
-        for (var s : r.engine().slots()) if (s.model() instanceof VmcuBoardModel b) out.add(b);
+        for (var s : r.engine().slots()) if (s.model() instanceof ProgrammableModel b) out.add(b);
         return out;
     }
 
-    /** What the debugger needs from a board, for the C interpreter (VMCU) and the instruction-set boards alike. */
+    /** What the debugger needs from a board (C boards now; the ARM7 core in assembly later). */
     private interface Debuggable {
         String id();
         boolean paused();
@@ -491,7 +560,7 @@ public final class CodeTab implements PracticalTab, EditTarget {
     }
 
     private Debuggable adapt(String id, Object model) {
-        if (model instanceof VmcuBoardModel b && b.runner() != null) return new Debuggable() {
+        if (model instanceof ProgrammableModel b && b.runner() != null) return new Debuggable() {
             public String id() { return id; }
             public boolean paused() { return b.runner().state() == ProgramRunner.State.PAUSED; }
             public String pausedFile() { return b.runner().pausedFile(); }
@@ -575,7 +644,7 @@ public final class CodeTab implements PracticalTab, EditTarget {
         List<String> stack = new ArrayList<>();
         var r = ctx.sim().runner();
         Object model = r == null ? null : r.engine().model(b.id());
-        if (model instanceof VmcuBoardModel v) {
+        if (model instanceof ProgrammableModel v) {
             for (Interpreter.Frame f : v.runner().callStack()) stack.add(f.function.name + "()  line " + f.line);
         }
         stackList.getItems().setAll(stack);
@@ -601,7 +670,7 @@ public final class CodeTab implements PracticalTab, EditTarget {
         if (r == null || d == null || !d.paused()) return;
         Object model = r.engine().model(d.id());
         int base = switch (baseBox.getValue()) { case "Hex" -> 16; case "Bin" -> 2; default -> 10; };
-        if (!(model instanceof VmcuBoardModel b)) return;
+        if (!(model instanceof ProgrammableModel b)) return;
         List<Interpreter.Frame> frames = b.runner().callStack();
         Interpreter in = b.runner().interpreter();
         int idx = Math.max(0, stackList.getSelectionModel().getSelectedIndex());
@@ -626,11 +695,11 @@ public final class CodeTab implements PracticalTab, EditTarget {
         if (a == null) return;
         int line = a.getCurrentParagraph() + 1;
         String text = a.getParagraph(line - 1).getText();
-        Builtins builtins = VmcuHal.create();
+        Builtins builtins = targetFor(current).builtins().get();
         StringBuilder sb = new StringBuilder();
         var run = ctx.sim().runner();
         Debuggable sel = selectedBoard();
-        VmcuBoardModel b = run != null && sel != null && run.engine().model(sel.id()) instanceof VmcuBoardModel v ? v : null;
+        ProgrammableModel b = run != null && sel != null && run.engine().model(sel.id()) instanceof ProgrammableModel v ? v : null;
         Map<String, List<String>> traces = b == null || b.runner() == null ? Map.of()
                 : b.runner().interpreter().halTraces().getOrDefault(current + ":" + line, new LinkedHashMap<>());
         Matcher m = CALL.matcher(text);
@@ -644,18 +713,19 @@ public final class CodeTab implements PracticalTab, EditTarget {
                 sb.append("  Register writes the last time it ran:\n");
                 for (String t : tr) sb.append("    ").append(t).append('\n');
             } else {
-                sb.append("  (Run the program to see the actual register writes.)\n");
+                sb.append(b != null && b.mcu().registerAt(0) == null && !(b.mcu() instanceof com.embedlab.mcu.ArduinoMcu) ? "  (Run the program to see the actual register writes.)\n"
+                        : "  (On this board the call acts directly on the simulated hardware.)\n");
             }
             sb.append('\n');
         }
-        if (sb.length() == 0) sb.append("Line ").append(line).append(" has no HAL call. Put the caret on a line with pinMode, digitalWrite, "
+        if (sb.length() == 0) sb.append("Line ").append(line).append(" has no library call. Put the caret on a line with pinMode, digitalWrite, "
                 + "delay, attachInterrupt, analogWrite, Serial.print …");
         TextArea ta = new TextArea(sb.toString());
         ta.setEditable(false);
         ta.setPrefSize(640, 320);
         ta.getStyleClass().add("mono");
         javafx.scene.control.Dialog<Void> d = new javafx.scene.control.Dialog<>();
-        d.setTitle("What does this HAL call do?");
+        d.setTitle("What does this call do?");
         d.setHeaderText("Line " + line + ": " + text.strip());
         d.getDialogPane().setContent(ta);
         d.getDialogPane().getButtonTypes().add(javafx.scene.control.ButtonType.CLOSE);
@@ -684,7 +754,7 @@ public final class CodeTab implements PracticalTab, EditTarget {
 
     /** Select the file a board runs (board double-click). */
     public void showProgramOf(PlacedComponent board) {
-        String f = board.props.get("program");
+        String f = board.props.get(board.prop("active", "static").equals("dynamic") ? "programDynamic" : "program");
         boardBox.setValue(board.id);
         if (f != null && files.contains(f)) fileList.getSelectionModel().select(f);
     }

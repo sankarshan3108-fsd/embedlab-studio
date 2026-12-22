@@ -11,7 +11,7 @@
     <dependencies>
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-core</artifactId></dependency>
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-circuit</artifactId></dependency>
-        <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-vmcu</artifactId></dependency>
+        <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-mcu</artifactId></dependency>
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-clang</artifactId></dependency>
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-isa</artifactId></dependency>
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-instruments</artifactId></dependency>

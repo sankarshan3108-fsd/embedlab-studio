@@ -15,7 +15,7 @@
         <module>embedlab-core</module>
         <module>embedlab-content</module>
         <module>embedlab-circuit</module>
-        <module>embedlab-vmcu</module>
+        <module>embedlab-mcu</module>
         <module>embedlab-clang</module>
         <module>embedlab-isa</module>
         <module>embedlab-instruments</module>
@@ -46,7 +46,7 @@
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-core</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-content</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-circuit</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-vmcu</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-mcu</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-clang</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-isa</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-instruments</artifactId><version>${project.version}</version></dependency>

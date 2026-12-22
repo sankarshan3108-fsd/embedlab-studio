@@ -37,8 +37,8 @@ import java.util.HashSet;
 import java.util.List;
 
 /**
- * Architecture Explorer: clickable block diagrams of the VMCU, 8051 and RV32I with step-by-step instruction data flow,
- * an RV32I pipeline lab that runs real code on the simulator, and sortable comparison tables.
+ * Architecture Explorer: clickable block diagrams of the 25CS211 platforms (ESP32, Arduino Uno, ARM7TDMI / LPC2148, FPGA)
+ * with step-by-step data flow, and sortable comparison tables.
  */
 public final class ArchitectureView implements View {
 
@@ -64,8 +64,8 @@ public final class ArchitectureView implements View {
         this.window = window;
         Label title = new Label("Architecture Explorer");
         title.getStyleClass().add("page-title");
-        Label sub = new Label("How the three EmbedLab boards are built inside: click a block, follow an instruction, "
-                + "watch the RV32I pipeline and compare platforms and interfaces.");
+        Label sub = new Label("How the 25CS211 platforms are built inside: click a block, follow the data flow "
+                + "and compare platforms and interfaces.");
         sub.getStyleClass().add("page-subtitle");
         sub.setWrapText(true);
         VBox head = new VBox(2, title, sub);

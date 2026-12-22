@@ -6,11 +6,10 @@ import com.embedlab.clang.ast.CType;
 import com.embedlab.clang.rt.Builtin;
 import com.embedlab.clang.rt.Runtime;
 import com.embedlab.clang.rt.Val;
-import com.embedlab.vmcu.Bus;
-import com.embedlab.vmcu.Irq;
-import com.embedlab.vmcu.RegisterDef;
-import com.embedlab.vmcu.Vmcu;
-import com.embedlab.vmcu.VmcuRegisters;
+import com.embedlab.mcu.Bus;
+import com.embedlab.mcu.Irq;
+import com.embedlab.mcu.McuCore;
+import com.embedlab.mcu.RegisterDef;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -24,9 +23,9 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Tree-walking interpreter for the Embedded-C subset. All variables live in VMCU memory (globals in SRAM, locals
+ * Tree-walking interpreter for the Embedded-C subset. All variables live in the board's simulated SRAM (globals in SRAM, locals
  * on a stack that grows down from the top of SRAM), so pointers, arrays and memory-mapped registers share one
- * code path. Execution time is charged in cycles according to {@link Costs}.
+ * code path. Execution time is charged in cycles according to {@link CostModel}.
  */
 public final class Interpreter implements Runtime {
 
@@ -49,7 +48,8 @@ public final class Interpreter implements Runtime {
     private enum Flow { NORMAL, BREAK, CONTINUE, RETURN }
 
     private final Program prog;
-    private final Vmcu mcu;
+    private final McuCore mcu;
+    private final CostModel costs;
     private final Hooks hooks;
     private final Map<Class<?>, Object> states = new HashMap<>();
     private final Deque<Frame> frames = new ArrayDeque<>();
@@ -70,14 +70,15 @@ public final class Interpreter implements Runtime {
     private int line;
 
     @SuppressWarnings("unchecked")
-    public Interpreter(Program prog, Vmcu mcu, Hooks hooks) {
+    public Interpreter(Program prog, McuCore mcu, Hooks hooks) {
         this.prog = prog;
         this.mcu = mcu;
+        this.costs = prog.target().costs();
         this.hooks = hooks;
-        this.sp = Vmcu.SRAM_BASE + Vmcu.SRAM_SIZE;
+        this.sp = mcu.memory().sramEnd();
         this.minSp = sp;
         this.stackFloor = prog.globalsEnd() + 256;
-        mcu.loadFlash(Vmcu.FLASH_BASE, prog.flash());
+        mcu.loadFlash(mcu.memory().flashBase(), prog.flash());
     }
 
 
@@ -86,7 +87,8 @@ public final class Interpreter implements Runtime {
     public Program program() { return prog; }
     public long statementsExecuted() { return statements; }
     /** Bytes of stack used at the deepest point so far. */
-    public long maxStackBytes() { return Vmcu.SRAM_BASE + Vmcu.SRAM_SIZE - minSp; }
+    public long maxStackBytes() { return mcu.memory().sramEnd() - minSp; }
+    public CostModel costs() { return costs; }
     public List<Frame> callStack() { return List.copyOf(frames); }
     public String currentFile() { return file; }
     public int currentLine() { return line; }
@@ -105,7 +107,7 @@ public final class Interpreter implements Runtime {
 
     // ------------------------------------------------------------------ Runtime (for builtins)
 
-    @Override public Vmcu mcu() { return mcu; }
+    @Override public McuCore mcu() { return mcu; }
 
     @Override @SuppressWarnings("unchecked")
     public <T> T state(Class<T> type) {
@@ -124,9 +126,24 @@ public final class Interpreter implements Runtime {
 
     @Override public void work(long cycles) { pending += cycles; }
 
+    private volatile long idleUntil = -1;
+
+    /** Cycle until which the CPU only waits (delay(), empty loop()), or -1 while it executes code. */
+    public long idleUntil() { return idleUntil; }
+
     @Override public void idle(long cycles) {
         sync();
         long end = mcu.cycles() + cycles;
+        long outer = idleUntil;
+        idleUntil = end;
+        try {
+            idleLoop(end);
+        } finally {
+            idleUntil = outer;
+        }
+    }
+
+    private void idleLoop(long end) {
         while (mcu.cycles() < end) {
             serviceInterrupts();
             long cap = hooks.idleLimit(this);
@@ -202,8 +219,13 @@ public final class Interpreter implements Runtime {
         }
         callFunction(prog.setup(), new long[0], new double[0]);
         Function loop = prog.loop();
+        if (loop.body != null && loop.body.stmts.isEmpty()) {
+            // void loop() {}: the CPU only waits for interrupts
+            while (true) idle(mcu.clockHz());
+        }
         while (true) {
             callFunction(loop, new long[0], new double[0]);
+            pending += costs.loopOverhead();
             // an empty loop() has no statements, so check for interrupts and yield here
             checkpoint();
         }
@@ -228,7 +250,13 @@ public final class Interpreter implements Runtime {
             self = o.name();
             Val[] args = new Val[o.args().size() + 1];
             args[0] = Val.ofObject(CType.VOID, o.name());
-            for (int i = 0; i < o.args().size(); i++) args[i + 1] = Val.ofInt(evalI(o.args().get(i)));
+            for (int i = 0; i < o.args().size(); i++) {
+                Expr a = o.args().get(i);
+                boolean isObject = a instanceof Ident id && prog.unit().objects.stream().anyMatch(x -> x.name().equals(id.name));
+                if (isObject) args[i + 1] = Val.ofObject(CType.VOID, ((Ident) a).name);
+                else if (a instanceof StrLit) args[i + 1] = Val.ofInt(new CType.Ptr(CType.CHAR), evalI(a));
+                else args[i + 1] = a.type != null && a.type.isFloat() ? Val.ofFloat(CType.DOUBLE, evalF(a)) : Val.ofInt(evalI(a));
+            }
             ctor.impl().call(this, args);
             self = null;
         }
@@ -251,7 +279,7 @@ public final class Interpreter implements Runtime {
         if (t instanceof CType.Struct st) { copy(addr, evalAddr(init), st.size()); return; }
         if (t.isFloat()) storeF(addr, t, convF(init, t));
         else storeI(addr, t, convI(init, t));
-        pending += Costs.STORE;
+        pending += costs.store();
     }
 
     /** Call a user function with already-converted arguments. */
@@ -259,7 +287,7 @@ public final class Interpreter implements Runtime {
         long newSp = sp - f.frameSize - 8;
         if (newSp < stackFloor)
             throw fault("Stack overflow: the stack ran into the global variables.",
-                    "Recursion may be too deep, or local arrays too large. The VMCU has 64 KB of SRAM.");
+                    "Recursion may be too deep, or local arrays too large. " + mcu.name() + " has " + mcu.memory().sramSize() / 1024 + " KB of SRAM for variables and stack.");
         long savedSp = sp, savedFp = fp;
         sp = newSp;
         fp = newSp;
@@ -274,7 +302,7 @@ public final class Interpreter implements Runtime {
         frames.push(fr);
         String savedFile = file;
         int savedLine = line;
-        pending += Costs.CALL + f.params.size() * Costs.PER_ARG;
+        pending += costs.call() + f.params.size() * costs.perArg();
         try {
             exec(f.body);
         } finally {
@@ -283,7 +311,7 @@ public final class Interpreter implements Runtime {
             fp = savedFp;
             file = savedFile;
             line = savedLine;
-            pending += Costs.RETURN;
+            pending += costs.ret();
         }
     }
 
@@ -296,20 +324,25 @@ public final class Interpreter implements Runtime {
         while ((irq = mcu.pendingInterrupt()) != null) {
             sync();
             mcu.enterInterrupt(irq);
-            pending += Vmcu.IRQ_ENTRY_CYCLES;
+            pending += mcu.irqEntryCycles();
             isrDepth++;
+            long wasIdle = idleUntil;
+            idleUntil = -1;                                   // the handler executes code: the CPU is not idle
             try {
-                Function h = prog.isrs().get(irq.vector());
-                if (h != null) callFunction(h, new long[0], new double[0]);
-                else if (!dispatchHal(irq)) {
-                    warn("Interrupt " + irq.name() + " fired but no handler exists (ISR(" + irq.vector() + ") is not defined). "
-                            + "EmbedLab disabled it so the program does not lock up.");
-                    long en = mcu.read(VmcuRegisters.byName("NVIC_EN").address(), 4);
-                    mcu.write(VmcuRegisters.byName("NVIC_EN").address(), 4, en & ~(1L << irq.number()));
+                Function h = irq.handler() instanceof Function f ? f : irq.vector() != null ? prog.isrs().get(irq.vector()) : null;
+                if (h != null) {
+                    long[] ints = new long[h.params.size()];
+                    double[] floats = new double[h.params.size()];
+                    if (ints.length > 0) { ints[0] = Math.max(0, irq.arg()); floats[0] = ints[0]; }
+                    callFunction(h, ints, floats);
+                } else if (!dispatchHal(irq)) {
+                    warn("Interrupt " + irq.name() + " fired but no handler exists. EmbedLab switched it off so the program does not lock up.");
+                    mcu.disableInterrupt(irq);
                 }
             } finally {
+                idleUntil = wasIdle;
                 isrDepth--;
-                pending += Vmcu.IRQ_EXIT_CYCLES;
+                pending += mcu.irqExitCycles();
                 sync();
                 mcu.exitInterrupt(irq);
             }
@@ -322,12 +355,22 @@ public final class Interpreter implements Runtime {
         return d != null && d.dispatch(this, irq);
     }
 
-    /** HAL hook for interrupts handled by library code (attachInterrupt). */
+    /** Hook for interrupts handled by library code. */
     public interface InterruptDispatcher {
         boolean dispatch(Interpreter in, Irq irq);
     }
 
     public void registerDispatcher(InterruptDispatcher d) { states.put(InterruptDispatcher.class, d); }
+
+    /** Executes GNU inline assembly on the target CPU (the ARM7 board installs one); returns the new output values. */
+    public interface InlineAsmExecutor {
+        long[] execute(Interpreter in, InlineAsm asm, long[] outputs, long[] inputs);
+    }
+
+    public void registerInlineAsm(InlineAsmExecutor e) { states.put(InlineAsmExecutor.class, e); }
+
+    /** Add CPU cycles (used by the inline-assembly executor). */
+    public void addCycles(long c) { pending += c; }
 
     // ------------------------------------------------------------------ statements
 
@@ -357,7 +400,7 @@ public final class Interpreter implements Runtime {
             }
             case If i -> {
                 hook(s);
-                pending += Costs.BRANCH;
+                pending += costs.branch();
                 if (truth(i.cond)) return exec(i.then);
                 if (i.otherwise != null) return exec(i.otherwise);
                 return Flow.NORMAL;
@@ -365,7 +408,7 @@ public final class Interpreter implements Runtime {
             case While w -> {
                 while (true) {
                     hook(s);
-                    pending += Costs.BRANCH;
+                    pending += costs.branch();
                     if (!truth(w.cond)) return Flow.NORMAL;
                     Flow fl = exec(w.body);
                     if (fl == Flow.BREAK) return Flow.NORMAL;
@@ -378,7 +421,7 @@ public final class Interpreter implements Runtime {
                     if (fl == Flow.BREAK) return Flow.NORMAL;
                     if (fl == Flow.RETURN) return fl;
                     hook(s);
-                    pending += Costs.BRANCH;
+                    pending += costs.branch();
                     if (!truth(d.cond)) return Flow.NORMAL;
                 }
             }
@@ -387,9 +430,10 @@ public final class Interpreter implements Runtime {
                     Flow fl = exec(f.init);
                     if (fl != Flow.NORMAL) return fl;
                 }
+                if (f.body instanceof Empty && fastForwardBusyLoop(f)) return Flow.NORMAL;
                 while (true) {
                     hook(s);
-                    pending += Costs.BRANCH;
+                    pending += costs.branch();
                     if (f.cond != null && !truth(f.cond)) return Flow.NORMAL;
                     Flow fl = exec(f.body);
                     if (fl == Flow.BREAK) return Flow.NORMAL;
@@ -409,7 +453,7 @@ public final class Interpreter implements Runtime {
                     }
                 }
                 if (start < 0) start = def;
-                pending += Costs.BRANCH * 2L;
+                pending += costs.branch() * 2L;
                 if (start < 0) return Flow.NORMAL;
                 for (int i = start; i < body.size(); i++) {
                     Flow fl = exec(body.get(i));
@@ -419,8 +463,8 @@ public final class Interpreter implements Runtime {
                 return Flow.NORMAL;
             }
             case Case c -> { return Flow.NORMAL; }
-            case Break b -> { pending += Costs.BRANCH; return Flow.BREAK; }
-            case Continue c -> { pending += Costs.BRANCH; return Flow.CONTINUE; }
+            case Break b -> { pending += costs.branch(); return Flow.BREAK; }
+            case Continue c -> { pending += costs.branch(); return Flow.CONTINUE; }
             case Return r -> {
                 hook(s);
                 if (r.value != null) {
@@ -431,14 +475,83 @@ public final class Interpreter implements Runtime {
                 return Flow.RETURN;
             }
             case Empty e -> { return Flow.NORMAL; }
+            case InlineAsm a -> {
+                hook(s);
+                InlineAsmExecutor ex = (InlineAsmExecutor) states.get(InlineAsmExecutor.class);
+                if (ex == null) throw fault("Inline ARM assembly (" + a.template.trim() + ") runs only on the LPC2148 / ARM7TDMI board.",
+                        "Move this code to an LPC2148 practical, or write it in C for this board.");
+                long[] outs = new long[a.outputs.size()], ins = new long[a.inputs.size()];
+                for (int k = 0; k < outs.length; k++) outs[k] = evalI(a.outputs.get(k).expr());
+                for (int k = 0; k < ins.length; k++) ins[k] = evalI(a.inputs.get(k).expr());
+                long[] res = ex.execute(this, a, outs, ins);
+                for (int k = 0; k < outs.length; k++) {
+                    Expr target = a.outputs.get(k).expr();
+                    storeI(evalAddr(target), target.type, res[k]);
+                }
+                return Flow.NORMAL;
+            }
         }
+    }
+
+    // ------------------------------------------------------------------ busy-wait loops
+
+    private long busyLoopIterations;
+
+    /** Iterations of empty counting loops that were fast-forwarded so far (shown with the timing assumptions). */
+    public long busyLoopIterations() { return busyLoopIterations; }
+
+    /**
+     * {@code for (i = 0; i < n; i++);} spins without doing anything: instead of interpreting millions of iterations, set
+     * the counter to its final value and spend n × (cycles per iteration) of CPU time (interrupts still run meanwhile).
+     */
+    private boolean fastForwardBusyLoop(For f) {
+        if (!(f.cond instanceof Binary c) || !(c.op.equals("<") || c.op.equals("<=") || c.op.equals("!="))) return false;
+        if (!(c.l instanceof Ident id) || id.var == null || id.var.isVolatile || !(id.var.type instanceof CType.Int it)) return false;
+        if (!pure(c.r)) return false;
+        boolean inc = (f.step instanceof Postfix pf && pf.op.equals("++") && pf.e instanceof Ident a && a.name.equals(id.name))
+                || (f.step instanceof Unary u && u.op.equals("++") && u.e instanceof Ident b && b.name.equals(id.name))
+                || (f.step instanceof Assign as && as.op.equals("+=") && as.target instanceof Ident t && t.name.equals(id.name)
+                    && as.value instanceof IntLit one && one.value == 1);
+        if (!inc) return false;
+        hook(f);
+        Frame fr = frames.peek();
+        long addr = id.var.global || fr == null ? id.var.address : addressOf(id.var, fr);
+        long cur = loadI(addr, it);
+        long bound = evalI(c.r);
+        boolean unsigned = !it.signed || (c.r.type instanceof CType.Int rt && !rt.signed && rt.bytes >= it.bytes);
+        long n;
+        if (unsigned) {
+            long ub = bound & 0xFFFF_FFFFL, uc = cur & 0xFFFF_FFFFL;
+            if (it.bytes == 8) { ub = bound; uc = cur; }
+            n = c.op.equals("<=") ? ub - uc + 1 : ub - uc;
+        } else n = c.op.equals("<=") ? bound - cur + 1 : bound - cur;
+        if (n <= 0) return true;
+        storeI(addr, it, cur + n);
+        busyLoopIterations += n;
+        warn("Busy-wait loop at " + f.file + ":" + f.line + " was fast-forwarded: " + costs.busyLoopCycles()
+                + " CPU cycles per empty iteration assumed at " + mcu.clockHz() / 1_000_000.0 + " MHz (" + costs.name() + ").");
+        idle(n * costs.busyLoopCycles());
+        return true;
+    }
+
+    /** True if evaluating the expression has no side effects (only names, literals and operators). */
+    private static boolean pure(Expr e) {
+        return switch (e) {
+            case IntLit i -> true;
+            case Ident i -> true;
+            case Binary b -> pure(b.l) && pure(b.r);
+            case Unary u -> !u.op.equals("++") && !u.op.equals("--") && pure(u.e);
+            case Cast c -> pure(c.e);
+            case SizeofType st -> true;
+            default -> false;
+        };
     }
 
     // ------------------------------------------------------------------ memory
 
     private RuntimeFault fault(String msg, String hint) { return new RuntimeFault(file, line, msg, hint); }
 
-    private static boolean isPeripheral(long a) { return a >= 0x4000_0000L; }
+    private boolean isPeripheral(long a) { return mcu.memory().isPeripheral(a); }
 
     private long busRead(long a, int size) {
         try {
@@ -455,7 +568,7 @@ public final class Interpreter implements Runtime {
                 sync();
                 if (trace != null) {
                     long word = a & ~3L;
-                    RegisterDef d = VmcuRegisters.byAddress(word);
+                    RegisterDef d = mcu.registerAt(word);
                     long before = d != null && d.access() != RegisterDef.Access.WO ? mcu.peek(word, 4) : 0;
                     mcu.write(a, size, v);
                     long after = d != null && d.access() != RegisterDef.Access.WO ? mcu.peek(word, 4) : v;
@@ -473,14 +586,14 @@ public final class Interpreter implements Runtime {
     }
 
     private long loadI(long a, CType t) {
-        pending += Costs.LOAD;
+        pending += costs.load();
         if (t instanceof CType.Int it) return it.normalize(busRead(a, it.bytes));
         if (t instanceof CType.Ptr) return busRead(a, 4);
         throw fault("Cannot read a value of type " + t + ".", "");
     }
 
     private double loadF(long a, CType t) {
-        pending += Costs.LOAD;
+        pending += costs.load();
         if (t == CType.FLOAT) return Float.intBitsToFloat((int) busRead(a, 4));
         return Double.longBitsToDouble(busRead(a, 8));
     }
@@ -546,7 +659,7 @@ public final class Interpreter implements Runtime {
         return to == CType.FLOAT ? (float) d : d;
     }
 
-    private static double floatCost(CType t, int base) { return t == CType.DOUBLE ? base * Costs.DOUBLE_FACTOR : base; }
+    private double floatCost(CType t, int base) { return t == CType.DOUBLE ? base * costs.doubleFactor() : base; }
 
     // ------------------------------------------------------------------ lvalues
 
@@ -567,7 +680,7 @@ public final class Interpreter implements Runtime {
                             "In C this silently corrupts other variables; EmbedLab stops here instead. Check the loop limits.");
                 }
                 CType elem = ((CType.Ptr) CType.decay(ix.base.type)).target;
-                pending += Costs.ALU * 2;
+                pending += costs.alu() * 2;
                 return base + idx * Math.max(1, elem.size());
             }
             case Member m -> {
@@ -593,11 +706,11 @@ public final class Interpreter implements Runtime {
     long evalI(Expr e) {
         if (e.type instanceof CType.Arr) return evalAddr(e);
         switch (e) {
-            case IntLit i -> { pending += Costs.LITERAL; return i.value; }
+            case IntLit i -> { pending += costs.literal(); return i.value; }
             case FloatLit f -> { return (long) f.value; }
-            case StrLit s -> { pending += Costs.LITERAL; return s.address; }
+            case StrLit s -> { pending += costs.literal(); return s.address; }
             case Ident id -> {
-                if (id.enumValue != null) { pending += Costs.LITERAL; return id.enumValue; }
+                if (id.enumValue != null) { pending += costs.literal(); return id.enumValue; }
                 return loadI(evalAddr(id), id.type);
             }
             case Unary u -> { return unaryI(u); }
@@ -606,13 +719,13 @@ public final class Interpreter implements Runtime {
                 long old = loadI(a, p.type);
                 long step = p.type.isPointer() ? ptrStep(p.type) : 1;
                 storeI(a, p.type, p.op.equals("++") ? old + step : old - step);
-                pending += Costs.ALU + Costs.STORE;
+                pending += costs.alu() + costs.store();
                 return old;
             }
             case Binary b -> { return binaryI(b); }
             case Assign a -> { return assignI(a); }
             case Cond c -> {
-                pending += Costs.BRANCH;
+                pending += costs.branch();
                 return truth(c.c) ? convI(c.a, c.type) : convI(c.b, c.type);
             }
             case Call c -> { return evalCall(c).i; }
@@ -620,11 +733,11 @@ public final class Interpreter implements Runtime {
             case Member m -> { return loadI(evalAddr(m), m.type); }
             case Cast c -> {
                 if (c.to.isVoid()) { evalVoid(c.e); return 0; }
-                pending += Costs.ALU;
+                pending += costs.alu();
                 return convI(c.e, c.to);
             }
             case SizeofType s -> {
-                pending += Costs.LITERAL;
+                pending += costs.literal();
                 return s.of != null ? s.of.size() : s.expr.type.size();
             }
             case Comma c -> { evalVoid(c.l); return evalI(c.r); }
@@ -634,11 +747,11 @@ public final class Interpreter implements Runtime {
 
     private long unaryI(Unary u) {
         switch (u.op) {
-            case "&" -> { pending += Costs.ALU; return evalAddr(u.e); }
+            case "&" -> { pending += costs.alu(); return evalAddr(u.e); }
             case "*" -> { return loadI(evalAddr(u), u.type); }
-            case "!" -> { pending += Costs.ALU; return truth(u.e) ? 0 : 1; }
-            case "~" -> { pending += Costs.ALU; return ((CType.Int) u.opType).normalize(~convI(u.e, u.opType)); }
-            case "-" -> { pending += Costs.ALU; return ((CType.Int) u.opType).normalize(-convI(u.e, u.opType)); }
+            case "!" -> { pending += costs.alu(); return truth(u.e) ? 0 : 1; }
+            case "~" -> { pending += costs.alu(); return ((CType.Int) u.opType).normalize(~convI(u.e, u.opType)); }
+            case "-" -> { pending += costs.alu(); return ((CType.Int) u.opType).normalize(-convI(u.e, u.opType)); }
             case "+" -> { return convI(u.e, u.opType); }
             case "++", "--" -> {
                 long a = evalAddr(u.e);
@@ -646,7 +759,7 @@ public final class Interpreter implements Runtime {
                 long step = u.type.isPointer() ? ptrStep(u.type) : 1;
                 long nv = u.op.equals("++") ? v + step : v - step;
                 storeI(a, u.type, nv);
-                pending += Costs.ALU + Costs.STORE;
+                pending += costs.alu() + costs.store();
                 return u.type instanceof CType.Int it ? it.normalize(nv) : nv & 0xFFFF_FFFFL;
             }
             default -> throw fault("Unknown operator " + u.op, "");
@@ -656,15 +769,15 @@ public final class Interpreter implements Runtime {
     private long binaryI(Binary b) {
         switch (b.kind) {
             case LOGICAL -> {
-                pending += Costs.BRANCH;
+                pending += costs.branch();
                 if (b.op.equals("&&")) return truth(b.l) && truth(b.r) ? 1 : 0;
                 return truth(b.l) || truth(b.r) ? 1 : 0;
             }
             case COMPARE -> {
-                pending += Costs.ALU;
+                pending += costs.alu();
                 if (b.opType.isFloat()) {
                     double x = convF(b.l, b.opType), y = convF(b.r, b.opType);
-                    pending += (long) floatCost(b.opType, Costs.FLOAT_ADD);
+                    pending += (long) floatCost(b.opType, costs.floatAdd());
                     return cmp(b.op, Double.compare(x, y), x == y, Double.isNaN(x) || Double.isNaN(y)) ? 1 : 0;
                 }
                 long x = convI(b.l, b.opType), y = convI(b.r, b.opType);
@@ -674,7 +787,7 @@ public final class Interpreter implements Runtime {
             }
             case PTR_COMPARE -> {
                 long x = evalI(b.l) & 0xFFFF_FFFFL, y = evalI(b.r) & 0xFFFF_FFFFL;
-                pending += Costs.ALU;
+                pending += costs.alu();
                 return cmp(b.op, Long.compare(x, y), x == y, false) ? 1 : 0;
             }
             case PTR_ADD -> {
@@ -682,25 +795,25 @@ public final class Interpreter implements Runtime {
                 Expr pe = ptrLeft ? b.l : b.r, ie = ptrLeft ? b.r : b.l;
                 long p = evalI(pe) & 0xFFFF_FFFFL;
                 long i = convI(ie, CType.LLONG);
-                pending += Costs.ALU;
+                pending += costs.alu();
                 return (p + i * ptrStep(CType.decay(pe.type))) & 0xFFFF_FFFFL;
             }
             case PTR_SUB -> {
                 long p = evalI(b.l) & 0xFFFF_FFFFL;
                 long i = convI(b.r, CType.LLONG);
-                pending += Costs.ALU;
+                pending += costs.alu();
                 return (p - i * ptrStep(CType.decay(b.l.type))) & 0xFFFF_FFFFL;
             }
             case PTR_DIFF -> {
                 long p = evalI(b.l), q = evalI(b.r);
-                pending += Costs.ALU;
+                pending += costs.alu();
                 return (p - q) / ptrStep(CType.decay(b.l.type));
             }
             case SHIFT -> {
                 CType.Int it = (CType.Int) b.opType;
                 long x = convI(b.l, it);
                 long n = convI(b.r, CType.promote(b.r.type));
-                pending += Costs.ALU;
+                pending += costs.alu();
                 return shift(it, b.op, x, n, b.line);
             }
             default -> { return arithI((CType.Int) b.opType, b.op, convI(b.l, b.opType), convI(b.r, b.opType), b.line); }
@@ -733,20 +846,20 @@ public final class Interpreter implements Runtime {
 
     private long arithI(CType.Int it, String op, long x, long y, int ln) {
         switch (op) {
-            case "*" -> { pending += Costs.MUL; return it.normalize(x * y); }
+            case "*" -> { pending += costs.mul(); return it.normalize(x * y); }
             case "/", "%" -> {
-                pending += Costs.DIV;
+                pending += costs.div();
                 if (y == 0) throw fault("Division by zero.", "Check the divisor before dividing, e.g. if (n != 0) avg = sum / n;");
                 if (it.signed) return it.normalize(op.equals("/") ? x / y : x % y);
                 if (it.bytes == 8) return op.equals("/") ? Long.divideUnsigned(x, y) : Long.remainderUnsigned(x, y);
                 long ux = x & ((1L << (it.bytes * 8)) - 1), uy = y & ((1L << (it.bytes * 8)) - 1);
                 return it.normalize(op.equals("/") ? ux / uy : ux % uy);
             }
-            case "+" -> { pending += Costs.ALU; return it.normalize(x + y); }
-            case "-" -> { pending += Costs.ALU; return it.normalize(x - y); }
-            case "&" -> { pending += Costs.ALU; return it.normalize(x & y); }
-            case "|" -> { pending += Costs.ALU; return it.normalize(x | y); }
-            case "^" -> { pending += Costs.ALU; return it.normalize(x ^ y); }
+            case "+" -> { pending += costs.alu(); return it.normalize(x + y); }
+            case "-" -> { pending += costs.alu(); return it.normalize(x - y); }
+            case "&" -> { pending += costs.alu(); return it.normalize(x & y); }
+            case "|" -> { pending += costs.alu(); return it.normalize(x | y); }
+            case "^" -> { pending += costs.alu(); return it.normalize(x ^ y); }
             default -> throw fault("Unknown operator " + op, "");
         }
     }
@@ -773,7 +886,7 @@ public final class Interpreter implements Runtime {
             }
         }
         storeI(addr, t, nv);
-        pending += Costs.STORE;
+        pending += costs.store();
         return t instanceof CType.Int it ? it.normalize(nv) : nv & 0xFFFF_FFFFL;
     }
 
@@ -791,14 +904,14 @@ public final class Interpreter implements Runtime {
 
     double evalF(Expr e) {
         switch (e) {
-            case FloatLit f -> { pending += Costs.LITERAL; return f.type == CType.FLOAT ? (float) f.value : f.value; }
+            case FloatLit f -> { pending += costs.literal(); return f.type == CType.FLOAT ? (float) f.value : f.value; }
             case IntLit i -> { return i.value; }
             case Ident id -> { return loadF(evalAddr(id), id.type); }
             case Index ix -> { return loadF(evalAddr(ix), ix.type); }
             case Member m -> { return loadF(evalAddr(m), m.type); }
             case Unary u -> {
                 if (u.op.equals("*")) return loadF(evalAddr(u), u.type);
-                if (u.op.equals("-")) { pending += Costs.ALU; double v = -convF(u.e, u.opType); return u.opType == CType.FLOAT ? (float) v : v; }
+                if (u.op.equals("-")) { pending += costs.alu(); double v = -convF(u.e, u.opType); return u.opType == CType.FLOAT ? (float) v : v; }
                 if (u.op.equals("+")) return convF(u.e, u.opType);
                 if (u.op.equals("++") || u.op.equals("--")) {
                     long a = evalAddr(u.e);
@@ -828,12 +941,12 @@ public final class Interpreter implements Runtime {
                     nv = floatArith(a.opType.isFloat() ? a.opType : a.type, op, old, convF(a.value, a.opType.isFloat() ? a.opType : a.type));
                 }
                 storeF(addr, a.type, nv);
-                pending += Costs.STORE;
+                pending += costs.store();
                 return a.type == CType.FLOAT ? (float) nv : nv;
             }
-            case Cond c -> { pending += Costs.BRANCH; return truth(c.c) ? convF(c.a, c.type) : convF(c.b, c.type); }
+            case Cond c -> { pending += costs.branch(); return truth(c.c) ? convF(c.a, c.type) : convF(c.b, c.type); }
             case Call c -> { return evalCall(c).d; }
-            case Cast c -> { pending += Costs.FLOAT_ADD; return convF(c.e, c.to); }
+            case Cast c -> { pending += costs.floatAdd(); return convF(c.e, c.to); }
             case Comma c -> { evalVoid(c.l); return evalF(c.r); }
             default -> { return evalI(e); }
         }
@@ -841,10 +954,10 @@ public final class Interpreter implements Runtime {
 
     private double floatArith(CType t, String op, double x, double y) {
         double r = switch (op) {
-            case "+" -> { pending += (long) floatCost(t, Costs.FLOAT_ADD); yield x + y; }
-            case "-" -> { pending += (long) floatCost(t, Costs.FLOAT_ADD); yield x - y; }
-            case "*" -> { pending += (long) floatCost(t, Costs.FLOAT_MUL); yield x * y; }
-            case "/" -> { pending += (long) floatCost(t, Costs.FLOAT_DIV); yield x / y; }
+            case "+" -> { pending += (long) floatCost(t, costs.floatAdd()); yield x + y; }
+            case "-" -> { pending += (long) floatCost(t, costs.floatAdd()); yield x - y; }
+            case "*" -> { pending += (long) floatCost(t, costs.floatMul()); yield x * y; }
+            case "/" -> { pending += (long) floatCost(t, costs.floatDiv()); yield x / y; }
             default -> throw fault("Operator " + op + " is not valid for floating point.", "");
         };
         return t == CType.FLOAT ? (float) r : r;

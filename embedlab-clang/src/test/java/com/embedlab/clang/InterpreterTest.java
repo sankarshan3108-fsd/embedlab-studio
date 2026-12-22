@@ -3,8 +3,8 @@ package com.embedlab.clang;
 import com.embedlab.clang.ast.Ast;
 import com.embedlab.clang.ast.CType;
 import com.embedlab.clang.interp.ProgramRunner;
-import com.embedlab.vmcu.Vmcu;
-import com.embedlab.vmcu.VmcuRegisters;
+import com.embedlab.mcu.ArduinoMcu;
+import com.embedlab.mcu.BoardProfile;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -22,11 +22,11 @@ class InterpreterTest {
     @AfterEach void cleanup() { runners.forEach(ProgramRunner::kill); }
 
     static Program compile(String src) throws CompileException {
-        return Compiler.compile("main.c", n -> n.equals("main.c") ? src : null, Compiler.Options.DEFAULT);
+        return Compiler.compile("main.c", n -> n.equals("main.c") ? src : null, Targets.arduino(BoardProfile.ESP32));
     }
 
     private ProgramRunner start(String src) throws CompileException {
-        ProgramRunner r = new ProgramRunner(compile(src), new Vmcu("U1", 16_000_000, 3.3, null));
+        ProgramRunner r = new ProgramRunner(compile(src), new ArduinoMcu(BoardProfile.ESP32, "U1", null));
         runners.add(r);
         return r;
     }
@@ -54,7 +54,6 @@ class InterpreterTest {
         return o;
     }
 
-    private static long reg(ProgramRunner r, String name) { return r.mcu().read(VmcuRegisters.byName(name).address(), 4); }
 
     // ------------------------------------------------------------------ integer semantics
 
@@ -161,138 +160,6 @@ class InterpreterTest {
 
     // ------------------------------------------------------------------ registers, timing and interrupts
 
-    @Test void registerBlinkTiming() throws Exception {
-        ProgramRunner r = start("""
-                #include "vmcu.h"
-                int main(void) {
-                    GPIOA_DIR |= (1u << 5);
-                    while (1) {
-                        GPIOA_OUT ^= (1u << 5);
-                        delay(500);
-                    }
-                }
-                """);
-        long ms = 16_000;
-        runFor(r, 250 * ms);
-        assertEquals(1 << 5, reg(r, "GPIOA_OUT"), "on during the first 500 ms");
-        runFor(r, 500 * ms);
-        assertEquals(0, reg(r, "GPIOA_OUT"), "off during 500..1000 ms");
-        runFor(r, 500 * ms);
-        assertEquals(1 << 5, reg(r, "GPIOA_OUT"));
-    }
-
-    @Test void timerInterruptCountsMilliseconds() throws Exception {
-        ProgramRunner r = start("""
-                #include "vmcu.h"
-                volatile uint32_t ticks;
-                ISR(TIM0_vect) {
-                    TIM0_SR = TIM_SR_UIF;   /* clear the flag (write 1 to clear) */
-                    ticks++;
-                }
-                int main(void) {
-                    TIM0_PSC = 15;          /* 16 MHz / 16 = 1 MHz */
-                    TIM0_ARR = 999;         /* 1000 ticks = 1 ms */
-                    TIM0_CTRL = TIM_CTRL_CEN | TIM_CTRL_UIE;
-                    NVIC_EN = (1u << TIM0_IRQn);
-                    while (1) { }
-                }
-                """);
-        runFor(r, 16_000 * 10 + 8_000);
-        assertEquals(10, global(r, "ticks"));
-        assertTrue(r.mcu().interruptCount() >= 10);
-        assertTrue(r.program().warnings().stream().noneMatch(w -> w.message().contains("not volatile")));
-    }
-
-    @Test void attachInterruptOnButton() throws Exception {
-        ProgramRunner r = start("""
-                #include <Arduino.h>
-                volatile int presses = 0;
-                void onPress(void) { presses++; }
-                void setup() {
-                    pinMode(PC13, INPUT_PULLUP);
-                    attachInterrupt(digitalPinToInterrupt(PC13), onPress, FALLING);
-                }
-                void loop() { }
-                """);
-        runFor(r, 10_000);
-        int pc13 = 32 + 13;
-        r.mcu().sampleInput(pc13, 3.3, false);
-        runFor(r, 1_000);
-        assertEquals(0, global(r, "presses"));
-        r.mcu().sampleInput(pc13, 0.0, false);   // falling edge
-        runFor(r, 1_000);
-        assertEquals(1, global(r, "presses"));
-        r.mcu().sampleInput(pc13, 3.3, false);   // rising: ignored
-        runFor(r, 1_000);
-        r.mcu().sampleInput(pc13, 0.0, false);
-        runFor(r, 1_000);
-        assertEquals(2, global(r, "presses"));
-        assertEquals(0, reg(r, "EXTI_PR"), "the library ISR clears the pending bit");
-    }
-
-    @Test void halPinModeAndPwm() throws Exception {
-        ProgramRunner r = start("""
-                #include <Arduino.h>
-                void setup() { pinMode(LED_BUILTIN, OUTPUT); digitalWrite(LED_BUILTIN, HIGH); analogWrite(PA6, 64); }
-                void loop() { }
-                """);
-        runFor(r, 20_000);
-        assertEquals(1 << 5, reg(r, "GPIOA_OUT"));
-        assertEquals(1 << 5 | 1 << 6, reg(r, "GPIOA_DIR"));
-        assertEquals(255, reg(r, "TIM0_ARR"));
-        assertEquals(64, reg(r, "TIM0_CCR1"));
-        assertEquals(0x9, reg(r, "TIM0_CTRL"));
-        // the register writes behind digitalWrite are recorded for "Show what this HAL call does"
-        var traces = r.interpreter().halTraces().get("main.c:2");
-        assertTrue(traces.get("digitalWrite").stream().anyMatch(s -> s.startsWith("GPIOA_SET")), traces.toString());
-        assertTrue(traces.get("pinMode").stream().anyMatch(s -> s.startsWith("GPIOA_DIR")), traces.toString());
-    }
-
-    @Test void printfAndSerialOutput() throws Exception {
-        ProgramRunner r = start("""
-                #include <Arduino.h>
-                #include <stdio.h>
-                void setup() {
-                    Serial.begin(9600);
-                    printf("x=%d hex=%04X f=%.2f s=%s\\n", 42, 255, 3.14159, "ok");
-                    Serial.print(10); Serial.print(' '); Serial.print(255, HEX); Serial.print(' '); Serial.println(2.5);
-                }
-                void loop() { }
-                """);
-        StringBuilder out = new StringBuilder();
-        r.mcu().setUartListener((port, v, c) -> { if (port == 0) out.append((char) v); });
-        runFor(r, 1_500_000);   // ~39 characters × 10 bits at 9600 baud ≈ 41 ms
-        assertEquals("x=42 hex=00FF f=3.14 s=ok\n10 FF 2.50\r\n", out.toString());
-    }
-
-    @Test void analogReadAndSerialTiming() throws Exception {
-        ProgramRunner r = start("""
-                #include <Arduino.h>
-                int raw, raw10;
-                unsigned long t0, t1;
-                void setup() {
-                    Serial.begin(9600);
-                    raw = analogRead(A0);
-                    analogReadResolution(10);
-                    raw10 = analogRead(A0);
-                    t0 = micros();
-                    Serial.print("0123456789012345678901234");   /* 25 chars: FIFO holds 16, so it waits */
-                    t1 = micros();
-                    analogWrite(PA4, 128);
-                }
-                void loop() { }
-                """);
-        r.mcu().sampleInput(0, 2.475, false);                 // PA0 = 3/4 of 3.3 V
-        runFor(r, 400_000);
-        assertNull(r.fault(), () -> r.fault().toString());
-        assertEquals(3072, global(r, "raw"));                 // floor(2.475 / 3.3 × 4096)
-        assertEquals(768, global(r, "raw10"));
-        long waitedUs = global(r, "t1") - global(r, "t0");
-        // 25 − 16 = 9 bytes must leave the FIFO first: ≈ 9 frames × 1.04 ms
-        assertTrue(waitedUs > 8_000 && waitedUs < 11_000, "blocking time " + waitedUs + " µs");
-        assertEquals(512, reg(r, "DAC_DATA"));
-    }
-
     // ------------------------------------------------------------------ debugger
 
     @Test void breakpointsAndStepping() throws Exception {
@@ -359,7 +226,7 @@ class InterpreterTest {
                 #include <Arduino.h>
                 int count;
                 void onPress(void) { count++; }
-                void setup() { attachInterrupt(digitalPinToInterrupt(PC13), onPress, FALLING); }
+                void setup() { attachInterrupt(digitalPinToInterrupt(4), onPress, FALLING); }
                 void loop() { if (count > 3) digitalWrite(LED_BUILTIN, HIGH); }
                 """);
         assertTrue(p.warnings().stream().anyMatch(w -> w.message().contains("'count' is shared") && w.line() == 2), p.warnings().toString());

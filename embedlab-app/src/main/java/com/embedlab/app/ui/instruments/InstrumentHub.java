@@ -7,7 +7,7 @@ import com.embedlab.circuit.model.Schematic.PlacedComponent;
 import com.embedlab.circuit.sim.CircuitEngine;
 import com.embedlab.instruments.decode.SerialLine;
 import com.embedlab.instruments.signal.SignalRecorder;
-import com.embedlab.workspace.boards.VmcuBoardModel;
+
 import com.embedlab.workspace.model.Practical;
 import com.embedlab.workspace.sim.SerialHub;
 import com.embedlab.workspace.sim.SimulationRunner;
@@ -114,10 +114,7 @@ public final class InstrumentHub {
             ComponentDefinition d = pc.registry().find(c.type).orElse(null);
             if (d == null || !d.capabilities().contains(ComponentDefinition.CAP_SERIAL)) continue;
             switch (c.type) {
-                default -> {
-                    out.add(new SerialPort(c.id, 0, "UART0 (Serial)"));
-                    out.add(new SerialPort(c.id, 1, "UART1 (Serial1)"));
-                }
+                default -> out.add(new SerialPort(c.id, 0, "Serial (USB)"));
             }
         }
         return out;
@@ -133,7 +130,7 @@ public final class InstrumentHub {
         if (r == null) return false;
         byte[] data = text.getBytes(StandardCharsets.ISO_8859_1);
         r.post(e -> {
-            double deviceBaud = e.model(port.device()) instanceof VmcuBoardModel b ? b.mcu().uartBaud(port.port())
+            double deviceBaud = e.model(port.device()) instanceof com.embedlab.workspace.boards.ProgrammableModel b ? b.uartBaud(port.port())
  : 0;
             byte[] rx = deviceBaud > 0 ? SerialLine.receive(data, monitorBaud, deviceBaud).bytes() : data;
             r.environment().serial().send(port.device(), port.port(), new String(rx, StandardCharsets.ISO_8859_1));

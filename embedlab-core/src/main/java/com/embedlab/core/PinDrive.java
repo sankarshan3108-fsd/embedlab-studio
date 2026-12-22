@@ -2,7 +2,7 @@ package com.embedlab.core;
 
 /**
  * How a device pin presents itself electrically to the circuit.
- * Boards (VMCU, 8051, RV32I) and digital ICs report one of these per pin so the DC solver can model them.
+ * Boards (ESP32, Uno, LPC2148, FPGA) and digital ICs report one of these per pin so the DC solver can model them.
  */
 public record PinDrive(Mode mode, double voltage, double resistance) {
 

@@ -29,7 +29,7 @@ public final class Dock {
     public static final String LOGIC = "Logic Analyzer";
     public static final String SCOPE = "Oscilloscope";
     public static final String PLOTS = "Plots";
-    public static final String REGISTERS = "Registers";
+    public static final String REGISTERS = "Pins / Registers";
     public static final String MEMORY = "Memory";
 
     private final TabPane tabs = new TabPane();
@@ -97,12 +97,12 @@ public final class Dock {
         return switch (tab) {
             case SERIAL -> c.serialDevices().isEmpty()
                     ? "No board with UART/Serial is in this circuit, so there is nothing to show here.\n"
-                    + "Add a VMCU, 8051 or RV32I board (or a USB-UART bridge) and print with Serial / UART in its "
-                    + "program — the text appears in this monitor."
+                    + "Add an ESP32 DevKit or Arduino Uno, call Serial.begin(115200) in setup() and print with Serial.println / "
+                    + "Serial.printf — the text appears in this monitor."
                     : c.simulating() ? "Waiting for serial output from " + String.join(", ", c.serialDevices()) + "…"
                     : "Press Run (F5) to see serial output from " + String.join(", ", c.serialDevices()) + ".";
             case REGISTERS, MEMORY -> c.programmableBoards().isEmpty()
-                    ? "No programmable board (VMCU, 8051 or RV32I) is in this circuit.\n"
+                    ? "No programmable board (ESP32 DevKit, Arduino Uno, LPC2148) is in this circuit.\n"
                     + "The " + tab.toLowerCase() + " view shows the board's internals while its program runs."
                     : c.simulating() ? "Showing " + String.join(", ", c.programmableBoards()) + "…"
                     : "Press Run or Step to inspect " + String.join(", ", c.programmableBoards()) + ".";

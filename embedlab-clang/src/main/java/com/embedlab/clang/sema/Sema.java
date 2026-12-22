@@ -7,8 +7,7 @@ import com.embedlab.clang.ast.CType;
 import com.embedlab.clang.parse.ConstEval;
 import com.embedlab.clang.rt.Builtin;
 import com.embedlab.clang.rt.Builtins;
-import com.embedlab.vmcu.Irq;
-import com.embedlab.vmcu.Vmcu;
+import com.embedlab.clang.Target;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -42,13 +41,17 @@ public final class Sema {
     private final Set<Function> attachTargets = new HashSet<>();
     private Function current;
     private int frameOffset, loopDepth, switchDepth;
-    private long nextGlobal = Vmcu.SRAM_BASE;
-    private long nextString = Vmcu.FLASH_BASE;
+    private final Target target;
+    private long nextGlobal;
+    private long nextString;
     private final List<byte[]> flashImage = new ArrayList<>();
     private int codeSize;
     private boolean inAssignTarget;
 
-    public Sema(Unit unit, Builtins builtins, Map<String, Long> enums, Set<String> objectNames) {
+    public Sema(Target target, Unit unit, Builtins builtins, Map<String, Long> enums, Set<String> objectNames) {
+        this.target = target;
+        this.nextGlobal = target.memory().sramBase();
+        this.nextString = target.memory().flashBase();
         this.unit = unit;
         this.builtins = builtins;
         this.enums = enums;
@@ -79,13 +82,12 @@ public final class Sema {
         // 1. functions (prototypes merge with definitions)
         for (Function f : unit.functions) {
             if (f.isrVector != null) {
-                Irq irq = Irq.byVector(f.isrVector);
-                if (irq == null) {
-                    List<String> valid = new ArrayList<>();
-                    for (Irq i : Irq.values()) valid.add(i.vector());
-                    throw err(f.file, f.line, 1, "Unknown interrupt vector '" + f.isrVector + "'.", "Valid vectors: " + String.join(", ", valid));
-                }
-                String key = irq.vector();
+                if (f.body == null) continue;                                   // prototype of a handler
+                if (target.isrVectors() != null && !target.isrVectors().contains(f.isrVector))
+                    throw err(f.file, f.line, 1, "Unknown interrupt vector '" + f.isrVector + "' on " + target.displayName() + ".",
+                            target.isrVectors().isEmpty() ? "On " + target.displayName() + " interrupts are attached with attachInterrupt() or timerAttachInterrupt()."
+                                    : "Valid vectors: " + String.join(", ", target.isrVectors()));
+                String key = f.isrVector;
                 if (isrs.containsKey(key)) throw err(f.file, f.line, 1, "Two interrupt handlers for " + key + ".", "Keep only one ISR per vector.");
                 isrs.put(key, f);
                 continue;
@@ -116,7 +118,10 @@ public final class Sema {
         // 4. object constructor arguments
         for (ObjectDecl o : unit.objects) {
             scopes.push(new HashMap<>());
-            for (Expr a : o.args()) value(a);
+            for (Expr a : o.args()) {
+                if (a instanceof Ident id && instanceClass.containsKey(id.name)) continue;    // PubSubClient mqtt(espClient);
+                value(a);
+            }
             scopes.pop();
         }
         // 5. entry point
@@ -296,6 +301,16 @@ public final class Sema {
                 }
             }
             case Empty e -> { }
+            case InlineAsm a -> {
+                for (InlineAsm.Operand o : a.outputs) {
+                    CType t = value(o.expr());
+                    if (!(o.expr() instanceof Ident || o.expr() instanceof Index || o.expr() instanceof Member))
+                        throw err(o.expr(), "An inline-assembly output must be a variable.", "e.g. : \"+r\" (acc)");
+                    if (!(t instanceof CType.Int || t.isPointer())) throw err(o.expr(), "Inline-assembly operands must be integers or pointers.", "");
+                }
+                for (InlineAsm.Operand o : a.inputs) value(o.expr());
+                codeSize += 4;
+            }
         }
     }
 
@@ -443,7 +458,7 @@ public final class Sema {
             if (d < bd) { bd = d; best = c; }
         }
         if (best != null && bd <= Math.max(2, name.length() / 3)) return "Did you mean '" + best + "'?";
-        if (name.matches("[A-Z][A-Z0-9_]+")) return "Register and constant names come from #include \"vmcu.h\". Is it included and spelled correctly?";
+        if (name.matches("[A-Z][A-Z0-9_]+")) return "Register and constant names come from a header (e.g. #include <lpc214x.h>). Is it included and spelled correctly?";
         return "Declare it before using it, e.g. int " + name + " = 0;";
     }
 
@@ -704,14 +719,17 @@ public final class Sema {
             Expr a = c.args.get(i);
             CType pt = i < n ? b.params().get(i) : Builtin.ANY;
             if (pt == Builtin.FUNCTION) {
+                if (a instanceof Unary u && u.op.equals("&") && u.e instanceof Ident inner) { a = inner; c.args.set(i, inner); }   // &onTimer
                 if (!(a instanceof Ident id) || functions.get(id.name) == null)
                     throw err(a, "Argument " + (i + 1) + " of " + c.displayName() + " must be the name of one of your functions.",
-                            "e.g. attachInterrupt(digitalPinToInterrupt(PC13), onPress, FALLING);");
+                            "e.g. attachInterrupt(digitalPinToInterrupt(4), onPress, FALLING);");
                 Function target = functions.get(id.name);
                 id.function = target;
                 id.type = Builtin.FUNCTION;
                 attachTargets.add(target);
-                if (!target.params.isEmpty()) throw err(a, "An interrupt callback must take no parameters.", "Use void " + id.name + "(void).");
+                if (target.params.size() > 1 || (target.params.size() == 1 && !(target.params.get(0).type instanceof CType.Int)))
+                    throw err(a, "This callback must take no parameters (or one int, e.g. Wire.onReceive(void handler(int howMany))).",
+                            "Use void " + id.name + "(void).");
                 continue;
             }
             CType at = CType.decay(value(a));

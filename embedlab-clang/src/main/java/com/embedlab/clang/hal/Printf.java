@@ -10,11 +10,11 @@ import java.math.RoundingMode;
 import java.util.Locale;
 
 /** printf-style formatting and Arduino-style print() for the C runtime. */
-final class Printf {
+public final class Printf {
     private Printf() {}
 
     /** Format {@code fmt} with arguments args[start..]. Supports %d %i %u %x %X %o %c %s %f %e %g %p %% with flags, width, precision, h/l/ll. */
-    static String format(Runtime rt, String fmt, Val[] args, int start) {
+    public static String format(Runtime rt, String fmt, Val[] args, int start) {
         StringBuilder out = new StringBuilder();
         int ai = start;
         for (int i = 0; i < fmt.length(); i++) {
@@ -40,12 +40,47 @@ final class Printf {
                 case 'x', 'X', 'o' -> out.append(String.format(Locale.ROOT, s + conv, unsignedOf(v)));
                 case 'c' -> out.append(String.format(Locale.ROOT, s + "c", (char) (v.asLong() & 0xFF)));
                 case 's' -> out.append(String.format(Locale.ROOT, s + "s", rt.readString(v.i)));
-                case 'f', 'F', 'e', 'E', 'g', 'G' -> out.append(String.format(Locale.ROOT, s + (conv == 'F' ? 'f' : conv), v.asDouble()));
+                case 'f', 'F' -> out.append(fixed(s, v.asDouble()));
+                case 'e', 'E', 'g', 'G' -> out.append(String.format(Locale.ROOT, s + conv, v.asDouble()));
                 case 'p' -> out.append(String.format("0x%08X", v.i & 0xFFFF_FFFFL));
                 default -> throw new RuntimeFault(null, 0, "printf: unsupported conversion %" + conv + ".", "Use %d, %u, %x, %c, %s or %f.");
             }
         }
         return out.toString();
+    }
+
+    /**
+     * %f exactly like C: the exact binary value of the double is rounded half-to-even (Java's String.format rounds the
+     * shortest decimal string half-up, which differs for values such as 0.125 or 2.675).
+     */
+    static String fixed(String spec, double d) {
+        if (Double.isNaN(d)) return pad(spec, "nan");
+        if (Double.isInfinite(d)) return pad(spec, d > 0 ? (spec.contains("+") ? "+inf" : "inf") : "-inf");
+        int dot = spec.indexOf('.');
+        int prec = 6;
+        if (dot >= 0) prec = dot + 1 < spec.length() ? Integer.parseInt(spec.substring(dot + 1)) : 0;
+        String digits = new BigDecimal(d).setScale(prec, RoundingMode.HALF_EVEN).abs().toPlainString();
+        if (prec == 0 && spec.contains("#")) digits += ".";
+        boolean neg = d < 0 || (d == 0 && 1 / d < 0);
+        String sign = neg ? "-" : spec.contains("+") ? "+" : spec.contains(" ") ? " " : "";
+        String flags = spec.substring(1, dot >= 0 ? dot : spec.length());
+        int width = 0;
+        String w = flags.replaceAll("^[-+ 0#]*", "");
+        if (!w.isEmpty()) width = Integer.parseInt(w);
+        boolean left = flags.startsWith("-") || flags.matches("^[+ 0#]*-.*");
+        boolean zero = !left && flags.replaceAll("[1-9].*$", "").contains("0");
+        StringBuilder sb = new StringBuilder();
+        int len = sign.length() + digits.length();
+        if (len >= width) return sign + digits;
+        if (left) return sb.append(sign).append(digits).append(" ".repeat(width - len)).toString();
+        if (zero) return sb.append(sign).append("0".repeat(width - len)).append(digits).toString();
+        return sb.append(" ".repeat(width - len)).append(sign).append(digits).toString();
+    }
+
+    private static String pad(String spec, String text) {
+        String w = spec.substring(1).replaceAll("[.].*$", "").replaceAll("^[-+ 0#]*", "");
+        int width = w.isEmpty() ? 0 : Integer.parseInt(w);
+        return text.length() >= width ? text : (spec.contains("-") ? text + " ".repeat(width - text.length()) : " ".repeat(width - text.length()) + text);
     }
 
     private static long unsignedOf(Val v) {
@@ -55,7 +90,7 @@ final class Printf {
     }
 
     /** Arduino print(value[, base | digits]). */
-    static String printValue(Runtime rt, Val[] a) {
+    public static String printValue(Runtime rt, Val[] a) {
         Val v = a[0];
         long fmt = a.length > 1 ? a[1].asLong() : -1;
         if (v.type.isFloat()) {

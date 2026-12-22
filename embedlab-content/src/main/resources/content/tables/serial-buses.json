@@ -16,6 +16,6 @@
     ["Acknowledge", "none", "none", "ACK bit after every byte", "ACK slot driven by every receiver"],
     ["Error detection", "optional parity, framing", "none", "ACK / NACK only", "CRC-15, bit stuffing, form and ACK checks"],
     ["Typical use", "debug console, GPS, Bluetooth modules", "displays, SD cards, ADCs, flash", "sensors, RTC, EEPROM, port expanders", "vehicles, industrial networks"],
-    ["EmbedLab VMCU pins", "UART0 PA9/PA10, UART1 PB6/PB7", "SCK PB13, MISO PB14, MOSI PB15", "SCL PB8, SDA PB9", "TX PA12, RX PA11"]
+    ["ESP32 DevKit pins (Arduino)", "Serial TX0 GPIO1 / RX0 GPIO3", "SCK 18, MISO 19, MOSI 23", "SDA 21, SCL 22", "TWAI controller (external transceiver)"]
   ]
 }

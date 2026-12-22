@@ -155,8 +155,8 @@ public final class SimulationController implements SimControls.Handler {
     @Override public void step() {
         boolean fresh = runner == null;
         if (fresh) build();
-        List<com.embedlab.workspace.boards.VmcuBoardModel> boards = new java.util.ArrayList<>();
-        for (var s : runner.engine().slots()) if (s.model() instanceof com.embedlab.workspace.boards.VmcuBoardModel b && b.runner() != null) boards.add(b);
+        List<com.embedlab.workspace.boards.ProgrammableModel> boards = new java.util.ArrayList<>();
+        for (var s : runner.engine().slots()) if (s.model() instanceof com.embedlab.workspace.boards.ProgrammableModel b && b.runner() != null) boards.add(b);
         if (boards.isEmpty()) {
             runner.step(SimTime.MS);
             pc.window().simControls().runningProperty().set(false);

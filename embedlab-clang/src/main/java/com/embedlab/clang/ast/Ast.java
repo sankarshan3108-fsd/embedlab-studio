@@ -170,7 +170,7 @@ public final class Ast {
     // ================================================================== statements
 
     public abstract static sealed class Stmt permits Block, ExprStmt, DeclStmt, If, While, DoWhile, For, Switch, Case, Break,
-            Continue, Return, Empty {
+            Continue, Return, Empty, InlineAsm {
         public final String file;
         public final int line;
         Stmt(String file, int line) { this.file = file; this.line = line; }
@@ -239,6 +239,17 @@ public final class Ast {
     }
 
     public static final class Empty extends Stmt { public Empty(String f, int l) { super(f, l); } }
+
+    /** GNU inline assembly: {@code __asm__ volatile ("MLA %0, %1, %2, %0" : "+r" (acc) : "r" (s), "r" (w));} */
+    public static final class InlineAsm extends Stmt {
+        public record Operand(String constraint, Expr expr) {}
+        public final String template;
+        public final List<Operand> outputs, inputs;
+        public final List<String> clobbers;
+        public InlineAsm(String f, int l, String template, List<Operand> outputs, List<Operand> inputs, List<String> clobbers) {
+            super(f, l); this.template = template; this.outputs = outputs; this.inputs = inputs; this.clobbers = clobbers;
+        }
+    }
 
     // ================================================================== translation unit
 

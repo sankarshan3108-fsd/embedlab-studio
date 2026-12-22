@@ -1,8 +1,8 @@
 package com.embedlab.app.ui.practical;
 
 import com.embedlab.clang.ast.Ast;
-import com.embedlab.vmcu.Vmcu;
-import com.embedlab.workspace.boards.VmcuBoardModel;
+import com.embedlab.mcu.McuCore;
+import com.embedlab.workspace.boards.ProgrammableModel;
 import com.embedlab.workspace.sim.SimulationRunner;
 import javafx.geometry.Insets;
 import javafx.scene.control.ComboBox;
@@ -22,11 +22,11 @@ final class MemoryPane extends BorderPane {
 
     private final PracticalContext ctx;
     private final ComboBox<String> board = new ComboBox<>();
-    private final TextField addr = new TextField("0x20000000");
+    private final TextField addr = new TextField("0x3FFB0000");
     private final TextArea dump = new TextArea();
     private final ListView<String> globals = new ListView<>();
     private final ComboBox<String> space = new ComboBox<>();
-    private final Label mapHint = new Label("SRAM 0x20000000–0x2000FFFF · Flash 0x08000000 · registers 0x40000000+");
+    private final Label mapHint = new Label("Run the simulation to see the board's memory map.");
     private String lastType = "";
     private long lastRefresh;
 
@@ -72,18 +72,24 @@ final class MemoryPane extends BorderPane {
         SimulationRunner r = ctx.sim().runner();
         space.setVisible(false);
         space.setManaged(false);
-        if (!lastType.equals("VMCU")) { lastType = "VMCU"; mapHint.setText("SRAM 0x20000000–0x2000FFFF · Flash 0x08000000 · registers 0x40000000+"); }
-        if (r == null || board.getValue() == null || !(r.engine().model(board.getValue()) instanceof VmcuBoardModel m)) {
+        if (r == null || board.getValue() == null || !(r.engine().model(board.getValue()) instanceof ProgrammableModel m)) {
             dump.setText("Run the simulation to inspect a board's memory.");
             globals.getItems().clear();
             return;
         }
-        Vmcu mcu = m.mcu();
+        McuCore mcu = m.mcu();
+        var mm = mcu.memory();
+        String type = mcu.name() + mm.sramBase();
+        if (!lastType.equals(type)) {
+            lastType = type;
+            mapHint.setText(String.format("SRAM 0x%08X–0x%08X (globals from the bottom, stack from the top) · constants 0x%08X", mm.sramBase(), mm.sramEnd() - 1, mm.flashBase()));
+            addr.setText(String.format("0x%08X", mm.sramBase()));
+        }
         long base;
         try {
             base = Long.decode(addr.getText().trim()) & ~0xFL;
         } catch (NumberFormatException e) {
-            dump.setText("Address must be a number like 0x20000000.");
+            dump.setText("Address must be a number like 0x3FFB0000.");
             return;
         }
         StringBuilder sb = new StringBuilder();

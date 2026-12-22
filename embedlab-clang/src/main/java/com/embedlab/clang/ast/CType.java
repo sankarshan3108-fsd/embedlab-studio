@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * C types for the VMCU (a 32-bit target): char 8, short 16, int 32, long 32, long long 64, pointers 32,
+ * C types of EmbedLab's C (every board uses the 32-bit model): char 8, short 16, int 32, long 32, long long 64, pointers 32,
  * float 32, double 64 bits. Qualifiers (const/volatile) live on declarations, not on types.
  */
 public abstract sealed class CType permits CType.Int, CType.Flt, CType.Void, CType.Ptr, CType.Arr, CType.Struct, CType.Func {

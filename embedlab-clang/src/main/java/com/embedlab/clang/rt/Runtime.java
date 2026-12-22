@@ -1,11 +1,11 @@
 package com.embedlab.clang.rt;
 
 import com.embedlab.clang.ast.Ast;
-import com.embedlab.vmcu.Vmcu;
+import com.embedlab.mcu.McuCore;
 
 /** What builtin implementations can use while a program runs. */
 public interface Runtime {
-    Vmcu mcu();
+    McuCore mcu();
 
     /** Per-run HAL state (attachInterrupt table, serial buffers, objects...). */
     <T> T state(Class<T> type);

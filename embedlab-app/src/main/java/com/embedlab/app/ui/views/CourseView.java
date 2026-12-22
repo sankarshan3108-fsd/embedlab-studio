@@ -152,9 +152,10 @@ public final class CourseView implements View {
 
     private static String languageOf(String boardType) {
         return switch (boardType) {
-            case "VMCU_BOARD" -> "c";
-            case "I8051_BOARD" -> "asm8051";
-            case "RV32I_BOARD" -> "rv32i";
+            case "ESP32_DEVKIT", "ARDUINO_UNO" -> "cpp";
+            case "LPC2148" -> "c";
+            case "ARM7_CORE" -> "arm-asm";
+            case "FPGA_BOARD" -> "vhdl";
             default -> "";
         };
     }
@@ -223,9 +224,10 @@ public final class CourseView implements View {
 
     private void openExampleInEditor(Topic t, Topic.CodeExample ex) {
         String file = switch (ex.language) {
-            case "asm8051" -> "example.asm";
-            case "rv32i" -> "example.s";
-            default -> "example.c";
+            case "arm-asm" -> "example.s";
+            case "vhdl" -> "example.vhd";
+            case "c" -> "example.c";
+            default -> "example.ino";
         };
         var session = ctx.session();
         if (session != null && Dialogs.confirm("Open example",

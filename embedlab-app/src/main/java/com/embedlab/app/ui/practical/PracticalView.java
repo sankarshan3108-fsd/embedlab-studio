@@ -61,7 +61,7 @@ public final class PracticalView {
         flusher = () -> contents.forEach(PracticalTab::flush);
         window.fileActions().addBeforeSave(flusher);
         session.revisionProperty().addListener((o, a, b) -> contents.forEach(PracticalTab::reload));
-        window.dock().setContent(Dock.REGISTERS, new RegistersPane(pctx));
+        window.dock().setContent(Dock.REGISTERS, new PinsPane(pctx));
         window.dock().setContent(Dock.MEMORY, new MemoryPane(pctx));
         var hub = pctx.instruments();
         window.dock().setContent(Dock.SERIAL, new com.embedlab.app.ui.instruments.SerialMonitorPane(pctx, hub));

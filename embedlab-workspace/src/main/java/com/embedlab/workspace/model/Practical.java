@@ -51,7 +51,7 @@ public class Practical {
         public List<String> scopeChannels = new ArrayList<>();
         public double scopeTimePerDiv = 1e-3;
         public double scopeVoltsPerDiv = 1.0;
-        public int serialBaud = 9600;
+        public int serialBaud = 115200;
         public Map<String, String> extra = new LinkedHashMap<>();
     }
 

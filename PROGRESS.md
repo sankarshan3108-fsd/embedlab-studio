@@ -13,8 +13,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 |---|---|---|
 | 1 | Design system (Paper/Graphite theme tokens, IBM Plex, Feather icons) + new shell (icon rail, status bar, toasts, command palette) | done |
 | 2 | Removals (8051, RV32I, VMCU board, Compare Runs, CPU/Pipeline, old course/explorer/banks/parts/calculators/RTOS/examples) + `.embl` migration | done |
-| 3 | ESP32 DevKit + Arduino Uno boards, C/C++ subset extensions, Static/Dynamic programs + Compare view | next |
-| 4 | Components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration, pulse gen…) + Reset/Power cycle + NVS | |
+| 3 | ESP32 DevKit + Arduino Uno boards, C/C++ subset extensions, Static/Dynamic programs + Compare view | done |
+| 4 | Components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration, pulse gen…) + Reset/Power cycle + NVS | next |
 | 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | |
 | 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | |
 | 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | |
@@ -73,6 +73,29 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   quantization, edge-inference). Content tests are relaxed until then (ArchitectureContentTest, ContentIntegrityTest).
 - Next: Phase 3 (ESP32/Uno boards, language support, Static/Dynamic + Compare). packaging/test/sample.embl is a 1.x
   VMCU file — replace it with a v2 ESP32 practical in Phase 3 (CI installer smoke test opens it).
+
+### Phase 3 — done
+- `embedlab-vmcu` → `embedlab-mcu` (McuCore, MemoryMap, Irq, AbstractMcu, BoardProfile, ArduinoMcu, I2cMaster); clang
+  Target/Targets/CostModel; ArduinoHal + CommonLib; parser/sema extensions; ManualProgramsTest (16, MCU level).
+- Workspace: ArduinoBoard (ESP32_DEVKIT / ARDUINO_UNO; props program, programDynamic, active), ArduinoBoardModel,
+  ProgrammableModel, CompareRunner; Bench test harness (net labels or wires); BoardsAcceptanceTest (Exp 5 ESP32 master
+  + Uno slave over I2C with ACK 0 and zone LEDs, NACK without slave, Exp 2 button interrupt, Exp 1 PWM on a pin);
+  test writes target/test-practicals/v2-sample.embl, copied to embedlab-app/packaging/test/sample.embl.
+- App: CodeTab Static/Dynamic segmented toggle + Compare (CompareView window, both runs headless on a copy of the
+  circuit with the stimulus), build per board target, PinsPane in the "Pins / Registers" dock tab, MemoryPane on McuCore,
+  syntax highlighting for cpp / c (LPC registers) / arm-asm / vhdl / python, Boards first in the palette.
+- Scheduling decisions: a CPU waiting in delay()/empty loop() reports idleUntil so the board's nextEvent is the wait end
+  or next peripheral event (other boards are not held in 500 ns lock-step); an input edge that makes an interrupt
+  pending wakes it (pin listener with pin -2); a woken board first advances its clock to the circuit time; ISRs run
+  with idleUntil = -1. Arduino core overheads modelled: loop() wrapper ≈ 1 µs (ESP32 240 cycles, Uno 30),
+  Serial.available() ≈ 0.6 µs on the ESP32 (mutex) — needed for realistic polling loops and interpreter speed.
+- Decisions: ESP32 analogWrite = LEDC 1 kHz 8-bit (value/256 high); Uno analogWrite 490/980 Hz, 0 and 255 steady,
+  non-PWM pins → HIGH/LOW with a warning; ESP32 internal I2C pull-ups are NOT modelled (too weak for 100 kHz: a bus
+  without external pull-ups floats and NACKs); Uno Wire.begin() pull-ups ≈ 35 kΩ to 5 V are modelled; Uno uses 32-bit
+  int (documented on its datasheet card); Serial without begin(): ESP32 still prints at 115200 with a warning (boot
+  loader set it up), Uno prints nothing; Wire.onRequest is not simulated (not used by the manual).
+- Deferred to Phase 4: ERC rules (input-only pin used as output, missing I2C pull-ups, Uno + ESP32 bus level shifter),
+  Preferences/NVS, Reset/Power cycle. Phase 9: progress steps Static run / Dynamic run.
 
 ## v2.0 known issues
 - (none yet)

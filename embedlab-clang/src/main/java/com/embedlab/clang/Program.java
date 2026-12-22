@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** A successfully compiled program, ready to load onto a VMCU. */
-public record Program(String mainFile, Ast.Unit unit, Map<String, Ast.Function> functions, Map<String, Ast.Function> isrs,
+/** A successfully compiled program, ready to load onto its board. */
+public record Program(Target target, String mainFile, Ast.Unit unit, Map<String, Ast.Function> functions, Map<String, Ast.Function> isrs,
                       List<Ast.Var> globals, long globalsEnd, byte[] flash, int codeSizeBytes, List<Diagnostic> warnings,
                       Builtins builtins, Map<String, Set<Integer>> statementLines) {
 
@@ -17,7 +17,7 @@ public record Program(String mainFile, Ast.Unit unit, Map<String, Ast.Function> 
     public Ast.Function loop() { return functions.get("loop"); }
 
     /** Bytes of SRAM used by global and static variables. */
-    public long globalsBytes() { return globalsEnd - com.embedlab.vmcu.Vmcu.SRAM_BASE; }
+    public long globalsBytes() { return globalsEnd - target.memory().sramBase(); }
 
     /** True if a breakpoint on this line would ever be hit. */
     public boolean isStatementLine(String file, int line) {
