@@ -26,7 +26,6 @@ public final class PracticalView {
     public static final String STIMULUS = "Stimulus";
     public static final String INSTRUMENTS = "Instruments";
     public static final String GRAPHS = "Graphs";
-    public static final String COMPARE = "Compare";
     public static final String RECORD = "Record";
 
     private final TabPane tabs = new TabPane();
@@ -48,9 +47,8 @@ public final class PracticalView {
         made.put(STIMULUS, new StimulusTab(pctx));
         made.put(INSTRUMENTS, new com.embedlab.app.ui.instruments.InstrumentsTab(pctx));
         made.put(GRAPHS, new com.embedlab.app.ui.instruments.GraphsTab(pctx));
-        made.put(COMPARE, new com.embedlab.app.ui.instruments.CompareTab(pctx));
         made.put(RECORD, new RecordTab(pctx, workbench::schematicPng));
-        for (String name : List.of(CIRCUIT, CODE, STIMULUS, INSTRUMENTS, GRAPHS, COMPARE, RECORD)) {
+        for (String name : List.of(CIRCUIT, CODE, STIMULUS, INSTRUMENTS, GRAPHS, RECORD)) {
             PracticalTab content = made.get(name);
             Tab t = new Tab(name, content != null ? content.node() : placeholder(name));
             if (content != null) {
@@ -70,7 +68,6 @@ public final class PracticalView {
         window.dock().setContent(Dock.LOGIC, new com.embedlab.app.ui.instruments.LogicAnalyzerPane(pctx, hub));
         window.dock().setContent(Dock.SCOPE, new com.embedlab.app.ui.instruments.OscilloscopePane(pctx, hub));
         window.dock().setContent(Dock.PLOTS, new com.embedlab.app.ui.instruments.PlotsPane(pctx, hub));
-        window.dock().setContent(Dock.CPU, new com.embedlab.app.ui.instruments.CpuPane(pctx));
         pctx.start();
     }
 
@@ -99,7 +96,7 @@ public final class PracticalView {
             case WORKBENCH -> select(CIRCUIT);
             case CODE -> select(CODE);
             case INSTRUMENTS -> select(INSTRUMENTS);
-            case COMPARE -> select(COMPARE);
+            case RECORD -> select(RECORD);
             default -> { }
         }
     }
@@ -130,6 +127,6 @@ public final class PracticalView {
         contents.forEach(PracticalTab::dispose);
         pctx.window().dock().resetContent(Dock.REGISTERS);
         pctx.window().dock().resetContent(Dock.MEMORY);
-        for (String d : List.of(Dock.SERIAL, Dock.LOGIC, Dock.SCOPE, Dock.PLOTS, Dock.CPU)) pctx.window().dock().resetContent(d);
+        for (String d : List.of(Dock.SERIAL, Dock.LOGIC, Dock.SCOPE, Dock.PLOTS)) pctx.window().dock().resetContent(d);
     }
 }

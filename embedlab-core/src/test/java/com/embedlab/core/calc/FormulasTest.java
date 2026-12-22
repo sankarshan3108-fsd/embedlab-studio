@@ -180,21 +180,6 @@ class FormulasTest {
         assertEquals(0.47, Formulas.nearestStandard(0.5, 12), 1e-9);
     }
 
-    @Test void colorCode() {
-        var d = ResistorColorCode.decode(List.of(ResistorColorCode.Band.YELLOW, ResistorColorCode.Band.VIOLET),
-                ResistorColorCode.Band.RED, ResistorColorCode.Band.GOLD);
-        assertEquals(4700, d.ohms(), 1e-9);
-        assertEquals(5.0, d.tolerancePercent());
-        assertEquals(List.of(ResistorColorCode.Band.BROWN, ResistorColorCode.Band.BLACK, ResistorColorCode.Band.ORANGE),
-                ResistorColorCode.encode(10_000, 2));
-        // 5-band 4.7 kΩ: yellow-violet-black-brown
-        assertEquals(List.of(ResistorColorCode.Band.YELLOW, ResistorColorCode.Band.VIOLET, ResistorColorCode.Band.BLACK,
-                ResistorColorCode.Band.BROWN), ResistorColorCode.encode(4700, 3));
-        // 4.7 Ω: yellow-violet-gold
-        assertEquals(List.of(ResistorColorCode.Band.YELLOW, ResistorColorCode.Band.VIOLET, ResistorColorCode.Band.GOLD),
-                ResistorColorCode.encode(4.7, 2));
-    }
-
     @Test void units() {
         assertEquals(4700, Units.parse("4.7k"), 1e-9);
         assertEquals(4700, Units.parse("4k7"), 1e-9);

@@ -66,24 +66,29 @@ public final class FileActions {
         d.setHeaderText("Create a blank practical");
         if (Dialogs.owner() != null) d.initOwner(Dialogs.owner());
         TextField title = new TextField();
-        title.setPromptText("e.g. Traffic light controller");
+        title.setPromptText("e.g. PWM pump control");
         title.setPrefColumnCount(30);
-        CheckBox vmcu = new CheckBox("VMCU (Embedded C)");
-        CheckBox m51 = new CheckBox("8051 (assembly)");
-        CheckBox rv = new CheckBox("RV32I (RISC-V assembly)");
-        Label note = new Label("Boards are optional — you can add or remove parts at any time from the palette.");
+        List<CheckBox> checks = new ArrayList<>();
+        HBox boardRow = new HBox(14);
+        for (NewPracticals.Board b : NewPracticals.available(ctx.registry())) {
+            CheckBox cb = new CheckBox(b.label);
+            cb.setUserData(b);
+            checks.add(cb);
+            boardRow.getChildren().add(cb);
+        }
+        Label note = new Label(checks.isEmpty() ? "No boards are available in this build yet — the practical starts empty."
+                : "Boards are optional — you can add or remove parts at any time from the palette. Each board gets a Static and a Dynamic program.");
         note.setWrapText(true);
         note.getStyleClass().add("muted");
-        VBox box = new VBox(10, new Label("Title"), title, new Label("Place board(s):"), new HBox(14, vmcu, m51, rv), note);
+        VBox box = new VBox(10, new Label("Title"), title, new Label("Place board(s):"), boardRow, note);
         d.getDialogPane().setContent(box);
+        com.embedlab.app.ui.Theme.style(d.getDialogPane().getScene());
         ButtonType create = new ButtonType("Create", ButtonBar.ButtonData.OK_DONE);
         d.getDialogPane().getButtonTypes().addAll(create, ButtonType.CANCEL);
         javafx.application.Platform.runLater(title::requestFocus);
         if (d.showAndWait().filter(b -> b == create).isEmpty()) return;
         List<NewPracticals.Board> boards = new ArrayList<>();
-        if (vmcu.isSelected()) boards.add(NewPracticals.Board.VMCU);
-        if (m51.isSelected()) boards.add(NewPracticals.Board.MCS51);
-        if (rv.isSelected()) boards.add(NewPracticals.Board.RV32I);
+        for (CheckBox cb : checks) if (cb.isSelected()) boards.add((NewPracticals.Board) cb.getUserData());
         openSession(new PracticalSession(NewPracticals.blank(title.getText(), boards), null));
         ctx.console(AppContext.ConsoleLevel.INFO, "Workspace", "New practical created. Use File → Save to choose where to keep it.");
     }
@@ -118,6 +123,10 @@ public final class FileActions {
             ctx.recent().touch(file, l.practical().title);
             openSession(new PracticalSession(l.practical(), file));
             ctx.console(AppContext.ConsoleLevel.INFO, "Workspace", "Opened " + file);
+            if (l.migration() != null && !l.migration().isEmpty()) {
+                ctx.console(AppContext.ConsoleLevel.WARN, "Workspace", "Opened a 1.x practical: removed boards/parts are kept as placeholders.");
+                javafx.application.Platform.runLater(() -> Dialogs.notice("Practical from EmbedLab 1.x", l.migration().message()));
+            }
             org.slf4j.LoggerFactory.getLogger(FileActions.class).info("Opened practical {}", file.toAbsolutePath());
         } catch (IOException e) {
             Dialogs.error("Could not open practical", e.getMessage(), e);

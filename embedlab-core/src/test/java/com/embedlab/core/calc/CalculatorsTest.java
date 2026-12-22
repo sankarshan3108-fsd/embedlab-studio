@@ -24,7 +24,7 @@ class CalculatorsTest {
             for (Calculators.Input i : c.inputs())
                 if (i.isChoice()) assertTrue(i.options().contains(i.defaultValue()), c.id() + "/" + i.key());
         }
-        assertTrue(Calculators.all().size() >= 15);
+        assertTrue(Calculators.all().size() >= 10);
     }
 
     @Test void ledResistor() {
@@ -35,24 +35,14 @@ class CalculatorsTest {
         assertEquals("150 Ω", out(r12, "Standard R (≥ exact)"));
     }
 
-    @Test void timerAndBaudValues() {
-        var t = Calculators.byId("vmcu-timer").runDefaults();     // 16 MHz, 1 ms → PSC 0, ARR 15999
-        assertEquals("0", out(t, "TIMn_PSC"));
-        assertEquals("15999", out(t, "TIMn_ARR"));
-        assertTrue(out(t, "TIMn_CCR1 for duty").startsWith("4000"));
-        assertEquals("103", out(Calculators.byId("vmcu-uart").runDefaults(), "UARTn_BAUD"));
-        var m = Calculators.byId("mcs51-timer").runDefaults();     // 12 MHz, 1 ms, mode 1 → FC18H
-        assertEquals("FC18H", out(m, "Reload (16-bit)"));
-        assertEquals("FCH, 18H", out(m, "TH, TL"));
-        assertTrue(out(Calculators.byId("mcs51-baud").runDefaults(), "TH1").startsWith("FDH"));
+    @Test void manualValues() {
         var a = Calculators.byId("adc").runDefaults();             // 1.65 V of 3.3 V, 12 bit → 2048
         assertTrue(out(a, "Code").startsWith("2048"));
-    }
-
-    @Test void colourCodeGivesBands() {
-        var r = Calculators.byId("colour").runDefaults();
-        assertEquals("Yellow – Violet – Red – Gold", out(r, "4-band (±5 %)"));
-        assertEquals(4, r.outputs().get(0).colours().size());
+        assertEquals("74.90 %", out(Calculators.byId("ledc-duty").runDefaults(), "Duty"));      // Exp 1: 191/255
+        var t = Calculators.byId("temp-sensor").runDefaults();     // TMP36 at 8 °C → 0.58 V
+        assertEquals("580 mV", out(t, "Vout"));
+        assertEquals("1 s", out(Calculators.byId("esp32-timer").runDefaults(), "Alarm period"));   // Exp 4: 1 MHz, 1000000
+        assertEquals("yes", out(Calculators.byId("i2c-pullup").runDefaults(), "4.7 kΩ OK?"));     // Exp 5 pull-ups
     }
 
     @Test void badInputGivesAFriendlyMessage() {

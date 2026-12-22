@@ -109,9 +109,7 @@ public final class CourseView implements View {
             }));
         } else if (item instanceof Topic t) {
             CourseModule m = ctx.content().module(t.moduleId).orElseThrow();
-            List<TopicHtml.ExampleLink> examples = com.embedlab.workspace.examples.Examples.all().stream()
-                    .filter(x -> x.topics().contains(t.id))
-                    .map(x -> new TopicHtml.ExampleLink(x.id(), x.title(), x.summary())).toList();
+            List<TopicHtml.ExampleLink> examples = List.of();
             web.getEngine().loadContent(TopicHtml.topic(m, t, ctx.content()::table, examples));
             ctx.progress().visited(t.id, t.title);
             tree.refresh();
@@ -125,10 +123,7 @@ public final class CourseView implements View {
         List<NewPracticals.Board> boards = new ArrayList<>();
         for (String b : t.tryIt.boards) {
             switch (b.toUpperCase()) {
-                case "VMCU" -> boards.add(NewPracticals.Board.VMCU);
-                case "8051", "MCS51" -> boards.add(NewPracticals.Board.MCS51);
-                case "RV32I", "RISCV", "RISC-V" -> boards.add(NewPracticals.Board.RV32I);
-                default -> { }
+                default -> { NewPracticals.Board nb = NewPracticals.Board.fromManualId(b.toUpperCase()); if (nb != null) boards.add(nb); }
             }
         }
         Practical p = NewPracticals.blank(t.tryIt.title.isBlank() ? t.title : t.tryIt.title, boards);
@@ -213,13 +208,16 @@ public final class CourseView implements View {
         /** Opens a tool window from a topic page: "rtos" or "calc". */
         public void openTool(String tool) {
             javafx.application.Platform.runLater(() -> {
-                if ("rtos".equals(tool)) com.embedlab.app.ui.Extensions.rtosVisualizer(ctx, window);
-                else if ("calc".equals(tool)) com.embedlab.app.ui.Extensions.calculators(ctx, window);
+                if ("calc".equals(tool)) com.embedlab.app.ui.Extensions.calculators(ctx, window);
             });
         }
 
         public void openPractical(String exampleId) {
-            javafx.application.Platform.runLater(() -> com.embedlab.app.ui.tools.ExamplePicker.open(ctx, window, exampleId));
+            // v2.0: topics link to Lab Manual guides instead of complete example circuits
+            javafx.application.Platform.runLater(() -> {
+                window.navigate(MainWindow.Nav.LAB_MANUAL);
+                ((LabManualView) window.view(MainWindow.Nav.LAB_MANUAL)).open(exampleId);
+            });
         }
     }
 
@@ -242,9 +240,10 @@ public final class CourseView implements View {
             return;
         }
         NewPracticals.Board board = switch (ex.language) {
-            case "asm8051" -> NewPracticals.Board.MCS51;
-            case "rv32i" -> NewPracticals.Board.RV32I;
-            default -> NewPracticals.Board.VMCU;
+            case "arm-asm" -> NewPracticals.Board.ARM7;
+            case "vhdl" -> NewPracticals.Board.FPGA;
+            case "c" -> NewPracticals.Board.LPC2148;
+            default -> NewPracticals.Board.ESP32;
         };
         Practical p = NewPracticals.blank(t.title + " — " + ex.title, List.of(board));
         p.sources.get(0).text = ex.code;

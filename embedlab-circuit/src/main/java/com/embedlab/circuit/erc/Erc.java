@@ -39,8 +39,8 @@ public final class Erc {
             comps.put(c.id, c);
             Optional<ComponentDefinition> d = reg.find(c.type);
             if (d.isEmpty()) {
-                out.add(new Issue(Severity.ERROR, c.id, null, c.id + " has unknown type '" + c.type + "'.",
-                        "This file may come from a newer EmbedLab version. Delete the part or update the app."));
+                out.add(new Issue(Severity.WARNING, c.id, null, c.id + " (" + c.type + ") is not available in this version and is not simulated.",
+                        "It was removed in EmbedLab 2.0 (or comes from a newer version). Delete the placeholder or replace it with a 2.0 part."));
             } else defs.put(c.id, d.get());
         }
 

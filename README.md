@@ -26,8 +26,9 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | Phase | Content | Status |
 |---|---|---|
 | 1 | Design system (Paper/Graphite tokens in one theme file, IBM Plex Sans/Mono, Feather line icons) and the new shell: icon rail (Home, Lab Manual, Workspace, Course, Progress, Settings), status bar, toasts, resizable instrument dock (bottom or right, saved per user), 5-step tour, theme follows the OS | **done** |
-| 2 | Remove 8051, RV32I, generic VMCU, Compare Runs, old course content; migrate old `.embl` files | next |
-| 3–8 | ESP32/Uno boards + Static/Dynamic programs, new components + power cycle/NVS, Wi-Fi/MQTT, ARM7 + LPC2148, VHDL + FPGA, TinyML tools | planned |
+| 2 | Removed: 8051 and RV32I simulators, generic VMCU board, Compare Runs, CPU/Pipeline pane, RTOS visualizer, example practicals, the 11-module course, CAN, parts no 25CS211 practical uses (basics kept). Old `.embl` files open with a clear notice; removed parts stay in the file as placeholders | **done** |
+| 3 | ESP32 DevKit + Arduino Uno boards, C/C++ language extensions, Static/Dynamic programs | next |
+| 4–8 | New components + power cycle/NVS, Wi-Fi/MQTT, ARM7 + LPC2148, VHDL + FPGA, TinyML tools | planned |
 | 9–12 | Lab Manual guides + Check my circuit, OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the

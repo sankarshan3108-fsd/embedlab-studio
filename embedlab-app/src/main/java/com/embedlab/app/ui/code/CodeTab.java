@@ -22,7 +22,6 @@ import com.embedlab.clang.rt.Builtin;
 import com.embedlab.clang.rt.Builtins;
 import com.embedlab.circuit.model.Schematic.PlacedComponent;
 import com.embedlab.core.Units;
-import com.embedlab.workspace.boards.IsaBoardModel;
 import com.embedlab.workspace.boards.VmcuBoardModel;
 import com.embedlab.workspace.model.Practical;
 import javafx.beans.property.SimpleStringProperty;
@@ -350,11 +349,12 @@ public final class CodeTab implements PracticalTab, EditTarget {
     }
 
     private void newFile() {
-        Optional<String> n = Dialogs.prompt("New source file", "File name (e.g. sensors.c, util.h, main_8051.asm, prog.s)", "main.c");
+        Optional<String> n = Dialogs.prompt("New source file", "File name (e.g. sketch_static.ino, helpers.h, main.c, kernel.s, design.vhd)", "sketch.ino");
         if (n.isEmpty() || n.get().isBlank()) return;
         String name = NewPracticals.uniqueName(p(), n.get().trim());
-        String lang = name.endsWith(".asm") || name.endsWith(".a51") ? "asm8051" : name.endsWith(".s") || name.endsWith(".S") ? "rv32i" : "c";
-        String text = lang.equals("c") && name.endsWith(".c") ? NewPracticals.template(NewPracticals.Board.VMCU) : "";
+        String lang = name.endsWith(".s") || name.endsWith(".S") ? "arm-asm" : name.endsWith(".vhd") || name.endsWith(".vhdl") ? "vhdl"
+                : name.endsWith(".ino") || name.endsWith(".cpp") ? "cpp" : "c";
+        String text = name.endsWith(".ino") ? NewPracticals.template(NewPracticals.Board.ESP32, "New") : "";
         p().sources.add(new Practical.SourceFile(name, lang, text));
         ctx.changed();
         reload();
@@ -396,27 +396,9 @@ public final class CodeTab implements PracticalTab, EditTarget {
         flush();
         String lang = languageOf(current);
         problems.remove(current);
-        if (!lang.equals("c")) {
-            String text = p().source(current).map(s -> s.text).orElse("");
-            boolean m51 = lang.equals("asm8051");
-            var res = m51 ? com.embedlab.isa.mcs51.Mcs51Asm.assemble(current, text) : com.embedlab.isa.rv32.Rv32Asm.assemble(current, text);
-            List<Diagnostic> ds = new ArrayList<>();
-            for (var d : res.diagnostics)
-                ds.add(d.severity() == com.embedlab.isa.asm.AsmResult.Severity.ERROR ? Diagnostic.error(d.file(), d.line(), 1, d.message(), d.hint())
-                        : Diagnostic.warning(d.file(), d.line(), 1, d.message(), d.hint()));
-            problems.put(current, ds);
-            String isa = m51 ? "8051" : "RV32I";
-            if (res.ok()) {
-                status.setText("Assembled for " + isa + ": " + res.codeSize + " bytes of code, " + res.lineToAddress.size() + " instructions"
-                        + (ds.isEmpty() ? "." : ", " + ds.size() + " warning(s)."));
-                ctx.app().console(AppContext.ConsoleLevel.INFO, "Build", current + ": assembled for " + isa + " (" + res.codeSize + " bytes).");
-            } else {
-                status.setText("Assembly failed: " + res.errors().get(0).message());
-            }
-            for (Diagnostic d : ds) ctx.app().console(d.severity() == Diagnostic.Severity.ERROR ? AppContext.ConsoleLevel.ERROR : AppContext.ConsoleLevel.WARN,
-                    "Build", d.toString(), () -> openAt(d.file(), d.line()));
-            refreshProblems();
-            markLines(current);
+        if (!lang.equals("c") && !lang.equals("cpp")) {
+            // ARM assembly and VHDL get their own build tools in later phases of v2.0
+            status.setText("This file type is built by its board's own tool.");
             return;
         }
         long clock = 16_000_000;
@@ -487,9 +469,6 @@ public final class CodeTab implements PracticalTab, EditTarget {
         for (VmcuBoardModel b : boards()) if (b.runner() != null) b.runner().setBreakpoints(all);
         Map<String, Set<Integer>> copy = new HashMap<>();
         breakpoints.forEach((f, l) -> copy.put(f, Set.copyOf(l)));
-        ctx.sim().post(e -> {
-            for (var s : e.slots()) if (s.model() instanceof IsaBoardModel b) b.setBreakpointLines(copy.getOrDefault(b.programFile(), Set.of()));
-        });
     }
 
     private List<VmcuBoardModel> boards() {
@@ -526,15 +505,6 @@ public final class CodeTab implements PracticalTab, EditTarget {
                     default -> b.runner().stepOver();
                 }
             }
-        };
-        if (model instanceof IsaBoardModel b && b.machine() != null) return new Debuggable() {
-            public String id() { return id; }
-            public boolean paused() { return b.state() == IsaBoardModel.State.PAUSED; }
-            public String pausedFile() { return b.programFile(); }
-            public int pausedLine() { return b.currentLine(); }
-            public void requestPause() { ctx.sim().post(e -> b.requestPause()); }
-            public void resume() { ctx.sim().post(e -> b.resume()); }
-            public void step(String how) { ctx.sim().post(e -> b.stepInstruction()); }   // assembly: always one instruction
         };
         return null;
     }
@@ -607,15 +577,12 @@ public final class CodeTab implements PracticalTab, EditTarget {
         Object model = r == null ? null : r.engine().model(b.id());
         if (model instanceof VmcuBoardModel v) {
             for (Interpreter.Frame f : v.runner().callStack()) stack.add(f.function.name + "()  line " + f.line);
-        } else if (model instanceof IsaBoardModel ib && ib.machine() != null) {
-            var m = ib.machine();
-            stack.add(String.format(ib.is8051() ? "PC %04XH  %s" : "pc 0x%08X  %s", m.pc(), m.disassemble(m.pc()).text()));
         }
         stackList.getItems().setAll(stack);
         stackList.getSelectionModel().select(0);
         refreshVariables();
         status.setText(b.id() + " paused at " + pausedFile + ":" + pausedLine
-                + (model instanceof IsaBoardModel ? " — Step runs one instruction; Continue runs on." : " — step with Into, Over, Out or Continue."));
+                + " — step with Into, Over, Out or Continue.");
     }
 
     private void clearPaused() {
@@ -634,13 +601,6 @@ public final class CodeTab implements PracticalTab, EditTarget {
         if (r == null || d == null || !d.paused()) return;
         Object model = r.engine().model(d.id());
         int base = switch (baseBox.getValue()) { case "Hex" -> 16; case "Bin" -> 2; default -> 10; };
-        if (model instanceof IsaBoardModel ib && ib.machine() != null) {
-            for (var reg : ib.machine().registers()) {
-                String v = base == 16 ? reg.hex() : base == 2 ? Long.toBinaryString(reg.value()) : String.valueOf(reg.value());
-                varTable.getItems().add(new String[]{reg.name(), v, reg.description()});
-            }
-            return;
-        }
         if (!(model instanceof VmcuBoardModel b)) return;
         List<Interpreter.Frame> frames = b.runner().callStack();
         Interpreter in = b.runner().interpreter();

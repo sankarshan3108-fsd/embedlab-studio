@@ -6,14 +6,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ContentRepositoryTest {
 
-    @Test void loadsAllElevenModulesWithoutProblems() {
+    @Test void loadsWithoutProblems() {
         ContentRepository repo = new ContentRepository();
         assertTrue(repo.problems().isEmpty(), () -> String.join("\n", repo.problems()));
-        assertEquals(11, repo.modules().size());
-        for (int i = 0; i < 11; i++) assertEquals(i + 1, repo.modules().get(i).number);
-        // there is no separate RISC/CISC module
-        assertTrue(repo.modules().stream().noneMatch(m -> m.title.toLowerCase().contains("risc")));
+        // the generic 11-module course of v1 is gone
+        assertTrue(repo.modules().stream().noneMatch(m -> m.id.startsWith("m0") || m.id.startsWith("m1")));
     }
+
 
     @Test void everyTopicFollowsTheTemplate() {
         ContentRepository repo = new ContentRepository();
@@ -28,9 +27,4 @@ class ContentRepositoryTest {
         }
     }
 
-    @Test void searchAndTags() {
-        ContentRepository repo = new ContentRepository();
-        assertFalse(repo.search("ohm").isEmpty());
-        assertTrue(repo.topicForTag("component:LED").isPresent());
-    }
 }

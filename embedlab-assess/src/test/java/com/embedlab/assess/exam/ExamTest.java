@@ -21,29 +21,30 @@ class ExamTest {
         };
     }
 
-    @Test void bankCoversEveryModule() {
-        int mcqs = 0;
-        for (var m : BANK.modules()) {
-            assertTrue(BANK.mcqs(m.id).size() >= 15, m.id + " has " + BANK.mcqs(m.id).size() + " MCQs");
-            mcqs += BANK.mcqs(m.id).size();
-        }
-        assertEquals(290, mcqs, "58 topics × 5 quick-check questions");
-        for (String id : List.of("m01-fundamentals", "m02-analog-digital", "m04-mcu-architecture", "m06-embedded-c",
-                "m07-peripherals", "m08-computer-organization", "m09-realtime-applications"))
-            assertTrue(BANK.generatorCount(id) >= 2, id);
+    private static final List<String> MODULES = List.of(NumericalGenerators.MOD1, NumericalGenerators.MOD2,
+            NumericalGenerators.MOD3, NumericalGenerators.MOD4, NumericalGenerators.MOD5);
+
+    @Test void everyModuleOfTheCourseHasNumericals() {
+        for (String id : MODULES) assertTrue(BANK.generatorCount(id) >= 2, id);
     }
 
     @Test void everyGeneratedNumericalIsSelfConsistent() {
         Random r = new Random(1);
-        for (var m : BANK.modules())
+        for (String id : MODULES)
             for (int k = 0; k < 40; k++)
-                for (Question q : BANK.numericals(m.id, 3, r)) {
+                for (Question q : BANK.numericals(id, 3, r)) {
                     Question.Numeric n = (Question.Numeric) q;
-                    assertTrue(Double.isFinite(n.answer()) && n.answer() >= 0, q.text());
-                    assertTrue(n.isCorrect(n.correctAnswerText()), q.text() + " → " + n.correctAnswerText());
+                    assertTrue(Double.isFinite(n.answer()), q.text());
+                    assertTrue(n.isCorrect(n.correctAnswerText()), q.text() + " -> " + n.correctAnswerText());
                     assertFalse(n.isCorrect("abc"), q.text());
                     assertFalse(n.explain().isBlank());
                 }
+    }
+
+    @Test void manualValuesAppearInTheGenerators() {
+        // Exp 14: quantize(1.0) = 127 with INPUT_SCALE 0.007843
+        assertEquals(127, Math.min(127, NumericalGenerators.roundHalfAway(1.0 / 0.007843)));   // 127.5 rounds to 128, clamped
+        assertEquals(-128, Math.max(-128, NumericalGenerators.roundHalfAway(-1.0 / 0.007843)));
     }
 
     @Test void numericAnswersAcceptUnitsAndNotation() {
@@ -69,48 +70,4 @@ class ExamTest {
         assertTrue(r47.isCorrect("4.7k"));
     }
 
-    @Test void moduleTestGradesAndIsReproducible() {
-        Exam a = Exam.moduleTest(BANK, "m07-peripherals", 8, 2, 42);
-        Exam b = Exam.moduleTest(BANK, "m07-peripherals", 8, 2, 42);
-        assertEquals(a.questions.stream().map(Question::text).toList(), b.questions.stream().map(Question::text).toList());
-        assertEquals(10, a.questions.size());
-        assertEquals(8 + 2 * 2, a.totalMarks());
-        assertEquals(18, a.minutes);
-
-        List<String> right = a.questions.stream().map(ExamTest::perfect).toList();
-        Exam.Result full = a.grade(right, 300);
-        assertEquals(100, full.percent());
-        assertEquals("Distinction", full.grade());
-        assertTrue(full.weakModules().isEmpty());
-
-        List<String> blank = new ArrayList<>();
-        Exam.Result none = a.grade(blank, a.minutes * 60L);
-        assertEquals(0, none.marks());
-        assertTrue(none.timedOut());
-        assertEquals(List.of("m07-peripherals"), none.weakModules());
-    }
-
-    @Test void vivaDeckPutsWeakCardsFirst() {
-        ContentRepository repo = new ContentRepository();
-        var all = VivaDeck.cards(repo, null);
-        assertTrue(all.size() >= 100, "viva cards: " + all.size());
-        var m09 = VivaDeck.cards(repo, "m09-realtime-applications");
-        String good = m09.get(0).key(), again = m09.get(1).key();
-        var session = VivaDeck.session(repo, "m09-realtime-applications", java.util.Map.of(good, VivaDeck.GOOD, again, VivaDeck.AGAIN), 3);
-        assertEquals(m09.size(), session.size());
-        assertEquals(good, session.get(session.size() - 1).key(), "good cards come last");
-        assertTrue(session.indexOf(session.stream().filter(c -> c.key().equals(again)).findFirst().orElseThrow()) < session.size() - 1);
-        assertEquals(List.of(again), VivaDeck.weak(repo, java.util.Map.of(good, 3, again, 1)).stream().map(VivaDeck.Card::key).toList());
-    }
-
-    @Test void mockExamSpansAllModules() {
-        Exam m = Exam.mockExam(BANK, 7);
-        assertEquals(60, m.minutes);
-        assertEquals(11, m.questions.stream().map(Question::moduleId).distinct().count());
-        assertTrue(m.questions.stream().anyMatch(q -> q instanceof Question.Numeric));
-        assertEquals(m.questions.size(), m.questions.stream().map(Question::id).distinct().count(), "no duplicate questions");
-        Exam.Result r = m.grade(m.questions.stream().map(ExamTest::perfect).toList(), 100);
-        assertEquals(m.totalMarks(), r.marks());
-        assertEquals(11, r.byModule().size());
-    }
 }

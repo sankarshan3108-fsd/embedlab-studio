@@ -1,7 +1,7 @@
 package com.embedlab.vmcu;
 
 import com.embedlab.core.SimEvent;
-import com.embedlab.core.can.CanFrame;
+
 
 import java.util.ArrayDeque;
 

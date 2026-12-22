@@ -26,6 +26,14 @@ public final class Dialogs {
         a.showAndWait();
     }
 
+    /** Information that does not block the caller (window stays open until the user closes it). */
+    public static void notice(String title, String message) {
+        Alert a = new Alert(Alert.AlertType.INFORMATION, message, ButtonType.OK);
+        prepare(a, title);
+        a.initModality(javafx.stage.Modality.NONE);
+        a.show();
+    }
+
     public static void error(String title, String message) {
         Alert a = new Alert(Alert.AlertType.ERROR, message, ButtonType.OK);
         prepare(a, title);

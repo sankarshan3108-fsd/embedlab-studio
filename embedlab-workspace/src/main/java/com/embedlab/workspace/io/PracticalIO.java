@@ -26,7 +26,9 @@ public final class PracticalIO {
     private PracticalIO() {}
 
     /** Loaded practical plus its thumbnail (may be null). */
-    public record Loaded(Practical practical, byte[] thumbnail) {}
+    public record Loaded(Practical practical, byte[] thumbnail, Migration.Report migration) {
+        public Loaded(Practical practical, byte[] thumbnail) { this(practical, thumbnail, Migration.check(practical, false)); }
+    }
 
     public static void save(Practical p, Path file, byte[] thumbnailPng) throws IOException {
         Files.createDirectories(file.toAbsolutePath().getParent());
@@ -51,11 +53,16 @@ public final class PracticalIO {
     public static Loaded load(Path file) throws IOException {
         Practical p = null;
         byte[] thumb = null;
+        boolean pinned = false;
         try (InputStream is = Files.newInputStream(file); ZipInputStream zip = new ZipInputStream(is)) {
             ZipEntry e;
             while ((e = zip.getNextEntry()) != null) {
                 switch (e.getName()) {
-                    case ENTRY_JSON -> p = Json.MAPPER.readValue(readAll(zip), Practical.class);
+                    case ENTRY_JSON -> {
+                        var tree = Json.MAPPER.readTree(readAll(zip));
+                        pinned = tree.has("pinnedRuns") && tree.get("pinnedRuns").size() > 0;
+                        p = Json.MAPPER.treeToValue(tree, Practical.class);
+                    }
                     case ENTRY_THUMB -> thumb = readAll(zip);
                     default -> { /* ignore unknown entries for forward compatibility */ }
                 }
@@ -67,7 +74,7 @@ public final class PracticalIO {
         if (p.formatVersion > Practical.FORMAT_VERSION)
             throw new IOException("This practical was saved by a newer version of EmbedLab Studio (format "
                     + p.formatVersion + "). Please update the app.");
-        return new Loaded(p, thumb);
+        return new Loaded(p, thumb, Migration.check(p, pinned));
     }
 
     /** Read just the thumbnail (for the recent-files list) without parsing the practical. */

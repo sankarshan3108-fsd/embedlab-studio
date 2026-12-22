@@ -166,123 +166,6 @@ public final class Calculators {
                                     + "\nR_B = (V_drive − V_BE) / I_B = " + n(vd - vbe, 2) + " V / " + f(ic / b, "A") + " = " + f(rb, "Ω"));
                 }));
 
-        c.add(new Calculator("colour", "Resistor colour code", "Circuits",
-                "Colour bands for a resistor value (4-band and 5-band).", "resistors-capacitors",
-                List.of(Input.num("r", "Resistance", "Ω", "4.7k", "")),
-                v -> {
-                    double r = v.num("r");
-                    List<ResistorColorCode.Band> b4 = ResistorColorCode.encode(r, 2), b5 = ResistorColorCode.encode(r, 3);
-                    return new Result(List.of(
-                            new Output("4-band (±5 %)", bands(b4) + " – Gold", colours(b4, ResistorColorCode.Band.GOLD)),
-                            new Output("5-band (±1 %)", bands(b5) + " – Brown", colours(b5, ResistorColorCode.Band.BROWN))),
-                            "Digits, then the multiplier (number of zeros), then the tolerance band.");
-                }));
-
-        // ---------------------------------------------------------- power
-        c.add(new Calculator("lm317", "LM317 adjustable regulator", "Power",
-                "Output voltage from R1/R2 and the regulator's power loss.", "power-supplies",
-                List.of(Input.num("r1", "R1 (OUT → ADJ)", "Ω", "240", ""), Input.num("r2", "R2 (ADJ → GND)", "Ω", "390", ""),
-                        Input.num("vin", "Input voltage", "V", "9", ""), Input.num("i", "Load current", "A", "200m", "")),
-                v -> {
-                    double r1 = v.num("r1"), r2 = v.num("r2"), vin = v.num("vin"), i = v.num("i");
-                    double vo = Formulas.lm317Vout(r1, r2);
-                    return new Result(List.of(new Output("Vout", f(vo, "V")), new Output("Dissipation", f(Formulas.regulatorDissipation(vin, vo, i), "W")),
-                            new Output("Headroom (needs ≥ ~3 V)", f(vin - vo, "V"))),
-                            "Vout = 1.25 V × (1 + R2/R1) + I_ADJ × R2 = 1.25 × (1 + " + n(r2 / r1, 3) + ") + 50 µA × " + f(r2, "Ω") + " = " + f(vo, "V")
-                                    + "\nP = (Vin − Vout) × I = " + f(vin - vo, "V") + " × " + f(i, "A"));
-                }));
-
-        c.add(new Calculator("battery", "Battery life", "Power",
-                "Run time from capacity and average current.", "clocks-reset-power",
-                List.of(Input.num("cap", "Capacity", "mAh", "2000", ""), Input.num("load", "Average current", "mA", "25", ""),
-                        Input.num("derate", "Derating", "", "0.8", "0.7–0.85 for real batteries")),
-                v -> {
-                    double h = Formulas.batteryLifeHours(v.num("cap"), v.num("load"), v.num("derate"));
-                    return new Result(List.of(new Output("Run time", n(h, 1) + " h"), new Output("", n(h / 24, 1) + " days")),
-                            "t = capacity / current × derating = " + n(v.num("cap"), 0) + " mAh / " + n(v.num("load"), 2) + " mA × " + n(v.num("derate"), 2)
-                                    + " = " + n(h, 1) + " h");
-                }));
-
-        // ---------------------------------------------------------- timers & serial
-        c.add(new Calculator("vmcu-timer", "VMCU timer: PSC, ARR and PWM", "Timers & serial",
-                "Prescaler and auto-reload for a period, and CCR1 for a duty cycle.", "timers-pwm",
-                List.of(Input.num("fclk", "Clock", "Hz", "16M", ""), Input.num("period", "Wanted period", "s", "1m", "e.g. 1m = 1 kHz, 20m for servos"),
-                        Input.num("duty", "PWM duty", "%", "25", "")),
-                v -> {
-                    double fclk = v.num("fclk"), per = v.num("period"), duty = v.num("duty");
-                    int[] pa = Formulas.timerPscArr(fclk, per);
-                    double actual = Formulas.timerPeriod(fclk, pa[0], pa[1]);
-                    int ccr = (int) Math.round(duty / 100 * (pa[1] + 1));
-                    return new Result(List.of(new Output("TIMn_PSC", String.valueOf(pa[0])), new Output("TIMn_ARR", String.valueOf(pa[1])),
-                            new Output("Actual period", f(actual, "s") + " (" + f(1 / actual, "Hz") + ")"),
-                            new Output("TIMn_CCR1 for duty", ccr + " → " + n(100.0 * Formulas.pwmDuty(ccr, pa[1]), 2) + " %")),
-                            "T = (PSC + 1)(ARR + 1) / f_clk = " + (pa[0] + 1) + " × " + (pa[1] + 1) + " / " + f(fclk, "Hz") + " = " + f(actual, "s")
-                                    + "\nThe smallest prescaler is chosen so ARR (≤ 65535) gives the finest PWM resolution."
-                                    + "\nDuty = CCR1 / (ARR + 1)");
-                }));
-
-        c.add(new Calculator("vmcu-uart", "VMCU UART baud divisor", "Timers & serial",
-                "UARTn_BAUD value and the baud-rate error.", "uart-serial",
-                List.of(Input.num("fclk", "Clock", "Hz", "16M", ""), Input.num("baud", "Baud rate", "", "9600", "")),
-                v -> {
-                    double fclk = v.num("fclk"), baud = v.num("baud");
-                    int d = Formulas.vmcuUartDivisor(fclk, baud);
-                    double act = Formulas.vmcuBaud(fclk, d), err = Formulas.baudErrorPercent(act, baud);
-                    return new Result(List.of(new Output("UARTn_BAUD", String.valueOf(d)), new Output("Actual baud", n(act, 1)),
-                            new Output("Error", n(err, 2) + " %" + (Math.abs(err) > 2 ? "  ⚠ above ±2 %: unreliable" : "  ✓"))),
-                            "BAUD = f_clk / (16 × baud) − 1 = " + f(fclk, "Hz") + " / (16 × " + n(baud, 0) + ") − 1 ≈ " + d
-                                    + "\nActual = f_clk / (16 × (BAUD + 1)) = " + n(act, 1));
-                }));
-
-        c.add(new Calculator("mcs51-timer", "8051 timer reload", "Timers & serial",
-                "TH/TL reload values for a delay (12 clocks per count).", "mcs51-architecture",
-                List.of(Input.num("fosc", "Crystal", "Hz", "12M", ""), Input.num("delay", "Delay", "s", "1m", ""),
-                        Input.choice("mode", "Timer mode", "1", List.of("0", "1", "2"))),
-                v -> {
-                    double fosc = v.num("fosc"), d = v.num("delay");
-                    int mode = Integer.parseInt(v.text("mode"));
-                    int rl = Formulas.mcs51TimerReload(mode, d, fosc);
-                    long counts = Math.round(d * fosc / 12);
-                    List<Output> o = new ArrayList<>();
-                    o.add(new Output("Machine cycles", String.valueOf(counts)));
-                    if (mode == 2) o.add(new Output("TH (auto-reload), TL", hex(rl, 2)));
-                    else if (mode == 1) { o.add(new Output("Reload (16-bit)", hex(rl, 4))); o.add(new Output("TH, TL", hex(rl >> 8, 2) + ", " + hex(rl & 0xFF, 2))); }
-                    else { o.add(new Output("Reload (13-bit)", hex(rl, 4))); o.add(new Output("TH, TL (5-bit)", hex(rl >> 5, 2) + ", " + hex(rl & 0x1F, 2))); }
-                    o.add(new Output("Machine cycle", f(Formulas.mcs51MachineCycle(fosc), "s")));
-                    int max = mode == 1 ? 65536 : mode == 2 ? 256 : 8192;
-                    return new Result(o, "N = delay × f_osc / 12 = " + f(d, "s") + " × " + f(fosc, "Hz") + " / 12 = " + counts
-                            + "\nReload = " + max + " − N = " + rl + " = " + hex(rl, 4));
-                }));
-
-        c.add(new Calculator("mcs51-baud", "8051 baud rate (Timer 1, mode 2)", "Timers & serial",
-                "TH1 reload for a UART baud rate and its error.", "uart-serial",
-                List.of(Input.num("fosc", "Crystal", "Hz", "11.0592M", ""), Input.num("baud", "Baud rate", "", "9600", ""),
-                        Input.choice("smod", "SMOD (PCON.7)", "0", List.of("0", "1"))),
-                v -> {
-                    double fosc = v.num("fosc"), baud = v.num("baud");
-                    boolean smod = v.text("smod").equals("1");
-                    int th1 = Formulas.mcs51Th1ForBaud(fosc, baud, smod);
-                    double act = Formulas.mcs51BaudFromTh1(fosc, th1, smod), err = Formulas.baudErrorPercent(act, baud);
-                    return new Result(List.of(new Output("TH1", hex(th1, 2) + " (" + th1 + ")"), new Output("Actual baud", n(act, 1)),
-                            new Output("Error", n(err, 2) + " %" + (Math.abs(err) > 2 ? "  ⚠ above ±2 %: unreliable" : "  ✓"))),
-                            "TH1 = 256 − (2^SMOD × f_osc) / (384 × baud) = 256 − " + n((smod ? 2 : 1) * fosc / (384 * baud), 3) + " → " + th1);
-                }));
-
-        c.add(new Calculator("555", "555 astable / monostable", "Timers & serial",
-                "Frequency, high/low time and duty of a 555 astable; pulse width of a monostable.", "sequential-logic",
-                List.of(Input.num("r1", "R1", "Ω", "1k", ""), Input.num("r2", "R2", "Ω", "10k", ""), Input.num("c", "C", "F", "10u", "")),
-                v -> {
-                    double r1 = v.num("r1"), r2 = v.num("r2"), cap = v.num("c");
-                    double fr = Formulas.astable555Frequency(r1, r2, cap);
-                    return new Result(List.of(new Output("Frequency", f(fr, "Hz")),
-                            new Output("High time", f(Formulas.astable555High(r1, r2, cap), "s")),
-                            new Output("Low time", f(Formulas.astable555Low(r2, cap), "s")),
-                            new Output("Duty", n(100 * Formulas.astable555Duty(r1, r2), 1) + " %"),
-                            new Output("Monostable pulse (R1, C)", f(Formulas.monostable555(r1, cap), "s"))),
-                            "f = 1.44 / ((R1 + 2R2) × C) = 1.44 / (" + f(r1 + 2 * r2, "Ω") + " × " + f(cap, "F") + ") = " + f(fr, "Hz")
-                                    + "\nDuty = (R1 + R2) / (R1 + 2R2);  monostable t = 1.1 × R × C");
-                }));
-
         // ---------------------------------------------------------- analog & sensors
         c.add(new Calculator("adc", "ADC code and resolution", "Analog & sensors",
                 "LSB size and the code an ideal ADC returns for an input voltage.", "adc-dac-principles",
@@ -299,63 +182,60 @@ public final class Calculators {
                                     + "\ncode = ⌊Vin / Vref × 2^n⌋ = ⌊" + n(vin / vref * (1 << bits), 2) + "⌋ = " + code);
                 }));
 
-        c.add(new Calculator("ultrasonic", "HC-SR04 echo time ↔ distance", "Analog & sensors",
-                "Echo pulse width for a distance (speed of sound 343 m/s).", "sensor-conditioning",
-                List.of(Input.num("d", "Distance", "m", "0.5", "")),
+        c.add(new Calculator("ledc-duty", "PWM duty value (analogWrite / LEDC)", "Analog & sensors",
+                "Duty value for a resolution, the duty in percent and the average output voltage (Exp 1: 191/255).", "pwm-actuators",
+                List.of(Input.num("value", "Duty value", "", "191", "0 … 2^bits − 1"), Input.choice("bits", "Resolution", "8", List.of("8", "10", "12")),
+                        Input.num("vh", "High level", "V", "3.3", "ESP32 3.3 V, Uno 5 V")),
                 v -> {
-                    double d = v.num("d"), t = Formulas.ultrasonicEchoTime(d);
-                    return new Result(List.of(new Output("Echo pulse", f(t, "s")), new Output("Per centimetre", "58.3 µs")),
-                            "t = 2 × d / 343 m/s = 2 × " + f(d, "m") + " / 343 = " + f(t, "s") + "\nIn code: distance_cm = echo_us / 58.3");
+                    int bits = Integer.parseInt(v.text("bits"));
+                    double max = (1 << bits) - 1, val = Math.max(0, Math.min(max, v.num("value")));
+                    double duty = val / max;
+                    return new Result(List.of(new Output("Duty", n(100 * duty, 2) + " %"), new Output("Average voltage", f(Formulas.pwmAverage(duty, v.num("vh")), "V")),
+                            new Output("Value for 75 %", String.valueOf(Math.round(0.75 * max)))),
+                            "duty = value / (2^" + bits + " − 1) = " + n(val, 0) + " / " + n(max, 0) + " = " + n(100 * duty, 2) + " %"
+                                    + "\nV_avg = duty × V_high = " + f(Formulas.pwmAverage(duty, v.num("vh")), "V"));
                 }));
 
-        c.add(new Calculator("pwm-avg", "PWM average voltage / servo pulse", "Analog & sensors",
-                "Average of a PWM signal and the servo pulse for an angle.", "timers-pwm",
-                List.of(Input.num("duty", "Duty", "%", "40", ""), Input.num("vh", "High level", "V", "3.3", ""),
-                        Input.num("angle", "Servo angle", "°", "90", "")),
+        c.add(new Calculator("temp-sensor", "TMP36 / LM35 voltage ↔ temperature", "Analog & sensors",
+                "Sensor output for a temperature and the 12-bit ESP32 ADC reading (linear model, 3.3 V full scale).", "analog-sensors",
+                List.of(Input.choice("sensor", "Sensor", "TMP36", List.of("TMP36", "LM35")), Input.num("t", "Temperature", "°C", "8", ""),
+                        Input.num("vref", "ADC full scale", "V", "3.3", "")),
                 v -> {
-                    double avg = Formulas.pwmAverage(v.num("duty") / 100, v.num("vh"));
-                    double p = Formulas.servoPulse(v.num("angle"));
-                    return new Result(List.of(new Output("Average voltage", f(avg, "V")), new Output("Servo pulse (20 ms period)", f(p, "s"))),
-                            "V_avg = duty × V_high = " + n(v.num("duty"), 1) + " % × " + n(v.num("vh"), 2) + " V\nServo: 1 ms = 0°, 2 ms = 180°");
+                    boolean tmp36 = v.text("sensor").equals("TMP36");
+                    double t = v.num("t"), vout = tmp36 ? 0.5 + 0.01 * t : 0.01 * t;
+                    int code = Formulas.adcCode(vout, v.num("vref"), 12);
+                    double back = Formulas.adcVoltage(code, v.num("vref"), 12);
+                    return new Result(List.of(new Output("Vout", f(vout, "V")), new Output("ADC code (12-bit)", String.valueOf(code)),
+                            new Output("Code → °C", n(tmp36 ? (back - 0.5) * 100 : back * 100, 2) + " °C")),
+                            (tmp36 ? "TMP36: Vout = 0.5 V + 10 mV/°C × T" : "LM35: Vout = 10 mV/°C × T") + " = " + f(vout, "V")
+                                    + "\nT = " + (tmp36 ? "(V − 0.5) × 100" : "V × 100") + "  ← the Exp 4 code uses the TMP36 formula");
                 }));
 
-        // ---------------------------------------------------------- computer organisation
-        c.add(new Calculator("cpu-time", "CPU time, CPI and MIPS", "Computer organisation",
-                "Execution time from instruction count, CPI and clock.", "performance",
-                List.of(Input.num("ic", "Instruction count", "", "1M", ""), Input.num("cpi", "CPI", "", "1.5", ""),
-                        Input.num("f", "Clock", "Hz", "50M", "")),
+        c.add(new Calculator("i2c-pullup", "I2C pull-up resistor range", "Buses",
+                "Smallest pull-up (3 mA sink limit at V_OL 0.4 V) and largest (rise time t_r = 0.8473 × R × C_bus).", "i2c-bus",
+                List.of(Input.num("vdd", "Pull-up supply", "V", "3.3", ""), Input.num("cb", "Bus capacitance", "F", "100p", "≈10 pF per device + wiring"),
+                        Input.choice("mode", "Mode", "Standard 100 kHz", List.of("Standard 100 kHz", "Fast 400 kHz"))),
                 v -> {
-                    double ic = v.num("ic"), cpi = v.num("cpi"), fr = v.num("f");
-                    double t = ic * cpi / fr;
-                    return new Result(List.of(new Output("CPU time", f(t, "s")), new Output("MIPS", n(fr / cpi / 1e6, 2)),
-                            new Output("Clock cycles", n(ic * cpi, 0))),
-                            "t = IC × CPI / f = " + n(ic, 0) + " × " + n(cpi, 2) + " / " + f(fr, "Hz") + " = " + f(t, "s")
-                                    + "\nMIPS = f / (CPI × 10⁶)");
+                    double vdd = v.num("vdd"), cb = v.num("cb");
+                    double tr = v.text("mode").startsWith("Fast") ? 300e-9 : 1000e-9;
+                    double rmin = (vdd - 0.4) / 3e-3, rmax = tr / (0.8473 * cb);
+                    return new Result(List.of(new Output("R_min", f(rmin, "Ω")), new Output("R_max", f(rmax, "Ω")),
+                            new Output("4.7 kΩ OK?", 4700 >= rmin && 4700 <= rmax ? "yes" : "no")),
+                            "R_min = (V_DD − 0.4 V) / 3 mA = " + f(rmin, "Ω") + "\nR_max = t_r / (0.8473 × C_b) = " + f(tr, "s") + " / (0.8473 × " + f(cb, "F") + ") = " + f(rmax, "Ω"));
                 }));
 
-        c.add(new Calculator("rm", "Rate-monotonic bound", "Computer organisation",
-                "Liu & Layland utilisation bound for n tasks, compared with a task set's utilisation.", "rt-scheduling",
-                List.of(Input.num("n", "Number of tasks n", "", "3", ""), Input.num("u", "Task set utilisation U", "", "0.75", "Σ Ci/Ti")),
+        c.add(new Calculator("esp32-timer", "ESP32 timer alarm period", "Timers",
+                "Arduino-ESP32 3.x: timerBegin(frequency) sets the tick rate; timerAlarm(t, count, …) fires every count ticks.", "timers-interrupts",
+                List.of(Input.num("freq", "timerBegin frequency", "Hz", "1M", "1 MHz = 1 µs per tick"), Input.num("count", "Alarm value", "", "1000000", "")),
                 v -> {
-                    int nn = v.integer("n");
-                    double b = Formulas.rmsBound(nn), u = v.num("u");
-                    String verdict = u <= b ? "schedulable under RM (sufficient test passed)" : u <= 1 ? "not proven — do a response-time analysis (EDF would work)" : "overloaded: U > 1";
-                    return new Result(List.of(new Output("Bound n(2^(1/n) − 1)", n(b, 4)), new Output("Verdict", verdict)),
-                            "U_bound = " + nn + " × (2^(1/" + nn + ") − 1) = " + n(b, 4) + "\nU = " + n(u, 3) + (u <= b ? " ≤ " : " > ") + "bound");
+                    double fr = v.num("freq"), cnt = v.num("count");
+                    double period = cnt / fr;
+                    return new Result(List.of(new Output("Alarm period", f(period, "s")), new Output("Interrupt rate", f(1 / period, "Hz")),
+                            new Output("Prescaler from 80 MHz APB", n(80e6 / fr, 0))),
+                            "period = alarm value / tick frequency = " + n(cnt, 0) + " / " + f(fr, "Hz") + " = " + f(period, "s"));
                 }));
+
         return List.copyOf(c);
     }
 
-    private static String bands(List<ResistorColorCode.Band> b) {
-        List<String> s = new ArrayList<>();
-        for (ResistorColorCode.Band x : b) s.add(x.label());
-        return String.join(" – ", s);
-    }
-
-    private static List<String> colours(List<ResistorColorCode.Band> b, ResistorColorCode.Band tol) {
-        List<String> s = new ArrayList<>();
-        for (ResistorColorCode.Band x : b) s.add(x.hex);
-        s.add(tol.hex);
-        return s;
-    }
 }

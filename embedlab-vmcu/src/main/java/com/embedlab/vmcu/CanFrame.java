@@ -1,4 +1,4 @@
-package com.embedlab.core.can;
+package com.embedlab.vmcu;
 
 import java.util.ArrayList;
 import java.util.Arrays;

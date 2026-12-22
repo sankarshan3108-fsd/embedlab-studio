@@ -72,8 +72,7 @@ public final class ArchitectureView implements View {
         head.setPadding(new Insets(12, 16, 6, 16));
 
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabs.getTabs().addAll(new Tab("Block diagrams", diagrams()), new Tab("Pipeline lab (RV32I)", new PipelineLab()),
-                new Tab("Comparison tables", tables()));
+        tabs.getTabs().addAll(new Tab("Block diagrams", diagrams()), new Tab("Comparison tables", tables()));
         root.setTop(head);
         root.setCenter(tabs);
         player.setCycleCount(Timeline.INDEFINITE);

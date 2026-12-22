@@ -117,10 +117,15 @@ public final class SchematicRenderer {
             p.rotate(c.rotation);
             if (c.flip) p.scale(-1, 1);
             if (od.isEmpty()) {
-                p.stroke("#DC2626");
-                p.rect(-30, -20, 60, 40);
-                p.fill("#DC2626");
-                p.text(0, 4, "? " + c.type, 10, SymbolPainter.Align.CENTER);
+                // a part removed in 2.0 (or from a newer version): kept in the file, shown as a placeholder, not simulated
+                p.stroke(SymbolPainter.MUTED);
+                p.lineWidth(1.2);
+                p.dash(5, 4);
+                p.rect(-60, -30, 120, 60);
+                p.dash();
+                p.fill(SymbolPainter.MUTED);
+                p.text(0, -6, c.id + " · " + c.type, 10, SymbolPainter.Align.CENTER);
+                p.text(0, 12, "not available in 2.0", 9, SymbolPainter.Align.CENTER);
             } else {
                 ComponentDefinition d = od.get();
                 d.draw(p, context(c, live));

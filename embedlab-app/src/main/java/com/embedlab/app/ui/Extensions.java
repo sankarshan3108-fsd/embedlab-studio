@@ -19,11 +19,9 @@ public final class Extensions {
         // UI-check scripts: tool:calc | tool:rtos opens a tool window
         com.embedlab.app.DebugScript.register("tool", arg -> {
             if (arg.equals("calc")) calculators(ctx, w);
-            else if (arg.equals("rtos")) rtosVisualizer(ctx, w);
             else if (arg.equals("tour")) startTour(ctx, w);
             else if (arg.startsWith("scale=")) { ctx.settings().uiScale = Integer.parseInt(arg.substring(6)); w.refreshTheme(); }
             else if (arg.equals("help")) howDoI(ctx, w);
-            else if (arg.startsWith("example=")) com.embedlab.app.ui.tools.ExamplePicker.open(ctx, w, arg.substring(8), false);
         });
     }
 
@@ -44,10 +42,6 @@ public final class Extensions {
 
     public static void calculators(AppContext ctx, MainWindow w) {
         com.embedlab.app.ui.tools.CalculatorToolbox.show(ctx, w);
-    }
-
-    public static void rtosVisualizer(AppContext ctx, MainWindow w) {
-        com.embedlab.app.ui.tools.RtosVisualizer.show(ctx, w);
     }
 
     public static void howDoI(AppContext ctx, MainWindow w) {

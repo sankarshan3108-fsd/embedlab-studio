@@ -12,8 +12,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | # | Phase | Status |
 |---|---|---|
 | 1 | Design system (Paper/Graphite theme tokens, IBM Plex, Feather icons) + new shell (icon rail, status bar, toasts, command palette) | done |
-| 2 | Removals (8051, RV32I, VMCU board, Compare Runs, CPU/Pipeline, old course/explorer/banks/parts/calculators/RTOS/examples) + `.embl` migration | in progress |
-| 3 | ESP32 DevKit + Arduino Uno boards, C/C++ subset extensions, Static/Dynamic programs + Compare view | |
+| 2 | Removals (8051, RV32I, VMCU board, Compare Runs, CPU/Pipeline, old course/explorer/banks/parts/calculators/RTOS/examples) + `.embl` migration | done |
+| 3 | ESP32 DevKit + Arduino Uno boards, C/C++ subset extensions, Static/Dynamic programs + Compare view | next |
 | 4 | Components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration, pulse gen…) + Reset/Power cycle + NVS | |
 | 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | |
 | 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | |
@@ -39,6 +39,9 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   Tinos (Regular/Bold/Italic/BoldItalic, OFL, metric-compatible with Times New Roman) for the record PDF.
 - Reference PDFs and the prompt file are git-ignored (university documents are not redistributed in the public repo).
 - Focus rings use `:focus-visible` (keyboard only), so mouse users do not see rings on clicked buttons.
+- UI checks must `clean` the app module first: the IDE's background Java compiler writes broken classes into
+  target/classes. Helper scripts for local edits live in ~/.embedlab-tools/helpers (never in the repo).
+- Arduino `round()` rounds halves away from zero (round(-127.5) = -128); Exp 14 quantize(1.0) = 128 → clamp 127.
 - Status bar "problems" counts ERROR console messages since the last reset (simulation time back to 0).
 - Capacitor stays in the palette as a general circuit basic (decoupling/RC is part of "build any IoT circuit"),
   although the spec's keep-list does not name it.
@@ -51,7 +54,25 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   dock animation honouring "reduce motion"; `LabManual`/`Experiment` content model + `content/labmanual/index.json`
   (15 experiments); LabManualView (tree + guide page stub); Home rewritten; 5-step tour; ProgressStore per-experiment
   steps (6 steps); engineering-paper grid; wire tokens + dash styles (SymbolPainter.dash); ThemeContrastTest (AA).
-- Next: Phase 2 removals.
+- Phase 2 done: git rm of isa/mcs51, isa/rv32 (+tests), IsaBoard(+Model), examples, RunCapture/PinnedRun/CompareTab,
+  CpuPane, PipelineDiagram, PipelineLab, RtosVisualizer(+RtosSim), ExamplePicker, core CAN (CanFrame parked inside
+  embedlab-vmcu until that module is replaced in Phase 3), CAN + HC-SR04 decoders, old course modules + 3 architecture
+  pages + platforms table, BusParts, servo/L293D/stepper/ULN2003/keypad/radio, LCD/OLED/7-seg/RGB LED, LDR/NTC/PIR/IR/
+  Hall/reed/HC-SR04/encoder/analog source; calculators trimmed to ohm, LED, dividers, RC, base resistor, ADC + new
+  ledc-duty, temp-sensor (TMP36/LM35), i2c-pullup, esp32-timer. NumericalGenerators for mod1..mod5. New help (17 tasks).
+  `Migration` (workspace/io): 1.x files open with a non-blocking notice; removed parts kept as dashed placeholders
+  (ERC warning, engine skips them); FORMAT_VERSION = 2; pinned runs detected and reported. MigrationTest.
+  New Practical dialog lists only boards present in the registry; each board gets `program` (static),
+  `programDynamic` and `active` props.
+- Kept on purpose until Phase 3: `embedlab-vmcu` engine, `VmcuBoardModel`, `VmcuBoard` class (not registered), VMCU
+  RegistersPane/MemoryPane, SweepRunner's VmcuBoardModel branch — they are replaced by the real-board models.
+- Course/Architecture/Assessments views have no content until Phase 9 (module ids fixed: mod1-foundations,
+  mod2-interfacing, mod3-processors, mod4-programmable-logic, mod5-ai-integration; topic ids used by calculators and
+  numericals: pwm-actuators, realtime-interrupts, memory-nvm, analog-sensors, timers-interrupts, i2c-bus, mqtt-iot,
+  arm-instructions, arm-addressing, arm-modes-exceptions, lpc2148-gpio, fpga-mcu-codesign, signal-preprocessing,
+  quantization, edge-inference). Content tests are relaxed until then (ArchitectureContentTest, ContentIntegrityTest).
+- Next: Phase 3 (ESP32/Uno boards, language support, Static/Dynamic + Compare). packaging/test/sample.embl is a 1.x
+  VMCU file — replace it with a v2 ESP32 practical in Phase 3 (CI installer smoke test opens it).
 
 ## v2.0 known issues
 - (none yet)

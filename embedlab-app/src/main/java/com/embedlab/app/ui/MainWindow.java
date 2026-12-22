@@ -65,7 +65,6 @@ public final class MainWindow {
         // tabs of the open practical and pages reached from inside Course (not on the rail)
         WORKBENCH("Workbench", Icons.CIRCUIT, false), CODE("Code", Icons.CODE, false),
         INSTRUMENTS("Instruments", Icons.WAVE, false), RECORD("Record", Icons.FILE, false),
-        COMPARE("Compare", Icons.SLIDERS, false),
         ARCHITECTURE("Architecture Explorer", Icons.CHIP, false), ASSESSMENTS("Assessments", Icons.CHECK, false);
 
         public final String label;
@@ -182,7 +181,7 @@ public final class MainWindow {
         current = nav;
         center.getChildren().setAll(v.node());
         boolean practicalPage = ctx.session() != null && switch (nav) {
-            case WORKSPACE, WORKBENCH, CODE, INSTRUMENTS, RECORD, COMPARE -> true;
+            case WORKSPACE, WORKBENCH, CODE, INSTRUMENTS, RECORD -> true;
             default -> false;
         };
         if (!practicalPage) hideDockQuietly();
@@ -541,7 +540,6 @@ public final class MainWindow {
     private Menu goToMenu() {
         Menu m = new Menu("Go To");
         for (Nav n : Nav.values()) {
-            if (n == Nav.COMPARE) continue;
             String key = goToKey(n);
             m.getItems().add(item(n.label, key == null ? null : "Shortcut+" + key, () -> navigate(n)));
         }

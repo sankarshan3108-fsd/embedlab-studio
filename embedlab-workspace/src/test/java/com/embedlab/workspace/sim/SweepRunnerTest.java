@@ -43,19 +43,4 @@ class SweepRunnerTest {
         assertEquals("V", g.yUnit);
     }
 
-    @Test void pwmDutyVersusAverageVoltageWithBoardProgram() {
-        Practical p = new Practical();
-        p.sources.add(new Practical.SourceFile("main.c", "c", """
-                #include <Arduino.h>
-                int duty = 128;
-                void setup() { analogWrite(PA6, duty); }
-                void loop() { }
-                """));
-        Schematic s = p.schematic;
-        s.components.add(comp("U1", "VMCU_BOARD", 0, 0, "program", "main.c"));
-        // measure the PWM pin directly (PA6 at (-190,-30))
-        GraphData g = SweepRunner.run(p, reg, new SweepRunner.Spec("U1", "clock", 8, 16, 2, 20 * SimTime.MS,
-                SweepRunner.MeasureKind.DUTY, "U1.PA6", "Clock", "MHz"), null, null);
-        for (double d : g.series.get(0).y) assertEquals(50.0, d, 0.5);   // 128/256 = 50 % at any clock
-    }
 }

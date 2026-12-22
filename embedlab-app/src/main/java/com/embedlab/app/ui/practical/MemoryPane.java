@@ -70,10 +70,6 @@ final class MemoryPane extends BorderPane {
         if (now - lastRefresh < 300 || getScene() == null) return;
         lastRefresh = now;
         SimulationRunner r = ctx.sim().runner();
-        if (r != null && board.getValue() != null && r.engine().model(board.getValue()) instanceof com.embedlab.workspace.boards.IsaBoardModel ib && ib.machine() != null) {
-            showIsa(ib);
-            return;
-        }
         space.setVisible(false);
         space.setManaged(false);
         if (!lastType.equals("VMCU")) { lastType = "VMCU"; mapHint.setText("SRAM 0x20000000–0x2000FFFF · Flash 0x08000000 · registers 0x40000000+"); }
@@ -113,48 +109,6 @@ final class MemoryPane extends BorderPane {
             List<String> g = m.program().globals().stream()
                     .map((Ast.Var v) -> v.name + "  @ " + String.format("0x%08X", v.address) + "  (" + v.type.name() + ", " + v.type.size() + " B)")
                     .toList();
-            if (!g.equals(globals.getItems())) globals.getItems().setAll(g);
-        }
-    }
-    /** Hex dump of an 8051 (CODE / IRAM / SFR / XRAM) or RV32I (MEM) memory space, plus the program's labels. */
-    private void showIsa(com.embedlab.workspace.boards.IsaBoardModel ib) {
-        var m = ib.machine();
-        String type = ib.is8051() ? "8051" : "RV32I";
-        if (!lastType.equals(type)) {
-            lastType = type;
-            space.getItems().setAll(m.memorySpaces());
-            space.setValue(m.memorySpaces().get(ib.is8051() ? 1 : 0));
-            addr.setText(ib.is8051() ? "0x00" : "0x00010000");
-            mapHint.setText(ib.is8051() ? "IRAM 00–FF (banks 00–1F, bits 20–2F) · SFR 80–FF · CODE/XRAM 0000–FFFF"
-                    : "RAM 0x00000000–0x0001FFFF (code from 0, .data from 0x10000, stack at the top)");
-        }
-        space.setVisible(m.memorySpaces().size() > 1);
-        space.setManaged(m.memorySpaces().size() > 1);
-        long base;
-        try {
-            base = Long.decode(addr.getText().trim()) & ~0xFL;
-        } catch (NumberFormatException e) {
-            dump.setText("Address must be a number like 0x30.");
-            return;
-        }
-        String sp = space.getValue() == null ? m.memorySpaces().get(0) : space.getValue();
-        StringBuilder sb = new StringBuilder();
-        for (int row = 0; row < 16; row++) {
-            long a = base + row * 16L;
-            StringBuilder ascii = new StringBuilder();
-            sb.append(String.format(ib.is8051() ? "%04X  " : "%08X  ", a));
-            for (int i = 0; i < 16; i++) {
-                int b = m.peek(sp, a + i);
-                sb.append(String.format("%02X ", b));
-                ascii.append(b >= 32 && b < 127 ? (char) b : '.');
-                if (i == 7) sb.append(' ');
-            }
-            sb.append(' ').append(ascii).append('\n');
-        }
-        dump.setText(sb.toString());
-        if (ib.program() != null) {
-            List<String> g = ib.program().symbols.entrySet().stream()
-                    .map(e -> e.getKey() + "  @ " + String.format(ib.is8051() ? "0x%04X" : "0x%08X", e.getValue())).toList();
             if (!g.equals(globals.getItems())) globals.getItems().setAll(g);
         }
     }

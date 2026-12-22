@@ -43,8 +43,8 @@ public final class HowDoI {
     /** Valid targets for {@link HelpTopic#go} (checked by the tests). */
     public static boolean validTarget(String go) {
         if (go == null || go.isBlank()) return true;
-        if (go.startsWith("dock:")) return Set.of(Dock.CONSOLE, Dock.SERIAL, Dock.LOGIC, Dock.SCOPE, Dock.PLOTS, Dock.REGISTERS, Dock.MEMORY, Dock.CPU).contains(go.substring(5));
-        if (go.startsWith("tool:")) return Set.of("calc", "rtos", "example").contains(go.substring(5));
+        if (go.startsWith("dock:")) return Set.of(Dock.CONSOLE, Dock.SERIAL, Dock.LOGIC, Dock.SCOPE, Dock.PLOTS, Dock.REGISTERS, Dock.MEMORY).contains(go.substring(5));
+        if (go.startsWith("tool:")) return Set.of("calc").contains(go.substring(5));
         try { MainWindow.Nav.valueOf(go); return true; } catch (IllegalArgumentException e) { return false; }
     }
 
@@ -53,8 +53,6 @@ public final class HowDoI {
         if (go == null || go.isBlank()) return;
         if (go.startsWith("dock:")) window.showDock(go.substring(5));
         else if (go.equals("tool:calc")) Extensions.calculators(ctx, window);
-        else if (go.equals("tool:rtos")) Extensions.rtosVisualizer(ctx, window);
-        else if (go.equals("tool:example")) com.embedlab.app.ui.tools.ExamplePicker.choose(ctx, window);
         else window.navigate(MainWindow.Nav.valueOf(go));
         window.stage().toFront();
     }

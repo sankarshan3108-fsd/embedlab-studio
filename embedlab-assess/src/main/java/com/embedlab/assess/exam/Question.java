@@ -43,7 +43,7 @@ public sealed interface Question permits Question.Mcq, Question.Numeric {
             return Math.abs(v - answer) <= Math.abs(answer) * tolerance + 1e-12;
         }
         @Override public String correctAnswerText() {
-            String n = answer == Math.rint(answer) && Math.abs(answer) < 1e9 ? String.valueOf((long) answer)
+            String n = answer == Math.rint(answer) && Math.abs(answer) < 1e12 ? String.valueOf((long) answer)
                     : String.format(Locale.ROOT, "%.4g", answer);
             return unit.isBlank() ? n : n + " " + unit;
         }

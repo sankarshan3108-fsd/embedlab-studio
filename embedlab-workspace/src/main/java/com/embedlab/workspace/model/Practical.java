@@ -13,11 +13,12 @@ import java.util.Optional;
 
 /**
  * One student practical = one {@code .embl} file. Contains everything: schematic, code, stimulus,
- * instrument setup, graphs, pinned runs and the lab record. The app never assigns numbers to practicals.
+ * instrument setup, graphs and the lab record. The app never assigns numbers to practicals.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Practical {
-    public static final int FORMAT_VERSION = 1;
+    /** 1 = EmbedLab 1.x; 2 = EmbedLab 2.0 (25CS211 boards, Static/Dynamic programs, OBCFC record). */
+    public static final int FORMAT_VERSION = 2;
 
     public int formatVersion = FORMAT_VERSION;
     public String title = "Untitled practical";
@@ -29,7 +30,6 @@ public class Practical {
     public StimulusScript stimulus = new StimulusScript();
     public InstrumentSetup instruments = new InstrumentSetup();
     public List<GraphData> graphs = new ArrayList<>();
-    public List<PinnedRun> pinnedRuns = new ArrayList<>();
     public LabRecord record = new LabRecord();
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -114,11 +114,6 @@ public final class InstrumentHub {
             ComponentDefinition d = pc.registry().find(c.type).orElse(null);
             if (d == null || !d.capabilities().contains(ComponentDefinition.CAP_SERIAL)) continue;
             switch (c.type) {
-                case com.embedlab.workspace.boards.IsaBoard.TYPE_8051 -> out.add(new SerialPort(c.id, 0, "serial port (TXD/RXD)"));
-                case com.embedlab.workspace.boards.IsaBoard.TYPE_RV32I -> {
-                    out.add(new SerialPort(c.id, 0, "UART (TX/RX)"));
-                    out.add(new SerialPort(c.id, 1, "ecall console"));
-                }
                 default -> {
                     out.add(new SerialPort(c.id, 0, "UART0 (Serial)"));
                     out.add(new SerialPort(c.id, 1, "UART1 (Serial1)"));
@@ -139,7 +134,7 @@ public final class InstrumentHub {
         byte[] data = text.getBytes(StandardCharsets.ISO_8859_1);
         r.post(e -> {
             double deviceBaud = e.model(port.device()) instanceof VmcuBoardModel b ? b.mcu().uartBaud(port.port())
-                    : e.model(port.device()) instanceof com.embedlab.workspace.boards.IsaBoardModel ib && ib.machine() != null ? ib.machine().uartBaud(port.port()) : 0;
+ : 0;
             byte[] rx = deviceBaud > 0 ? SerialLine.receive(data, monitorBaud, deviceBaud).bytes() : data;
             r.environment().serial().send(port.device(), port.port(), new String(rx, StandardCharsets.ISO_8859_1));
         });

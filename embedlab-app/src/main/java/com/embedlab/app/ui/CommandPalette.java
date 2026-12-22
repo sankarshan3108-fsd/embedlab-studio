@@ -60,7 +60,7 @@ public final class CommandPalette {
                 ((com.embedlab.app.ui.views.LabManualView) window.view(MainWindow.Nav.LAB_MANUAL)).open(e.id);
             }));
         for (MainWindow.Nav n : MainWindow.Nav.values())
-            if (n != MainWindow.Nav.COMPARE) list.add(new Entry("Go to", n.label, "View", () -> window.navigate(n)));
+            list.add(new Entry("Go to", n.label, "View", () -> window.navigate(n)));
         for (Topic t : ctx.content().allTopics()) {
             String mod = ctx.content().module(t.moduleId).map(m -> "Module " + m.number).orElse("");
             list.add(new Entry("Topic", t.title, mod, () -> {

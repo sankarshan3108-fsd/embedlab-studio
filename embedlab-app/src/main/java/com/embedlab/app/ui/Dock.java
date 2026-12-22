@@ -21,7 +21,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Bottom dock: Console/Errors · Serial Monitor · Logic Analyzer · Oscilloscope · Plots · Registers · Memory · CPU / Pipeline. */
+/** Bottom dock: Console/Errors · Serial Monitor · Logic Analyzer · Oscilloscope · Plots · Registers · Memory. */
 public final class Dock {
 
     public static final String CONSOLE = "Console / Errors";
@@ -31,7 +31,6 @@ public final class Dock {
     public static final String PLOTS = "Plots";
     public static final String REGISTERS = "Registers";
     public static final String MEMORY = "Memory";
-    public static final String CPU = "CPU / Pipeline";
 
     private final TabPane tabs = new TabPane();
     private final Map<String, Tab> byName = new LinkedHashMap<>();
@@ -68,7 +67,7 @@ public final class Dock {
         BorderPane consolePane = new BorderPane(console);
         consolePane.setTop(new HBox(6, sp, clear));
         add(CONSOLE, consolePane);
-        for (String n : new String[]{SERIAL, LOGIC, SCOPE, PLOTS, REGISTERS, MEMORY, CPU}) {
+        for (String n : new String[]{SERIAL, LOGIC, SCOPE, PLOTS, REGISTERS, MEMORY}) {
             Label l = new Label();
             l.getStyleClass().add("muted");
             l.setWrapText(true);
@@ -102,7 +101,7 @@ public final class Dock {
                     + "program — the text appears in this monitor."
                     : c.simulating() ? "Waiting for serial output from " + String.join(", ", c.serialDevices()) + "…"
                     : "Press Run (F5) to see serial output from " + String.join(", ", c.serialDevices()) + ".";
-            case REGISTERS, MEMORY, CPU -> c.programmableBoards().isEmpty()
+            case REGISTERS, MEMORY -> c.programmableBoards().isEmpty()
                     ? "No programmable board (VMCU, 8051 or RV32I) is in this circuit.\n"
                     + "The " + tab.toLowerCase() + " view shows the board's internals while its program runs."
                     : c.simulating() ? "Showing " + String.join(", ", c.programmableBoards()) + "…"
