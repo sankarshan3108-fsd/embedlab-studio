@@ -15,3 +15,9 @@ Thumbs.db
 
 # local copies of built installers
 dist/
+
+# v2.0 task spec and university reference documents stay local (not redistributed in the public repo)
+EmbedLab_v2_Claude_Code_Prompt.md
+**/EmbedLab_v2_Claude_Code_Prompt.md
+docs/reference/*.pdf
+docs/reference/*.docx

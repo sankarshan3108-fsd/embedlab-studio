@@ -206,8 +206,8 @@ public final class LogicAnalyzerPane extends BorderPane {
             chans.add(new WaveformView.Channel("CH" + (i + 1) + " " + keys.get(i), traces.get(i), WaveformView.COLORS[i],
                     i == annRow ? ann : List.of()));
         }
-        String msg = chans.isEmpty() ? "No channels yet — press Channels… and pick pins (e.g. U1.PA5), then Run ▶."
-                : hub.runner() == null ? "Press Run ▶ to record. SIMULATED — not real hardware." : "";
+        String msg = chans.isEmpty() ? "No channels yet — press Channels… and pick pins (e.g. U1.PA5), then Run (F5)."
+                : hub.runner() == null ? "Press Run (F5) to record. SIMULATED — not real hardware." : "";
         view.show(WaveformView.Mode.LOGIC, chans, start, end, 1, msg);
     }
 

@@ -79,6 +79,42 @@ public final class Platform {
         }
     }
 
+    private static volatile Boolean osDark;
+
+    /**
+     * True if the operating system is set to a dark appearance (Windows "apps use dark theme", macOS Dark mode,
+     * GNOME "prefer-dark"). Asked once and cached; false when it cannot be determined.
+     */
+    public static boolean osPrefersDark() {
+        Boolean d = osDark;
+        if (d == null) osDark = d = queryOsDark();
+        return d;
+    }
+
+    private static boolean queryOsDark() {
+        try {
+            return switch (OS) {
+                case WINDOWS -> run("reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                        "/v", "AppsUseLightTheme").matches("(?s).*AppsUseLightTheme\\s+REG_DWORD\\s+0x0+\\b.*");
+                case MAC -> run("defaults", "read", "-g", "AppleInterfaceStyle").trim().equalsIgnoreCase("Dark");
+                case LINUX -> {
+                    String s = run("gsettings", "get", "org.gnome.desktop.interface", "color-scheme");
+                    if (s.contains("dark")) yield true;
+                    yield run("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme").toLowerCase(Locale.ROOT).contains("dark");
+                }
+                default -> false;
+            };
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String run(String... cmd) throws Exception {
+        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        if (!p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); return ""; }
+        return new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     private static void ensureDir(Path p) {
         try {
             Files.createDirectories(p);

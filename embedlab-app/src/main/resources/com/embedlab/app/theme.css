@@ -1,0 +1,247 @@
+/*
+ * EmbedLab Studio design tokens — the ONE theme file.
+ *
+ *   Paper    (light): warm off-white canvas, near-black text, hairline borders. Designed on its own.
+ *   Graphite (dark) : deep neutral graphite (not black, not blue), soft borders, dimmed grid.
+ *
+ * One accent colour (signal amber) plus semantic colours (ok / warn / error / info). Every -el-* token below is also
+ * read by Theme.java for canvas drawing (schematic, instruments, waveforms), so this file is the single source of truth.
+ * The AtlantaFX colour tokens are remapped to the palette so every stock control follows the theme.
+ * Contrast (WCAG AA) is checked by ThemeContrastTest for text/background pairs of both themes.
+ */
+
+/* ============================================================ Paper (light) */
+.root {
+    -el-canvas: #FBFAF6;
+    -el-panel: #F7F5EF;
+    -el-bar: #F3F0E8;
+    -el-raised: #FFFFFF;
+    -el-grid: #ECE8DD;
+    -el-grid-major: #DFD9CA;
+    -el-border: #DCD7CA;
+    -el-border-strong: #C4BEAE;
+    -el-text: #1E1E1C;
+    -el-text-muted: #6B6860;
+    -el-text-faint: #8F8B80;
+    -el-accent: #B8620F;
+    -el-accent-strong: #A8570C;
+    -el-accent-text: #8F4A07;
+    -el-accent-subtle: #F6E6D0;
+    -el-on-accent: #FFFFFF;
+    -el-ok: #3B7A2A;
+    -el-ok-subtle: #E3EFDC;
+    -el-warn: #8A5A00;
+    -el-warn-strong: #B7791F;
+    -el-warn-subtle: #F7ECD2;
+    -el-error: #B42318;
+    -el-error-subtle: #F8E1DE;
+    -el-info: #2F5D9E;
+    -el-info-subtle: #E1E9F4;
+    -el-focus: #B8620F;
+    -el-selection: #F1DDBF;
+    -el-wire: #3A3833;
+    -el-wire-high: #C2410C;
+    -el-wire-low: #2F5D9E;
+    -el-wire-analog: #7A5C12;
+    -el-wire-hiz: #8A8579;
+    -el-wire-conflict: #A3266F;
+    -el-code-keyword: #9A2E1F;
+    -el-code-type: #6A3FA0;
+    -el-code-string: #2D6A2D;
+    -el-code-comment: #6E6A5F;
+    -el-code-number: #1F5A96;
+    -el-code-preproc: #8F4A07;
+    -el-code-label: #6A3FA0;
+    -el-code-current: #F3DFA8;
+    -el-code-error: #F6D8D3;
+    -el-shadow: rgba(40, 32, 20, 0.14);
+
+    /* AtlantaFX remap */
+    -color-dark: #1E1E1C;
+    -color-light: #FFFFFF;
+    -color-base-0: #F3F0E8;
+    -color-base-1: #ECE8DD;
+    -color-base-2: #DCD7CA;
+    -color-base-3: #C4BEAE;
+    -color-base-4: #A39D8E;
+    -color-base-5: #858073;
+    -color-base-6: #6B6860;
+    -color-base-7: #4E4C46;
+    -color-base-8: #36352F;
+    -color-base-9: #1E1E1C;
+    -color-accent-0: #FBF0E1;
+    -color-accent-1: #F5D9B5;
+    -color-accent-2: #EDBC80;
+    -color-accent-3: #E09A4C;
+    -color-accent-4: #CC7A22;
+    -color-accent-5: #B8620F;
+    -color-accent-6: #9A5208;
+    -color-accent-7: #7A4106;
+    -color-accent-8: #5C3105;
+    -color-accent-9: #3F2203;
+    -color-fg-default: -el-text;
+    -color-fg-muted: -el-text-muted;
+    -color-fg-subtle: -el-text-faint;
+    -color-fg-emphasis: -el-on-accent;
+    -color-bg-default: -el-panel;
+    -color-bg-overlay: -el-raised;
+    -color-bg-subtle: -el-bar;
+    -color-bg-inset: -el-canvas;
+    -color-border-default: -el-border;
+    -color-border-muted: -el-border;
+    -color-border-subtle: -el-grid;
+    -color-shadow-default: -el-shadow;
+    -color-neutral-emphasis-plus: #36352F;
+    -color-neutral-emphasis: #858073;
+    -color-neutral-muted: rgba(133, 128, 115, 0.22);
+    -color-neutral-subtle: rgba(196, 190, 174, 0.25);
+    -color-accent-fg: -el-accent-text;
+    -color-accent-emphasis: -el-accent-strong;
+    -color-accent-muted: rgba(184, 98, 15, 0.35);
+    -color-accent-subtle: -el-accent-subtle;
+    -color-success-fg: -el-ok;
+    -color-success-emphasis: #3B7A2A;
+    -color-success-muted: rgba(59, 122, 42, 0.35);
+    -color-success-subtle: -el-ok-subtle;
+    -color-warning-fg: -el-warn;
+    -color-warning-emphasis: -el-warn-strong;
+    -color-warning-muted: rgba(183, 121, 31, 0.35);
+    -color-warning-subtle: -el-warn-subtle;
+    -color-danger-fg: -el-error;
+    -color-danger-emphasis: #B42318;
+    -color-danger-muted: rgba(180, 35, 24, 0.35);
+    -color-danger-subtle: -el-error-subtle;
+    -color-chart-1: #C2410C;
+    -color-chart-2: #2F5D9E;
+    -color-chart-3: #3B7A2A;
+    -color-chart-4: #7A5C12;
+    -color-chart-5: #6A3FA0;
+    -color-chart-6: #1F7A7A;
+    -color-chart-7: #A3266F;
+    -color-chart-8: #6B6860;
+
+    -fx-font-family: "IBM Plex Sans";
+    -fx-background-color: -el-panel;
+}
+
+/* ============================================================ Graphite (dark) */
+.root.theme-dark {
+    -el-canvas: #141516;
+    -el-panel: #18191B;
+    -el-bar: #1B1C1E;
+    -el-raised: #202225;
+    -el-grid: #1F2123;
+    -el-grid-major: #27292C;
+    -el-border: #2B2D30;
+    -el-border-strong: #3A3D41;
+    -el-text: #E6E4DF;
+    -el-text-muted: #9A978F;
+    -el-text-faint: #7C7A74;
+    -el-accent: #E39A3B;
+    -el-accent-strong: #E39A3B;
+    -el-accent-text: #EBAA55;
+    -el-accent-subtle: #3A2A16;
+    -el-on-accent: #1A1206;
+    -el-ok: #7BBF5A;
+    -el-ok-subtle: #1F2E19;
+    -el-warn: #E0B24A;
+    -el-warn-strong: #E0B24A;
+    -el-warn-subtle: #342A14;
+    -el-error: #F0705E;
+    -el-error-subtle: #3A1E1A;
+    -el-info: #6FA0E0;
+    -el-info-subtle: #19263A;
+    -el-focus: #E39A3B;
+    -el-selection: #4A3518;
+    -el-wire: #C9C6BF;
+    -el-wire-high: #F07A3A;
+    -el-wire-low: #6FA0E0;
+    -el-wire-analog: #D4B04A;
+    -el-wire-hiz: #6E6B64;
+    -el-wire-conflict: #E0609E;
+    -el-code-keyword: #F08A6C;
+    -el-code-type: #C3A3F0;
+    -el-code-string: #9CCB7E;
+    -el-code-comment: #85827A;
+    -el-code-number: #82B4EA;
+    -el-code-preproc: #EBAA55;
+    -el-code-label: #C3A3F0;
+    -el-code-current: #4A3A16;
+    -el-code-error: #46221D;
+    -el-shadow: rgba(0, 0, 0, 0.45);
+
+    -color-dark: #141516;
+    -color-light: #E6E4DF;
+    -color-base-0: #F2F0EB;
+    -color-base-1: #D6D3CC;
+    -color-base-2: #B9B6AE;
+    -color-base-3: #9A978F;
+    -color-base-4: #7A7871;
+    -color-base-5: #55565A;
+    -color-base-6: #3A3D41;
+    -color-base-7: #2B2D30;
+    -color-base-8: #1F2123;
+    -color-base-9: #141516;
+    -color-accent-0: #FBEBD5;
+    -color-accent-1: #F5D3A2;
+    -color-accent-2: #EDBA70;
+    -color-accent-3: #E39A3B;
+    -color-accent-4: #C9812A;
+    -color-accent-5: #A9681D;
+    -color-accent-6: #865114;
+    -color-accent-7: #643C0E;
+    -color-accent-8: #44290A;
+    -color-accent-9: #2A1A07;
+    -color-fg-default: -el-text;
+    -color-fg-muted: -el-text-muted;
+    -color-fg-subtle: -el-text-faint;
+    -color-fg-emphasis: -el-on-accent;
+    -color-bg-default: -el-panel;
+    -color-bg-overlay: -el-raised;
+    -color-bg-subtle: -el-bar;
+    -color-bg-inset: -el-canvas;
+    -color-border-default: -el-border;
+    -color-border-muted: -el-border;
+    -color-border-subtle: -el-grid;
+    -color-shadow-default: -el-shadow;
+    -color-neutral-emphasis-plus: #7A7871;
+    -color-neutral-emphasis: #7A7871;
+    -color-neutral-muted: rgba(122, 120, 113, 0.35);
+    -color-neutral-subtle: rgba(122, 120, 113, 0.12);
+    -color-accent-fg: -el-accent-text;
+    -color-accent-emphasis: -el-accent-strong;
+    -color-accent-muted: rgba(227, 154, 59, 0.35);
+    -color-accent-subtle: -el-accent-subtle;
+    -color-success-fg: -el-ok;
+    -color-success-emphasis: #5E9C42;
+    -color-success-muted: rgba(123, 191, 90, 0.35);
+    -color-success-subtle: -el-ok-subtle;
+    -color-warning-fg: -el-warn;
+    -color-warning-emphasis: #B8902F;
+    -color-warning-muted: rgba(224, 178, 74, 0.35);
+    -color-warning-subtle: -el-warn-subtle;
+    -color-danger-fg: -el-error;
+    -color-danger-emphasis: #C9503F;
+    -color-danger-muted: rgba(240, 112, 94, 0.35);
+    -color-danger-subtle: -el-error-subtle;
+    -color-chart-1: #F07A3A;
+    -color-chart-2: #6FA0E0;
+    -color-chart-3: #7BBF5A;
+    -color-chart-4: #D4B04A;
+    -color-chart-5: #C3A3F0;
+    -color-chart-6: #5FC0BE;
+    -color-chart-7: #E0609E;
+    -color-chart-8: #9A978F;
+
+    -fx-background-color: -el-panel;
+}
+
+/* ============================================================ type scale 12 / 13 / 15 / 18 / 22 (13 px = 1em) */
+.t-12 { -fx-font-size: 0.923em; }
+.t-13 { -fx-font-size: 1em; }
+.t-15 { -fx-font-size: 1.154em; }
+.t-18 { -fx-font-size: 1.385em; }
+.t-22 { -fx-font-size: 1.692em; }
+.mono, .code-area, .console-list, .value, .sim-time {
+    -fx-font-family: "IBM Plex Mono";
+}

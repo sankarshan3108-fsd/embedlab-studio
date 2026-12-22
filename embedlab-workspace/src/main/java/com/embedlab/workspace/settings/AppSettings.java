@@ -16,10 +16,16 @@ public class AppSettings {
     public String department = "";
     public String course = "Embedded Systems Engineering";
     public String institution = "";
-    /** "light" or "dark". */
-    public String theme = "light";
+    /** "system" (follow the OS), "light" (Paper) or "dark" (Graphite). */
+    public String theme = "system";
     /** UI scale in percent, 100..200. */
     public int uiScale = 100;
+    /** "compact" (default) or "comfortable". */
+    public String density = "compact";
+    /** Turn panel/toast animations off. */
+    public boolean reduceMotion = false;
+    /** Saved panel layout: split-pane divider positions and collapsed panels, by key. */
+    public java.util.Map<String, Double> panelLayout = new java.util.LinkedHashMap<>();
     public boolean onboardingDone = false;
     public String lastDirectory = "";
     public int autosaveSeconds = 30;

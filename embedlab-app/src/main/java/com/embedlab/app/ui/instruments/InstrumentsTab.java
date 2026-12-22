@@ -96,7 +96,7 @@ public final class InstrumentsTab implements PracticalTab {
         pl.setOnAction(e -> ctx.window().showDock(Dock.PLOTS));
         channelSummary.setWrapText(true);
         Label help = new Label("Every pin of the circuit can be recorded: choose pins in the Logic Analyzer (Channels…), the "
-                + "Oscilloscope (CH1/CH2) and Plots (X/Y). Recording starts when you press Run ▶. The channel choice is saved "
+                + "Oscilloscope (CH1/CH2) and Plots (X/Y). Recording starts when you press Run (F5). The channel choice is saved "
                 + "with the practical.");
         help.setWrapText(true);
         help.getStyleClass().add("muted");

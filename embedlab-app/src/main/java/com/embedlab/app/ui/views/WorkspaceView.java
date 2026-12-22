@@ -80,10 +80,10 @@ public final class WorkspaceView implements View {
         Label sub = new Label("Your practicals are files you own (.embl). Create a new one or open one from anywhere on your computer.");
         sub.getStyleClass().add("page-subtitle");
         sub.setWrapText(true);
-        Button n = new Button("➕  New Practical");
+        Button n = com.embedlab.app.ui.Icons.on(new Button("New practical"), com.embedlab.app.ui.Icons.NEW);
         n.getStyleClass().addAll("big-action", "accent");
         n.setOnAction(e -> window.fileActions().newPractical());
-        Button o = new Button("📂  Open…");
+        Button o = com.embedlab.app.ui.Icons.on(new Button("Open…"), com.embedlab.app.ui.Icons.OPEN);
         o.getStyleClass().add("big-action");
         o.setOnAction(e -> window.fileActions().open());
         page.getChildren().addAll(title, sub, new HBox(10, n, o));
@@ -103,7 +103,7 @@ public final class WorkspaceView implements View {
             cards.getChildren().add(card(e, fmt));
         }
         if (cards.getChildren().isEmpty()) {
-            Label none = new Label("No practicals yet. Click \"New Practical\" to start.");
+            Label none = new Label("No practicals yet. Start from an experiment in the Lab Manual, or press \"New practical\" for a blank workspace.");
             none.getStyleClass().add("muted");
             page.getChildren().add(none);
         } else {
@@ -120,7 +120,7 @@ public final class WorkspaceView implements View {
         StackPane thumbBox = new StackPane();
         thumbBox.setPrefSize(220, 130);
         thumbBox.setMinSize(220, 130);
-        thumbBox.setStyle("-fx-background-color: -color-bg-subtle; -fx-background-radius: 6;");
+        thumbBox.setStyle("-fx-background-color: -el-canvas; -fx-background-radius: 3; -fx-border-color: -el-border; -fx-border-radius: 3;");
         if (exists) {
             byte[] png = PracticalIO.readThumbnail(p);
             if (png != null) {
@@ -129,7 +129,7 @@ public final class WorkspaceView implements View {
                 iv.setFitHeight(126);
                 iv.setPreserveRatio(true);
                 thumbBox.getChildren().add(iv);
-            } else thumbBox.getChildren().add(new Label("🔌"));
+            } else thumbBox.getChildren().add(com.embedlab.app.ui.Icons.of(com.embedlab.app.ui.Icons.CIRCUIT, 28));
         } else {
             thumbBox.getChildren().add(new Label("File missing"));
         }

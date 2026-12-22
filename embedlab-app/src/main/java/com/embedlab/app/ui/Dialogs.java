@@ -72,6 +72,7 @@ public final class Dialogs {
         d.setTitle(title);
         d.setHeaderText(header);
         if (owner != null) d.initOwner(owner);
+        Theme.style(d.getDialogPane().getScene());
         return d.showAndWait().map(String::trim);
     }
 
@@ -80,6 +81,7 @@ public final class Dialogs {
         a.setHeaderText(title);
         if (owner != null) a.initOwner(owner);
         a.getDialogPane().setMinWidth(420);
+        Theme.style(a.getDialogPane().getScene());
         a.setResizable(true);
     }
 }

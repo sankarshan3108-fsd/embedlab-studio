@@ -149,8 +149,8 @@ public final class OscilloscopePane extends BorderPane {
         List<WaveformView.Channel> chans = new ArrayList<>();
         if (t1 != null) chans.add(new WaveformView.Channel("CH1 " + InstrumentUi.key(ch1), t1, WaveformView.COLORS[0], List.of()));
         if (t2 != null) chans.add(new WaveformView.Channel("CH2 " + InstrumentUi.key(ch2), t2, WaveformView.COLORS[1], List.of()));
-        if (chans.isEmpty()) msg = "Pick a pin for CH1 (and CH2), then press Run ▶.";
-        else if (hub.runner() == null) msg = "Press Run ▶ to see the waveform. SIMULATED — not real hardware.";
+        if (chans.isEmpty()) msg = "Pick a pin for CH1 (and CH2), then press Run (F5).";
+        else if (hub.runner() == null) msg = "Press Run (F5) to see the waveform. SIMULATED — not real hardware.";
         else if (trigger.getValue() == Trigger.NORMAL && !triggered) msg = "Waiting for trigger on CH1…";
         view.show(WaveformView.Mode.SCOPE, chans, start, end, vdiv.getValue(), msg);
         StringBuilder sb = new StringBuilder();

@@ -1,5 +1,7 @@
 package com.embedlab.app.ui.workbench;
 
+import com.embedlab.app.ui.Icons;
+
 import com.embedlab.app.AppContext;
 import com.embedlab.app.ui.Dialogs;
 import com.embedlab.app.ui.EditTarget;
@@ -51,9 +53,9 @@ public final class WorkbenchTab implements PracticalTab, EditTarget {
     private final Label status = new Label();
     private final Deque<String> undo = new ArrayDeque<>();
     private final Deque<String> redo = new ArrayDeque<>();
-    private final ToggleButton selectBtn = new ToggleButton("⬚ Select");
-    private final ToggleButton wireBtn = new ToggleButton("╱ Wire");
-    private final ToggleButton labelBtn = new ToggleButton("⌗ Label");
+    private final ToggleButton selectBtn = Icons.on(new ToggleButton("Select"), org.kordamp.ikonli.feather.Feather.MOUSE_POINTER);
+    private final ToggleButton wireBtn = Icons.on(new ToggleButton("Wire"), org.kordamp.ikonli.feather.Feather.GIT_COMMIT);
+    private final ToggleButton labelBtn = Icons.on(new ToggleButton("Label"), org.kordamp.ikonli.feather.Feather.TAG);
     private final javafx.beans.property.BooleanProperty simActive = new javafx.beans.property.SimpleBooleanProperty(false);
 
     public WorkbenchTab(PracticalContext ctx) {
@@ -144,18 +146,18 @@ public final class WorkbenchTab implements PracticalTab, EditTarget {
         wireBtn.setOnAction(e -> { canvas.setTool(SchematicCanvas.Tool.WIRE); syncToolButtons(); canvas.requestFocus(); });
         labelBtn.setOnAction(e -> { canvas.setTool(SchematicCanvas.Tool.LABEL); syncToolButtons(); canvas.requestFocus(); });
 
-        Button rotate = tb("⟳ Rotate", "Rotate selection 90° (R)", canvas::rotateSelection);
-        Button flip = tb("⇋ Flip", "Mirror selection (F)", canvas::flipSelection);
-        Button del = tb("🗑 Delete", "Delete selection (Del)", canvas::deleteSelection);
+        Button rotate = tb(org.kordamp.ikonli.feather.Feather.ROTATE_CW, "Rotate", "Rotate selection 90° (R)", canvas::rotateSelection);
+        Button flip = tb(org.kordamp.ikonli.feather.Feather.REPEAT, "Flip", "Mirror selection (F)", canvas::flipSelection);
+        Button del = tb(Icons.TRASH, "Delete", "Delete selection (Del)", canvas::deleteSelection);
         MenuButton align = new MenuButton("Align");
         align.getItems().addAll(alignItem("Align left edges", "left"), alignItem("Align tops", "top"),
                 alignItem("Same row (centre)", "hcenter"), alignItem("Same column (centre)", "vcenter"));
-        Button undoB = tb("↶", "Undo (" + com.embedlab.core.Platform.shortcutKeyName() + "+Z)", this::undo);
-        Button redoB = tb("↷", "Redo", this::redo);
-        Button fit = tb("⤢ Fit", "Zoom to fit the whole circuit", canvas::zoomFit);
-        Button zin = tb("+", "Zoom in", () -> canvas.zoomBy(1.2, canvas.getWidth() / 2, canvas.getHeight() / 2));
-        Button zout = tb("−", "Zoom out", () -> canvas.zoomBy(1 / 1.2, canvas.getWidth() / 2, canvas.getHeight() / 2));
-        Button erc = tb("✔ Check (ERC)", "Electrical rule check: unconnected pins, shorts, missing ground, LED without resistor…",
+        Button undoB = tb(org.kordamp.ikonli.feather.Feather.CORNER_UP_LEFT, null, "Undo (" + com.embedlab.core.Platform.shortcutKeyName() + "+Z)", this::undo);
+        Button redoB = tb(org.kordamp.ikonli.feather.Feather.CORNER_UP_RIGHT, null, "Redo", this::redo);
+        Button fit = tb(org.kordamp.ikonli.feather.Feather.MAXIMIZE, "Fit", "Zoom to fit the whole circuit", canvas::zoomFit);
+        Button zin = tb(org.kordamp.ikonli.feather.Feather.ZOOM_IN, null, "Zoom in", () -> canvas.zoomBy(1.2, canvas.getWidth() / 2, canvas.getHeight() / 2));
+        Button zout = tb(org.kordamp.ikonli.feather.Feather.ZOOM_OUT, null, "Zoom out", () -> canvas.zoomBy(1 / 1.2, canvas.getWidth() / 2, canvas.getHeight() / 2));
+        Button erc = tb(Icons.CHECK, "Check (ERC)", "Electrical rule check: unconnected pins, shorts, missing ground, LED without resistor…",
                 () -> { ctx.sim().runErc(true); ctx.window().showDock(com.embedlab.app.ui.Dock.CONSOLE); });
         MenuButton export = new MenuButton("Export");
         MenuItem png = new MenuItem("Schematic as PNG…");
@@ -175,8 +177,9 @@ public final class WorkbenchTab implements PracticalTab, EditTarget {
         return mi;
     }
 
-    private static Button tb(String text, String tip, Runnable r) {
-        Button b = new Button(text);
+    private static Button tb(org.kordamp.ikonli.Ikon icon, String text, String tip, Runnable r) {
+        Button b = new Button(text, Icons.of(icon));
+        if (text == null) b.setAccessibleText(tip);
         b.setTooltip(new Tooltip(tip));
         b.setOnAction(e -> r.run());
         b.setFocusTraversable(false);

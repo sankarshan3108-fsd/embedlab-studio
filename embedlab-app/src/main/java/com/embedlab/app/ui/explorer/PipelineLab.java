@@ -96,7 +96,7 @@ public final class PipelineLab extends BorderPane {
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(8, 12, 6, 12));
 
-        code.setStyle("-fx-font-family: 'JetBrains Mono', monospace; -fx-font-size: 12px;");
+        code.setStyle("-fx-font-family: 'IBM Plex Mono', monospace; -fx-font-size: 12px;");
         code.setPrefColumnCount(40);
         Label help = new Label("Edit the code and run again. The run stops at the final  j done  (or after "
                 + MAX_STEPS + " instructions). Up to 40 most recent instructions are shown.");
@@ -113,7 +113,7 @@ public final class PipelineLab extends BorderPane {
         canvas.heightProperty().addListener(o -> draw());
         Theme.darkProperty().addListener(o -> draw());
         stats.setWrapText(true);
-        stats.setStyle("-fx-font-family: 'JetBrains Mono', monospace; -fx-font-size: 12px;");
+        stats.setStyle("-fx-font-family: 'IBM Plex Mono', monospace; -fx-font-size: 12px;");
         BorderPane right = new BorderPane(holder);
         right.setBottom(stats);
         BorderPane.setMargin(stats, new Insets(6, 8, 8, 8));

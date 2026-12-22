@@ -97,7 +97,7 @@ public final class CalculatorToolbox {
         working.setEditable(false);
         working.setWrapText(true);
         working.setPrefRowCount(5);
-        working.setStyle("-fx-font-family: 'JetBrains Mono', monospace; -fx-font-size: 12px;");
+        working.setStyle("-fx-font-family: 'IBM Plex Mono', monospace; -fx-font-size: 12px;");
         error.setWrapText(true);
         error.setStyle("-fx-text-fill: #CF222E; -fx-font-weight: bold;");
         outputs.setHgap(14);
@@ -207,7 +207,7 @@ public final class CalculatorToolbox {
             for (Calculators.Output o : r.outputs()) {
                 Label k = new Label(o.label());
                 Label val = new Label(o.value());
-                val.setStyle("-fx-font-weight: bold; -fx-font-family: 'JetBrains Mono', monospace;");
+                val.setStyle("-fx-font-weight: bold; -fx-font-family: 'IBM Plex Mono', monospace;");
                 val.setWrapText(true);
                 if (o.colours().isEmpty()) outputs.addRow(row++, k, val);
                 else outputs.addRow(row++, k, val, bands(o));

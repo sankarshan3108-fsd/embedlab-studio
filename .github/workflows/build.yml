@@ -53,10 +53,10 @@ jobs:
         timeout-minutes: 8
         run: >
           ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} mvn -B -ntp -q -Pui-check -pl embedlab-app -am package -DskipTests
-          "-Dui.script=size:1280x800;wait:3000;shot:start.png;nav:ARCHITECTURE;wait:1500;shot:explorer.png;topic:uart-serial;wait:2500;shot:topic.png;exit"
+          "-Dui.script=size:1280x800;theme:light;wait:3000;shot:start.png;nav:LAB_MANUAL;wait:1500;shot:manual.png;theme:dark;nav:HOME;wait:1500;shot:start-dark.png;exit"
 
       - name: Check the screenshots exist
-        run: ls -l target/screenshots && test -s target/screenshots/start.png && test -s target/screenshots/explorer.png
+        run: ls -l target/screenshots && test -s target/screenshots/start.png && test -s target/screenshots/manual.png && test -s target/screenshots/start-dark.png
 
       - uses: actions/upload-artifact@v4
         if: always()

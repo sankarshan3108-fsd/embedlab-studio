@@ -777,10 +777,10 @@ public final class SchematicCanvas extends Pane {
         for (Erc.Issue i : ercMarkers) {
             if (i.componentId() == null) continue;
             s.component(i.componentId()).ifPresent(c -> {
-                g.setFill(i.severity() == Erc.Severity.ERROR ? Color.web("#DC2626") : Color.web("#F59E0B"));
+                g.setFill(i.severity() == Erc.Severity.ERROR ? Color.web(Theme.c("error")) : Color.web(Theme.c("warn-strong")));
                 g.fillPolygon(new double[]{c.x - 26, c.x - 18, c.x - 34}, new double[]{c.y - 34, c.y - 20, c.y - 20}, 3);
                 g.setFill(Color.WHITE);
-                g.setFont(Font.font("Source Sans 3", 9));
+                g.setFont(Font.font("IBM Plex Sans", 9));
                 g.fillText("!", c.x - 27.5, c.y - 22);
             });
         }
@@ -838,7 +838,7 @@ public final class SchematicCanvas extends Pane {
         // empty-canvas hint
         if (s.components.isEmpty() && s.wires.isEmpty()) {
             g.setFill(Color.web(Theme.muted()));
-            g.setFont(Font.font("Source Sans 3", 15));
+            g.setFont(Font.font("IBM Plex Sans", 15));
             g.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
             g.fillText("Drag components from the palette on the left, or click one and then click here.\n"
                     + "Drag from a pin (or press W) to draw a wire. Every circuit needs a Ground symbol.", w / 2, h / 2);
@@ -846,19 +846,30 @@ public final class SchematicCanvas extends Pane {
         }
     }
 
+    /** Engineering-paper grid: hairline minor lines every grid step, stronger major lines every 5 steps. */
     private void drawGrid(GraphicsContext g, double w, double h) {
         double step = Grid.SIZE * scale;
-        if (step < 6) return;
-        g.setFill(Color.web(Theme.grid()));
+        if (step < 5) return;
         double sx = ((offX % step) + step) % step, sy = ((offY % step) + step) % step;
-        double r = Math.max(1, scale);
-        for (double x = sx; x < w; x += step) {
-            for (double y = sy; y < h; y += step) g.fillRect(x - r / 2, y - r / 2, r, r);
+        long ix0 = Math.round((sx - offX) / step), iy0 = Math.round((sy - offY) / step);
+        g.setLineWidth(1);
+        Color minor = Color.web(Theme.grid()), major = Color.web(Theme.gridMajor());
+        long i = ix0;
+        for (double x = sx; x < w; x += step, i++) {
+            g.setStroke(Math.floorMod(i, 5) == 0 ? major : minor);
+            double px = Math.floor(x) + 0.5;
+            g.strokeLine(px, 0, px, h);
+        }
+        i = iy0;
+        for (double y = sy; y < h; y += step, i++) {
+            g.setStroke(Math.floorMod(i, 5) == 0 ? major : minor);
+            double py = Math.floor(y) + 0.5;
+            g.strokeLine(0, py, w, py);
         }
     }
 
     private void drawTooltip(GraphicsContext g, String text, double x, double y, double w, double h) {
-        g.setFont(Font.font("Source Sans 3", 12));
+        g.setFont(Font.font("IBM Plex Sans", 12));
         String[] lines = text.split("\n");
         double tw = 0;
         for (String l : lines) {
@@ -868,9 +879,9 @@ public final class SchematicCanvas extends Pane {
         }
         double th = lines.length * 15 + 8;
         double bx = Math.min(x, w - tw - 20), by = Math.min(y, h - th - 4);
-        g.setFill(Color.web(Theme.isDark() ? "#161B22" : "#FFFFFF", 0.96));
+        g.setFill(Color.web(Theme.c("raised"), 0.97));
         g.fillRoundRect(bx, by, tw + 16, th, 8, 8);
-        g.setStroke(Color.web(Theme.accent()));
+        g.setStroke(Color.web(Theme.c("border-strong")));
         g.setLineWidth(1);
         g.strokeRoundRect(bx, by, tw + 16, th, 8, 8);
         g.setFill(Color.web(Theme.fg()));

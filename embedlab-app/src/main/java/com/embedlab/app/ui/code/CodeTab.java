@@ -1,5 +1,7 @@
 package com.embedlab.app.ui.code;
 
+import com.embedlab.app.ui.Icons;
+
 import com.embedlab.app.AppContext;
 import com.embedlab.app.session.NewPracticals;
 import com.embedlab.app.ui.Dialogs;
@@ -105,9 +107,9 @@ public final class CodeTab implements PracticalTab, EditTarget {
             }
         });
         fileList.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> { if (b != null) show(b); });
-        Button add = small("＋", "New source file", this::newFile);
-        Button ren = small("✎", "Rename the selected file", this::renameFile);
-        Button del = small("✕", "Delete the selected file", this::deleteFile);
+        Button add = small(Icons.NEW, null, "New source file", this::newFile);
+        Button ren = small(Icons.EDIT, null, "Rename the selected file", this::renameFile);
+        Button del = small(Icons.TRASH, null, "Delete the selected file", this::deleteFile);
         VBox left = new VBox(6, new Label("Files"), fileList, new HBox(4, add, ren, del));
         left.setPadding(new Insets(6));
         VBox.setVgrow(fileList, Priority.ALWAYS);
@@ -156,13 +158,13 @@ public final class CodeTab implements PracticalTab, EditTarget {
     // ------------------------------------------------------------------ layout pieces
 
     private Node toolbar() {
-        Button build = small("⚙ Build", "Check the selected file for errors (" + com.embedlab.core.Platform.shortcutKeyName() + "+B)", this::build);
-        Button cont = small("▶ Continue", "Run until the next breakpoint (F5)", this::debugContinue);
-        Button pause = small("⏸ Pause", "Pause the program at the next statement", this::debugPause);
-        Button into = small("⤵ Into", "Step into: run one statement, entering function calls (F11)", () -> debugStep("into"));
-        Button over = small("⤼ Over", "Step over: run one statement, without stopping inside calls (F10)", () -> debugStep("over"));
-        Button out = small("⤴ Out", "Step out: run until the current function returns (Shift+F11)", () -> debugStep("out"));
-        Button hal = small("ⓘ What does this HAL call do?", "Shows the register writes behind the HAL call on the caret line", this::explainHal);
+        Button build = small(org.kordamp.ikonli.feather.Feather.TOOL, "Build", "Check the selected file for errors (" + com.embedlab.core.Platform.shortcutKeyName() + "+B)", this::build);
+        Button cont = small(Icons.RUN, "Continue", "Run until the next breakpoint (F5)", this::debugContinue);
+        Button pause = small(Icons.PAUSE, "Pause", "Pause the program at the next statement", this::debugPause);
+        Button into = small(org.kordamp.ikonli.feather.Feather.ARROW_DOWN_RIGHT, "Into", "Step into: run one statement, entering function calls (F11)", () -> debugStep("into"));
+        Button over = small(org.kordamp.ikonli.feather.Feather.CORNER_DOWN_RIGHT, "Over", "Step over: run one statement, without stopping inside calls (F10)", () -> debugStep("over"));
+        Button out = small(org.kordamp.ikonli.feather.Feather.ARROW_UP_LEFT, "Out", "Step out: run until the current function returns (Shift+F11)", () -> debugStep("out"));
+        Button hal = small(Icons.INFO, "What does this call do?", "Shows the register writes behind the HAL call on the caret line", this::explainHal);
         boardBox.setPromptText("board");
         boardBox.setTooltip(new Tooltip("Which board the debugger controls"));
         return new ToolBar(build, new Separator(), cont, pause, into, over, out, new Label("Board"), boardBox, new Separator(), hal);
@@ -196,8 +198,9 @@ public final class CodeTab implements PracticalTab, EditTarget {
         return box;
     }
 
-    private static Button small(String t, String tip, Runnable r) {
-        Button b = new Button(t);
+    private static Button small(org.kordamp.ikonli.Ikon icon, String t, String tip, Runnable r) {
+        Button b = new Button(t, Icons.of(icon));
+        if (t == null) b.setAccessibleText(tip);
         b.setTooltip(new Tooltip(tip));
         b.setOnAction(e -> r.run());
         b.setFocusTraversable(false);
@@ -612,7 +615,7 @@ public final class CodeTab implements PracticalTab, EditTarget {
         stackList.getSelectionModel().select(0);
         refreshVariables();
         status.setText(b.id() + " paused at " + pausedFile + ":" + pausedLine
-                + (model instanceof IsaBoardModel ? " — Step (⤼) runs one instruction; ▶ Continue." : " — step with ⤵ ⤼ ⤴ or ▶ Continue."));
+                + (model instanceof IsaBoardModel ? " — Step runs one instruction; Continue runs on." : " — step with Into, Over, Out or Continue."));
     }
 
     private void clearPaused() {

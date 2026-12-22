@@ -48,9 +48,24 @@ public final class SettingsView implements View {
         who.addRow(4, new Label("Institution"), inst);
 
         ComboBox<String> theme = new ComboBox<>();
-        theme.getItems().addAll("light", "dark");
-        theme.setValue(s.theme);
-        theme.valueProperty().addListener((o, a, b) -> { s.theme = b; s.save(); window.refreshTheme(); });
+        theme.getItems().addAll("Follow the system", "Paper (light)", "Graphite (dark)");
+        theme.setValue(switch (s.theme == null ? "system" : s.theme) {
+            case "light" -> "Paper (light)";
+            case "dark" -> "Graphite (dark)";
+            default -> "Follow the system";
+        });
+        theme.valueProperty().addListener((o, a, b) -> {
+            s.theme = b.startsWith("Paper") ? "light" : b.startsWith("Graphite") ? "dark" : "system";
+            s.save();
+            window.refreshTheme();
+        });
+        ComboBox<String> density = new ComboBox<>();
+        density.getItems().addAll("Compact", "Comfortable");
+        density.setValue("comfortable".equals(s.density) ? "Comfortable" : "Compact");
+        density.valueProperty().addListener((o, a, b) -> { s.density = b.toLowerCase(java.util.Locale.ROOT); s.save(); window.refreshTheme(); });
+        CheckBox motion = new CheckBox("Reduce motion (no panel or notification animations)");
+        motion.setSelected(s.reduceMotion);
+        motion.selectedProperty().addListener((o, a, b) -> { s.reduceMotion = b; s.save(); window.refreshTheme(); });
         Slider scale = new Slider(100, 200, s.uiScale);
         scale.setMajorTickUnit(25);
         scale.setMinorTickCount(0);
@@ -70,9 +85,11 @@ public final class SettingsView implements View {
         tips.selectedProperty().addListener((o, a, b) -> { s.showTooltips = b; s.save(); });
         GridPane look = grid();
         look.addRow(0, new Label("Theme"), theme);
-        look.addRow(1, new Label("UI scale"), new HBox(10, scale, scaleVal));
-        look.addRow(2, new Label("Autosave (seconds)"), autosave);
-        look.addRow(3, new Label(""), tips);
+        look.addRow(1, new Label("Density"), density);
+        look.addRow(2, new Label("UI scale"), new HBox(10, scale, scaleVal));
+        look.addRow(3, new Label(""), motion);
+        look.addRow(4, new Label("Autosave (seconds)"), autosave);
+        look.addRow(5, new Label(""), tips);
 
         Button export = new Button("Export progress…");
         export.setOnAction(e -> {

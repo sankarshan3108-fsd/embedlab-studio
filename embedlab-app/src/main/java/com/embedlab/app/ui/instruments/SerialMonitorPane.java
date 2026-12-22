@@ -193,7 +193,7 @@ public final class SerialMonitorPane extends BorderPane {
             default -> "";
         };
         if (!hub.send(p, input.getText() + end, baud.getValue())) {
-            Dialogs.info("Not running", "Press Run ▶ first — the board can only receive while the simulation runs.");
+            Dialogs.info("Not running", "Press Run (F5) first — the board can only receive while the simulation runs.");
             return;
         }
         input.clear();
@@ -203,7 +203,7 @@ public final class SerialMonitorPane extends BorderPane {
         InstrumentHub.SerialPort p = port.getValue();
         String s;
         if (p == null) s = "No board with UART/Serial is in this circuit. Add a VMCU board and use Serial.begin(9600) / Serial.println(...).";
-        else if (hub.runner() == null) s = "Press Run ▶ to see what " + p.label() + " prints. Monitor set to " + baud.getValue() + " baud.";
+        else if (hub.runner() == null) s = "Press Run (F5) to see what " + p.label() + " prints. Monitor set to " + baud.getValue() + " baud.";
         else if (lastSenderBaud > 0 && !SerialLine.compatible(lastSenderBaud, baud.getValue()))
             s = String.format(Locale.ROOT, "⚠ %s sends at about %.0f baud but this monitor is set to %d baud, so the text is garbled. "
                     + "Choose the same baud rate as Serial.begin(...) in the program.", p.label(), lastSenderBaud, baud.getValue());

@@ -138,8 +138,8 @@ public final class PlotsPane extends BorderPane {
             g.setFill(muted);
             g.setTextAlign(TextAlignment.CENTER);
             g.setTextBaseline(VPos.CENTER);
-            g.fillText(pts.stream().allMatch(p -> p == null) ? "Pick a pin for Y1 (and X for an X–Y plot), then press Run ▶."
-                    : "Press Run ▶ to plot. SIMULATED — not real hardware.", w / 2, h / 2);
+            g.fillText(pts.stream().allMatch(p -> p == null) ? "Pick a pin for Y1 (and X for an X–Y plot), then press Run (F5)."
+                    : "Press Run (F5) to plot. SIMULATED — not real hardware.", w / 2, h / 2);
             g.setTextAlign(TextAlignment.LEFT);
             return;
         }

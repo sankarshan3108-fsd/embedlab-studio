@@ -176,7 +176,7 @@ public final class CompareTab implements PracticalTab {
 
     private void pinRun() {
         SimulationRunner r = ctx.sim().runner();
-        if (r == null) { Dialogs.info("Nothing to pin", "Press Run ▶ first. Pin when the programs have finished (or whenever you like)."); return; }
+        if (r == null) { Dialogs.info("Nothing to pin", "Press Run (F5) first. Pin when the programs have finished (or whenever you like)."); return; }
         String label = Dialogs.prompt("Pin this run", "Name this run (e.g. \"8051 at 12 MHz\" or \"loop unrolled\")",
                 "Run " + (ctx.practical().pinnedRuns.size() + 1)).orElse(null);
         if (label == null || label.isBlank()) return;

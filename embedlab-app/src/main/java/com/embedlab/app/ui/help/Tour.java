@@ -27,32 +27,28 @@ public final class Tour {
     public static List<Step> steps() {
         String k = Platform.shortcutKeyName();
         return List.of(
-                new Step("Welcome to EmbedLab Studio",
-                        "An open practical workspace for embedded systems: build circuits, program the VMCU (Embedded C), 8051 or RV32I "
-                                + "(assembly), measure with virtual instruments and write your lab record. Everything is SIMULATED — not real hardware.", "HOME"),
-                new Step("Course", "Eleven modules with explanations, worked examples, quick checks, viva questions and comparison tables. "
-                        + "\"Try it in Workspace\" and \"Open this example\" start a practical from a topic.", "COURSE"),
-                new Step("Your practicals", "Create a practical with File → New Practical (" + k + "+N) or start from File → Open Example "
-                        + "Practical. A practical is one .embl file with circuit, code, graphs and record.", "WORKSPACE"),
-                new Step("Workbench", "Drag parts from the palette, drag between pins to wire them, and press ✓ Check (ERC) to find mistakes. "
-                        + "Run ▶ (F5) starts the simulation; wires show HIGH/LOW in colour.", "WORKBENCH"),
-                new Step("Code and debugging", "Write C or assembly, Build (" + k + "+B), set breakpoints and step. Registers, memory "
-                        + "and the CPU pipeline are in the bottom dock.", "CODE"),
-                new Step("Instruments", "Serial Monitor, Logic Analyzer with protocol decoders, Oscilloscope and Plots live in the bottom "
-                        + "dock (" + k + "+J shows or hides it). Add captures to Graphs for your record.", "dock:Logic Analyzer"),
-                new Step("Look inside the chips", "The Architecture Explorer shows how the three boards are built, follows instructions "
-                        + "through them and runs RV32I code in a pipeline lab.", "ARCHITECTURE"),
-                new Step("Test yourself", "Module tests, a timed mock exam and viva practice. The Progress page shows completed topics, "
-                        + "scores and weak areas.", "ASSESSMENTS"),
-                new Step("Tools and help", "Tools → Calculator Toolbox (" + k + "+Shift+C) and RTOS Scheduler Visualizer. Press F1 for "
-                        + "\"How do I…\". Put your name and register number in Settings — they appear on your PDF record.", "SETTINGS"));
+                new Step("1 / Lab Manual",
+                        "The 15 experiments of 25CS211, Modules I–V. Each guide has the reference circuit, Static and Dynamic code, "
+                                + "expected outcome, troubleshooting and viva questions. Everything is SIMULATED — not real hardware.", "LAB_MANUAL"),
+                new Step("2 / Your practical",
+                        "\"New practical for this experiment\" opens a blank workspace with the right board. You build the circuit "
+                                + "yourself; \"Check my circuit\" tells you what is missing. Practicals are .embl files you save anywhere.", "WORKSPACE"),
+                new Step("3 / Workbench and code",
+                        "Drag parts from the palette, drag between pins to wire. In Code, switch between the Static and Dynamic "
+                                + "program and press Run (F5). Wires show HIGH solid and LOW dashed.", "WORKBENCH"),
+                new Step("4 / Instruments",
+                        "Serial Monitor, Logic Analyzer, Oscilloscope and Plots live in the instrument dock (" + k + "+J). "
+                                + "Captures go to Graphs and into your record.", "dock:Serial Monitor"),
+                new Step("5 / Record and settings",
+                        "The Record tab fills the OBCFC practicum format for you to edit and export as PDF. Put your name and "
+                                + "register number in Settings — they appear on every record.", "SETTINGS"));
     }
 
     private final AppContext ctx;
     private final MainWindow window;
     private final Popup popup = new Popup();
     private final Label counter = new Label(), title = new Label(), text = new Label();
-    private final Button back = new Button("◀ Back"), next = new Button("Next ▶"), skip = new Button("Skip tour");
+    private final Button back = new Button("Back"), next = new Button("Next"), skip = new Button("Skip tour");
     private final List<Step> steps = steps();
     private int index;
 
@@ -61,10 +57,10 @@ public final class Tour {
     private Tour(AppContext ctx, MainWindow window) {
         this.ctx = ctx;
         this.window = window;
-        title.setStyle("-fx-font-size: 1.25em; -fx-font-weight: bold;");
+        title.getStyleClass().add("tour-title");
         title.setWrapText(true);
         text.setWrapText(true);
-        counter.setStyle("-fx-opacity: 0.7;");
+        counter.getStyleClass().addAll("eyebrow");
         back.setOnAction(e -> show(index - 1));
         next.setOnAction(e -> { if (index == steps.size() - 1) finish(); else show(index + 1); });
         skip.setOnAction(e -> finish());
@@ -77,9 +73,7 @@ public final class Tour {
         card.setPadding(new Insets(16));
         card.setPrefWidth(400);
         card.getStyleClass().add("tour-card");
-        card.setStyle("-fx-background-color: -color-bg-default; -fx-border-color: -color-accent-emphasis; -fx-border-width: 2; "
-                + "-fx-border-radius: 12; -fx-background-radius: 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 18, 0.2, 0, 4); "
-                + "-fx-font-size: " + Math.max(13, 13 * ctx.settings().uiScale / 100.0) + "px;");
+        card.setStyle("-fx-font-size: " + Math.max(13, 13 * ctx.settings().uiScale / 100.0) + "px;");
         popup.getContent().add(card);
         popup.setAutoHide(false);
         com.embedlab.app.DebugScript.register("tour", a -> { if (a.equals("next")) next.fire(); else if (a.equals("skip")) skip.fire(); });
@@ -88,15 +82,15 @@ public final class Tour {
     private void show(int i) {
         index = Math.max(0, Math.min(steps.size() - 1, i));
         Step s = steps.get(index);
-        counter.setText("Tour " + (index + 1) + " / " + steps.size());
+        counter.setText("FIRST-RUN TOUR");
         title.setText(s.title());
         text.setText(s.text());
         back.setDisable(index == 0);
-        next.setText(index == steps.size() - 1 ? "Finish" : "Next ▶");
+        next.setText(index == steps.size() - 1 ? "Finish" : "Next");
         HowDoI.go(ctx, window, s.go());
         var st = window.stage();
         double w = 432, h = popup.isShowing() ? popup.getHeight() : 230;
-        if (!popup.isShowing()) popup.show(st);
+        if (!popup.isShowing()) { popup.show(st); com.embedlab.app.ui.Theme.stylePopup(popup, ctx.settings()); }
         popup.setX(st.getX() + st.getWidth() - w - 24);
         popup.setY(st.getY() + st.getHeight() - Math.max(h, popup.getHeight()) - 40);
     }

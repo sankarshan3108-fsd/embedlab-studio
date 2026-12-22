@@ -47,6 +47,8 @@
         <dependency><groupId>org.openjfx</groupId><artifactId>javafx-web</artifactId><classifier>${javafx.platform}</classifier></dependency>
         <dependency><groupId>io.github.mkpaz</groupId><artifactId>atlantafx-base</artifactId></dependency>
         <dependency><groupId>org.fxmisc.richtext</groupId><artifactId>richtextfx</artifactId></dependency>
+        <dependency><groupId>org.kordamp.ikonli</groupId><artifactId>ikonli-javafx</artifactId></dependency>
+        <dependency><groupId>org.kordamp.ikonli</groupId><artifactId>ikonli-feather-pack</artifactId></dependency>
         <dependency><groupId>org.commonmark</groupId><artifactId>commonmark</artifactId></dependency>
         <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-gfm-tables</artifactId></dependency>
         <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>

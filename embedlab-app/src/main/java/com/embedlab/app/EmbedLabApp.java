@@ -66,8 +66,8 @@ public class EmbedLabApp extends Application {
     }
 
     private static void loadFonts() {
-        for (String f : new String[]{"SourceSans3-Regular.ttf", "SourceSans3-Bold.ttf",
-                "JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf"}) {
+        for (String f : new String[]{"IBMPlexSans-Regular.ttf", "IBMPlexSans-Medium.ttf", "IBMPlexSans-SemiBold.ttf", "IBMPlexSans-Italic.ttf",
+                "IBMPlexMono-Regular.ttf", "IBMPlexMono-Medium.ttf", "IBMPlexMono-SemiBold.ttf"}) {
             try (var in = EmbedLabApp.class.getResourceAsStream("/com/embedlab/fonts/" + f)) {
                 if (in != null) Font.loadFont(in, 13);
             } catch (Exception e) {

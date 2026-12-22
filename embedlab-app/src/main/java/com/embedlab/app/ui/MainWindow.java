@@ -5,14 +5,21 @@ import com.embedlab.app.session.FileActions;
 import com.embedlab.app.session.PracticalSession;
 import com.embedlab.app.ui.views.CourseView;
 import com.embedlab.app.ui.views.HomeView;
-import com.embedlab.app.ui.views.PlaceholderView;
+import com.embedlab.app.ui.views.LabManualView;
 import com.embedlab.app.ui.views.SettingsView;
 import com.embedlab.app.ui.views.WorkspaceView;
 import com.embedlab.core.Platform;
 import com.embedlab.core.SimTime;
 import com.embedlab.workspace.io.RecentFiles;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -21,6 +28,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.Separator;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
@@ -34,23 +43,35 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.Duration;
+import org.kordamp.ikonli.Ikon;
 
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** The application shell: menu bar, top bar, sidebar, content area and bottom dock. */
+/**
+ * The application shell: menu bar, top bar (practical, run controls, sim time, SIMULATED badge), slim icon rail
+ * (Home, Lab Manual, Workspace, Course, Progress, Settings), content area with a resizable instrument dock (bottom or
+ * right, layout saved per user), status bar and a toast layer.
+ */
 public final class MainWindow {
 
     public enum Nav {
-        HOME("Home", "🏠"), COURSE("Course", "📘"), WORKSPACE("Workspace", "📁"), WORKBENCH("Workbench", "🔌"),
-        CODE("Code", "⌨"), INSTRUMENTS("Instruments", "📈"), COMPARE("Compare", "⚖"),
-        ARCHITECTURE("Architecture Explorer", "▦"), ASSESSMENTS("Assessments", "✅"), PROGRESS("Progress", "📊"),
-        SETTINGS("Settings", "⚙");
+        HOME("Home", Icons.HOME, true), LAB_MANUAL("Lab Manual", Icons.LAB_MANUAL, true),
+        WORKSPACE("Workspace", Icons.WORKSPACE, true), COURSE("Course", Icons.COURSE, true),
+        PROGRESS("Progress", Icons.PROGRESS, true), SETTINGS("Settings", Icons.SETTINGS, true),
+        // tabs of the open practical and pages reached from inside Course (not on the rail)
+        WORKBENCH("Workbench", Icons.CIRCUIT, false), CODE("Code", Icons.CODE, false),
+        INSTRUMENTS("Instruments", Icons.WAVE, false), RECORD("Record", Icons.FILE, false),
+        COMPARE("Compare", Icons.SLIDERS, false),
+        ARCHITECTURE("Architecture Explorer", Icons.CHIP, false), ASSESSMENTS("Assessments", Icons.CHECK, false);
 
-        public final String label, icon;
-        Nav(String label, String icon) { this.label = label; this.icon = icon; }
+        public final String label;
+        public final Ikon icon;
+        public final boolean rail;
+        Nav(String label, Ikon icon, boolean rail) { this.label = label; this.icon = icon; this.rail = rail; }
     }
 
     private final AppContext ctx;
@@ -65,6 +86,7 @@ public final class MainWindow {
     private final Map<Nav, ToggleButton> navButtons = new EnumMap<>(Nav.class);
     private final ToggleGroup navGroup = new ToggleGroup();
     private final SplitPane split = new SplitPane();
+    private final StatusBar statusBar;
     private EditTarget editTarget;
     private Nav current;
     private Menu recentMenu;
@@ -78,6 +100,7 @@ public final class MainWindow {
         Extensions.init(ctx, this);
 
         factories.put(Nav.HOME, () -> new HomeView(ctx, this));
+        factories.put(Nav.LAB_MANUAL, () -> new LabManualView(ctx, this));
         factories.put(Nav.COURSE, () -> new CourseView(ctx, this));
         factories.put(Nav.WORKSPACE, () -> new WorkspaceView(ctx, this));
         factories.put(Nav.SETTINGS, () -> new SettingsView(ctx, this));
@@ -85,15 +108,23 @@ public final class MainWindow {
         factories.put(Nav.ASSESSMENTS, () -> Extensions.assessmentsView(ctx, this));
         factories.put(Nav.PROGRESS, () -> Extensions.progressView(ctx, this));
 
-        VBox top = new VBox(buildMenuBar(), buildTopBar());
-        root.setTop(top);
-        root.setLeft(buildSidebar());
-        split.setOrientation(Orientation.VERTICAL);
+        statusBar = new StatusBar(ctx, this);
+        root.setTop(new VBox(buildMenuBar(), buildTopBar()));
+        root.setLeft(buildRail());
+        boolean right = dockSide().equals("right");
+        split.setOrientation(right ? Orientation.HORIZONTAL : Orientation.VERTICAL);
         split.getItems().addAll(center, dock.node());
-        split.setDividerPositions(0.74);
+        split.setDividerPositions(savedDivider());
         SplitPane.setResizableWithParent(dock.node(), false);
-        root.setCenter(split);
+        split.getDividers().get(0).positionProperty().addListener((o, a, b) -> rememberDivider(b.doubleValue()));
+        StackPane content = new StackPane(split, Toasts.layer());
+        root.setCenter(content);
+        root.setBottom(statusBar.node());
 
+        ctx.addConsoleListener(m -> {
+            if (m.level() == AppContext.ConsoleLevel.ERROR)
+                javafx.application.Platform.runLater(() -> simControls.errorsProperty().set(simControls.errorsProperty().get() + 1));
+        });
         fileActions.setOnOpened(s -> navigate(Nav.WORKSPACE));
         ctx.sessionProperty().addListener((o, a, b) -> updateTitle());
     }
@@ -105,13 +136,13 @@ public final class MainWindow {
     public Dock dock() { return dock; }
     public FileActions fileActions() { return fileActions; }
     public SimControls simControls() { return simControls; }
+    public StatusBar statusBar() { return statusBar; }
 
     public void setEditTarget(EditTarget t) { editTarget = t; }
 
     public void show() {
         Scene scene = new Scene(root, 1280, 800);
         Theme.install(scene, ctx.settings());
-        installShortcuts(scene);
         stage.setScene(scene);
         for (int s : new int[]{16, 32, 64, 128, 256}) {
             var url = MainWindow.class.getResource("/com/embedlab/app/icon-" + s + ".png");
@@ -125,7 +156,7 @@ public final class MainWindow {
         updateTitle();
         navigate(Nav.HOME);
         stage.show();
-        // fit on small laptop screens (1366×768)
+        javafx.application.Platform.runLater(() -> { var b = navButtons.get(Nav.HOME); if (b != null) b.requestFocus(); });
         var bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         if (bounds.getWidth() < 1300 || bounds.getHeight() < 820) stage.setMaximized(true);
     }
@@ -134,25 +165,33 @@ public final class MainWindow {
     public void afterShown(Path fileToOpen) {
         fileActions.offerRecovery();
         if (fileToOpen != null) fileActions.open(fileToOpen);
-        // first start: the tour (not during scripted UI checks, which start it explicitly with tool:tour)
         if (!ctx.settings().onboardingDone && System.getProperty("embedlab.debugScript") == null) Extensions.startTour(ctx, this);
     }
 
     public void navigate(Nav nav) {
         View v = views.computeIfAbsent(nav, n -> {
             Supplier<View> f = factories.get(n);
-            if (f != null) return f.get();
-            return null;
+            return f != null ? f.get() : null;
         });
         if (v == null) {
-            // Workbench / Code / Instruments / Compare live inside the open practical
+            // Workbench / Code / Instruments / Record live inside the open practical
             WorkspaceView ws = (WorkspaceView) views.computeIfAbsent(Nav.WORKSPACE, n -> factories.get(n).get());
             ws.showTab(nav);
             v = ws;
         }
         current = nav;
         center.getChildren().setAll(v.node());
-        ToggleButton b = navButtons.get(nav);
+        boolean practicalPage = ctx.session() != null && switch (nav) {
+            case WORKSPACE, WORKBENCH, CODE, INSTRUMENTS, RECORD, COMPARE -> true;
+            default -> false;
+        };
+        if (!practicalPage) hideDockQuietly();
+        else if (dockWanted && !dockVisible()) { split.getItems().add(dock.node()); split.setDividerPositions(lastDivider); }
+        Nav railNav = nav.rail ? nav : switch (nav) {
+            case ARCHITECTURE, ASSESSMENTS -> Nav.COURSE;
+            default -> Nav.WORKSPACE;
+        };
+        ToggleButton b = navButtons.get(railNav);
         if (b != null) b.setSelected(true);
         v.onShow();
     }
@@ -163,12 +202,20 @@ public final class MainWindow {
         return views.computeIfAbsent(nav, n -> factories.containsKey(n) ? factories.get(n).get() : null);
     }
 
-    /** Re-apply theme and scale after settings changed. */
+    /** Re-apply theme, density and scale after settings changed. */
     public void refreshTheme() {
         Theme.apply(ctx.settings());
         Theme.applyScale(root, ctx.settings());
         Theme.applyDarkClass(root);
+        Theme.applyDensity(root, ctx.settings());
         Extensions.themeChanged();
+        statusBar.refresh();
+    }
+
+    public void toggleTheme() {
+        ctx.settings().theme = Theme.isDark() ? "light" : "dark";
+        ctx.settings().save();
+        refreshTheme();
     }
 
     public void updateTitle() {
@@ -186,7 +233,7 @@ public final class MainWindow {
         recentMenu = new Menu("Open Recent");
         recentMenu.setOnShowing(e -> fillRecent());
         fillRecent();
-        MenuItem exportFolder = item("Export Practical Folder…", null, () -> Extensions.exportPracticalFolder(ctx, this));
+        MenuItem exportFolder = item("Export…", null, () -> Extensions.exportPracticalFolder(ctx, this));
         exportFolder.disableProperty().bind(ctx.sessionProperty().isNull());
         MenuItem save = item("Save", "Shortcut+S", fileActions::save);
         MenuItem saveAs = item("Save As…", "Shortcut+Shift+S", fileActions::saveAs);
@@ -198,8 +245,7 @@ public final class MainWindow {
         file.getItems().addAll(
                 item("New Practical…", "Shortcut+N", fileActions::newPractical),
                 item("Open…", "Shortcut+O", fileActions::open),
-                recentMenu,
-                item("Open Example Practical…", null, () -> com.embedlab.app.ui.tools.ExamplePicker.choose(ctx, this)), new SeparatorMenuItem(), save, saveAs, dup, exportFolder, new SeparatorMenuItem(), close);
+                recentMenu, new SeparatorMenuItem(), save, saveAs, dup, exportFolder, new SeparatorMenuItem(), close);
         if (!Platform.isMac()) {
             file.getItems().addAll(new SeparatorMenuItem(), item("Exit", null, () -> {
                 if (fileActions.closeCurrent()) javafx.application.Platform.exit();
@@ -216,19 +262,25 @@ public final class MainWindow {
                 item("Paste", null, () -> { if (editTarget != null) editTarget.paste(); }),
                 item("Delete", null, () -> { if (editTarget != null) editTarget.delete(); }));
 
+        Menu dockSide = new Menu("Instrument Dock");
+        ToggleGroup sideGroup = new ToggleGroup();
+        RadioMenuItem bottom = new RadioMenuItem("Bottom"), right = new RadioMenuItem("Right");
+        bottom.setToggleGroup(sideGroup);
+        right.setToggleGroup(sideGroup);
+        (dockSide().equals("right") ? right : bottom).setSelected(true);
+        bottom.setOnAction(e -> setDockSide("bottom"));
+        right.setOnAction(e -> setDockSide("right"));
+        dockSide.getItems().addAll(bottom, right);
+
         Menu view = new Menu("View");
         view.getItems().addAll(
                 item("Command Palette…", "Shortcut+K", () -> new CommandPalette(ctx, this).show()),
-                item("Toggle Light/Dark Theme", "Shortcut+Shift+L", () -> {
-                    ctx.settings().theme = Theme.isDark() ? "light" : "dark";
-                    ctx.settings().save();
-                    refreshTheme();
-                }),
+                item("Toggle Light/Dark Theme", "Shortcut+Shift+L", this::toggleTheme),
                 item("Zoom UI In", "Shortcut+Shift+EQUALS", () -> zoomUi(10)),
                 item("Zoom UI Out", "Shortcut+Shift+MINUS", () -> zoomUi(-10)),
                 item("Reset UI Zoom", null, () -> { ctx.settings().uiScale = 100; ctx.settings().save(); refreshTheme(); }),
                 new SeparatorMenuItem(),
-                item("Toggle Bottom Dock", "Shortcut+J", this::toggleDock),
+                item("Toggle Instrument Dock", "Shortcut+J", this::toggleDock), dockSide,
                 goToMenu());
 
         Menu sim = new Menu("Simulation");
@@ -241,8 +293,7 @@ public final class MainWindow {
 
         Menu tools = new Menu("Tools");
         tools.getItems().addAll(
-                item("Calculator Toolbox…", "Shortcut+Shift+C", () -> Extensions.calculators(ctx, this)),
-                item("RTOS Scheduler Visualizer…", null, () -> Extensions.rtosVisualizer(ctx, this)));
+                item("Calculator Toolbox…", "Shortcut+Shift+C", () -> Extensions.calculators(ctx, this)));
 
         Menu help = new Menu("Help");
         help.getItems().addAll(
@@ -251,10 +302,10 @@ public final class MainWindow {
                 item("Onboarding Tour", null, () -> Extensions.startTour(ctx, this)),
                 new SeparatorMenuItem(),
                 item("About EmbedLab Studio", null, () -> Dialogs.info("About EmbedLab Studio",
-                        "EmbedLab Studio 1.0 — Embedded Systems Practical Laboratory.\n\n"
-                                + "All hardware in this app is SIMULATED — not real hardware. The VMCU is a teaching "
-                                + "microcontroller, not a clone of any real chip; the 8051 and RV32I simulators are "
-                                + "cycle-counted against documented models.\n\nFonts: Source Sans 3 and JetBrains Mono (SIL OFL).")));
+                        "EmbedLab Studio " + Version.VERSION + " — practical workspace for 25CS211 Embedded Systems.\n\n"
+                                + "All hardware in this app is SIMULATED — not real hardware. Boards are behavioural models of the "
+                                + "ESP32 DevKit, Arduino Uno, LPC2148 (ARM7TDMI-S) and an FPGA board; timing labels say how exact "
+                                + "each one is.\n\nFonts: IBM Plex Sans, IBM Plex Mono and Tinos (SIL OFL). Icons: Feather (MIT).")));
 
         mb.getMenus().addAll(file, edit, view, sim, tools, help);
         return mb;
@@ -296,20 +347,26 @@ public final class MainWindow {
             }
         });
 
-        Button run = toolButton("▶ Run", "Run the simulation (F5)", simControls::run);
-        Button pause = toolButton("⏸ Pause", "Pause (F6)", simControls::pause);
-        Button step = toolButton("⏭ Step", "Single-step boards (F10)", simControls::step);
-        Button reset = toolButton("⟲ Reset", "Reset all boards and time to zero", simControls::reset);
+        Button run = toolButton(Icons.RUN, "Run", "Run the simulation (F5)", simControls::run);
+        run.getStyleClass().add("run");
+        Button pause = toolButton(Icons.PAUSE, "Pause", "Pause (F6)", simControls::pause);
+        Button step = toolButton(Icons.STEP, "Step", "Single-step the boards (F10)", simControls::step);
+        Button reset = toolButton(Icons.RESET, "Reset", "Soft reset: restart every program and set time to zero", simControls::reset);
+        Button power = toolButton(Icons.POWER, "Power cycle",
+                "Power cycle: cut power (RAM is lost, non-volatile memory keeps its contents) and power up again", simControls::powerCycle);
+        power.getStyleClass().add("danger");
         run.disableProperty().bind(simControls.availableProperty().not().or(simControls.runningProperty()));
         pause.disableProperty().bind(simControls.runningProperty().not());
         step.disableProperty().bind(simControls.availableProperty().not().or(simControls.runningProperty()));
         reset.disableProperty().bind(simControls.availableProperty().not());
+        power.disableProperty().bind(simControls.availableProperty().not().or(simControls.powerCycleSupportedProperty().not()));
 
         ComboBox<String> speed = new ComboBox<>();
         speed.getItems().addAll("0.01×", "0.1×", "0.5×", "1×", "2×", "5×", "10×", "max");
         speed.setValue("1×");
         speed.setTooltip(new Tooltip("Simulation speed relative to real time. 'max' runs as fast as the computer allows."));
         speed.valueProperty().addListener((o, a, b) -> simControls.setSpeed(b.equals("max") ? 0 : Double.parseDouble(b.replace("×", ""))));
+        speed.setAccessibleText("Simulation speed");
 
         Label time = new Label();
         time.getStyleClass().add("sim-time");
@@ -319,54 +376,57 @@ public final class MainWindow {
 
         Label badge = new Label("SIMULATED — not real hardware");
         badge.getStyleClass().add("sim-badge");
-        badge.setTooltip(new Tooltip("Everything runs on a virtual microcontroller and instruction-set simulators.\n"
-                + "Timing is approximate unless a board says it is cycle-counted."));
+        badge.setTooltip(new Tooltip("Everything runs on behavioural models of the boards, not on real hardware.\n"
+                + "Each board states its timing model (approximate, or cycle-counted for the ARM7 core)."));
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        Button palette = toolButton("⌕ " + Platform.shortcutKeyName() + "+K", "Command palette: jump to any topic, practical, component or command",
-                () -> new CommandPalette(ctx, this).show());
-        HBox bar = new HBox(name, run, pause, step, reset, new Label("Speed"), speed, time, spacer, palette, badge);
+        Button palette = new Button(Platform.shortcutKeyName() + "+K");
+        palette.setGraphic(Icons.of(Icons.SEARCH, Icons.SMALL));
+        palette.getStyleClass().add("tool-button");
+        palette.setTooltip(new Tooltip("Command palette: jump to any experiment, topic, practical, component or command"));
+        palette.setOnAction(e -> new CommandPalette(ctx, this).show());
+        palette.setFocusTraversable(false);
+        HBox bar = new HBox(name, sep(), run, pause, step, sep(), reset, power, sep(), speed, time, spacer, palette, badge);
         bar.getStyleClass().add("top-bar");
         return bar;
     }
 
-    private Node buildSidebar() {
+    private static Separator sep() { return new Separator(Orientation.VERTICAL); }
+
+    private Node buildRail() {
         VBox box = new VBox();
-        box.getStyleClass().add("sidebar");
-        Label title = new Label("EmbedLab Studio");
-        title.getStyleClass().add("app-title");
-        box.getChildren().add(title);
+        box.getStyleClass().add("icon-rail");
+        Label mark = new Label();
+        mark.setGraphic(Icons.of(Icons.CHIP, Icons.LARGE));
+        mark.getGraphic().getStyleClass().add("icon-accent");
+        mark.getStyleClass().add("rail-mark");
+        mark.setTooltip(new Tooltip("EmbedLab Studio " + Version.VERSION));
+        box.getChildren().add(mark);
         for (Nav n : Nav.values()) {
-            if (n == Nav.WORKBENCH) box.getChildren().add(section("Current practical"));
-            if (n == Nav.ARCHITECTURE) box.getChildren().add(section("Learn & revise"));
+            if (!n.rail) continue;
             if (n == Nav.SETTINGS) {
                 Region sp = new Region();
                 VBox.setVgrow(sp, Priority.ALWAYS);
                 box.getChildren().add(sp);
             }
-            ToggleButton b = new ToggleButton(n.icon + "  " + n.label);
-            b.getStyleClass().add("nav-button");
-            b.setAccessibleText(n.label);                    // screen readers read the name, not the icon
+            ToggleButton b = new ToggleButton();
+            Label caption = new Label(n == Nav.LAB_MANUAL ? "Manual" : n.label);
+            caption.getStyleClass().add("rail-caption");
+            VBox g = new VBox(2, Icons.of(n.icon, Icons.LARGE), caption);
+            g.setAlignment(Pos.CENTER);
+            b.setGraphic(g);
+            b.getStyleClass().add("rail-button");
+            b.setAccessibleText(n.label);
             String key = goToKey(n);
-            if (key != null) b.setTooltip(new javafx.scene.control.Tooltip(n.label + "  (" + Platform.shortcutKeyName() + "+" + key + ")"));
+            b.setTooltip(new Tooltip(n.label + (key == null ? "" : "  (" + Platform.shortcutKeyName() + "+" + key + ")")));
             b.setToggleGroup(navGroup);
-            b.setMaxWidth(Double.MAX_VALUE);
-            b.setOnAction(e -> {
-                navigate(n);
-                b.setSelected(true);
-            });
+            b.setOnAction(e -> { navigate(n); b.setSelected(true); });
             navButtons.put(n, b);
             box.getChildren().add(b);
         }
-        box.setStyle("-fx-pref-width: 15.4em; -fx-min-width: 15.4em;");   // 200 px at 100 %, grows with the UI scale
+        box.setMinWidth(Region.USE_PREF_SIZE);
         return box;
-    }
-
-    private static Label section(String s) {
-        Label l = new Label(s.toUpperCase());
-        l.getStyleClass().add("nav-section");
-        return l;
     }
 
     private static MenuItem item(String text, String accel, Runnable action) {
@@ -376,16 +436,14 @@ public final class MainWindow {
         return mi;
     }
 
-    private static Button toolButton(String text, String tip, Runnable action) {
-        Button b = new Button(text);
-        b.setTooltip(new Tooltip(tip));
+    private static Button toolButton(Ikon icon, String name, String tip, Runnable action) {
+        Button b = new Button();
+        Icons.iconOnly(b, icon, name);
+        b.getTooltip().setText(tip);
+        b.getStyleClass().add("tool-button");
         b.setOnAction(e -> action.run());
         b.setFocusTraversable(false);
         return b;
-    }
-
-    private void installShortcuts(Scene scene) {
-        // menu accelerators handle most shortcuts; nothing else needed here yet
     }
 
     private void zoomUi(int delta) {
@@ -394,36 +452,88 @@ public final class MainWindow {
         refreshTheme();
     }
 
-    private double lastDivider = 0.74;
+    // ------------------------------------------------------------------ dock (resizable, bottom or right, saved per user)
 
-    /** Hides the bottom dock (pages that do not use instruments need the height); Ctrl+J brings it back. */
+    private double lastDivider = 0.72;
+
+    private String dockSide() {
+        Double v = ctx.settings().panelLayout.get("dock.right");
+        return v != null && v > 0.5 ? "right" : "bottom";
+    }
+
+    private void setDockSide(String side) {
+        ctx.settings().panelLayout.put("dock.right", side.equals("right") ? 1.0 : 0.0);
+        ctx.settings().save();
+        double pos = savedDivider();
+        split.setOrientation(side.equals("right") ? Orientation.HORIZONTAL : Orientation.VERTICAL);
+        if (split.getItems().contains(dock.node())) split.setDividerPositions(pos);
+    }
+
+    private double savedDivider() {
+        Double v = ctx.settings().panelLayout.get("dock.divider." + dockSide());
+        return v == null ? 0.72 : Math.max(0.3, Math.min(0.92, v));
+    }
+
+    private void rememberDivider(double v) {
+        if (v < 0.2 || v > 0.97) return;
+        ctx.settings().panelLayout.put("dock.divider." + dockSide(), v);
+    }
+
+    /** The user wants the dock on practical pages (Ctrl+J toggles this). */
+    private boolean dockWanted = true;
+
+    private void hideDockQuietly() {
+        if (!dockVisible()) return;
+        lastDivider = split.getDividerPositions()[0];
+        split.getItems().remove(dock.node());
+    }
+
+    /** Hides the instrument dock (pages that do not use instruments need the room); Ctrl+J brings it back. */
     public void hideDock() {
         if (split.getItems().contains(dock.node())) toggleDock();
     }
 
+    public boolean dockVisible() { return split.getItems().contains(dock.node()); }
+
     private void toggleDock() {
+        dockWanted = !dockVisible();
         if (split.getItems().contains(dock.node())) {
             lastDivider = split.getDividerPositions()[0];
-            split.getItems().remove(dock.node());
+            animateDivider(lastDivider, 1.0, () -> split.getItems().remove(dock.node()));
         } else {
             split.getItems().add(dock.node());
-            split.setDividerPositions(lastDivider);
+            split.setDividerPositions(1.0);
+            animateDivider(1.0, lastDivider, null);
         }
+    }
+
+    /** 150 ms ease-out (instant when "reduce motion" is on). */
+    private void animateDivider(double from, double to, Runnable done) {
+        if (Theme.reduceMotion() || split.getDividers().isEmpty()) {
+            if (!split.getDividers().isEmpty()) split.setDividerPositions(to);
+            if (done != null) done.run();
+            return;
+        }
+        DoubleProperty p = new SimpleDoubleProperty(from);
+        p.addListener((o, a, b) -> { if (!split.getDividers().isEmpty()) split.setDividerPositions(b.doubleValue()); });
+        Timeline t = new Timeline(new KeyFrame(Duration.millis(150), new KeyValue(p, to, Interpolator.EASE_OUT)));
+        t.setOnFinished(e -> { if (done != null) done.run(); });
+        t.play();
     }
 
     public void showDock(String tab) {
         if (!split.getItems().contains(dock.node())) toggleDock();
+        dockWanted = true;
         dock.select(tab);
-        // waveforms need room: give the instruments at least ~40 % of the height when they are opened
-        if (java.util.Set.of(Dock.LOGIC, Dock.SCOPE, Dock.PLOTS, Dock.SERIAL).contains(tab) && split.getDividerPositions()[0] > 0.6)
-            split.setDividerPositions(0.58);
+        if (java.util.Set.of(Dock.LOGIC, Dock.SCOPE, Dock.PLOTS, Dock.SERIAL).contains(tab) && split.getDividerPositions()[0] > 0.66)
+            split.setDividerPositions(0.6);
     }
 
-    /** Ctrl/⌘ + digit for the sidebar views (keyboard-only navigation); Settings has no digit. */
+    /** Ctrl/⌘ + digit for keyboard-only navigation. */
     static String goToKey(Nav n) {
         return switch (n) {
-            case HOME -> "1"; case COURSE -> "2"; case WORKSPACE -> "3"; case WORKBENCH -> "4"; case CODE -> "5";
-            case INSTRUMENTS -> "6"; case COMPARE -> "7"; case ARCHITECTURE -> "8"; case ASSESSMENTS -> "9"; case PROGRESS -> "0";
+            case HOME -> "1"; case LAB_MANUAL -> "2"; case WORKSPACE -> "3"; case COURSE -> "4"; case PROGRESS -> "5";
+            case WORKBENCH -> "6"; case CODE -> "7"; case INSTRUMENTS -> "8"; case RECORD -> "9";
             default -> null;
         };
     }
@@ -431,6 +541,7 @@ public final class MainWindow {
     private Menu goToMenu() {
         Menu m = new Menu("Go To");
         for (Nav n : Nav.values()) {
+            if (n == Nav.COMPARE) continue;
             String key = goToKey(n);
             m.getItems().add(item(n.label, key == null ? null : "Shortcut+" + key, () -> navigate(n)));
         }
@@ -442,10 +553,10 @@ public final class MainWindow {
         Dialogs.info("Keyboard Shortcuts", String.join("\n",
                 k + "+N   New practical", k + "+O   Open", k + "+S   Save", k + "+Shift+S   Save As", k + "+W   Close practical",
                 k + "+Z / " + k + (Platform.isMac() ? "+Shift+Z" : "+Y") + "   Undo / Redo",
-                k + "+K   Command palette", k + "+J   Toggle bottom dock", k + "+Shift+L   Light/dark theme",
+                k + "+K   Command palette", k + "+J   Toggle instrument dock", k + "+Shift+L   Light/dark theme",
                 k + "+Shift+=  /  " + k + "+Shift+-   Zoom UI", k + "+Shift+C   Calculator toolbox",
                 "F1   How do I…", "F5 / F6 / F10   Run / Pause / Step", k + "+F5   Reset simulation",
-                k + "+1 … " + k + "+9, " + k + "+0   Go to Home, Course, Workspace, Workbench, Code, Instruments, Compare, Architecture, Assessments, Progress",
+                k + "+1 … " + k + "+9   Home, Lab Manual, Workspace, Course, Progress, Workbench, Code, Instruments, Record",
                 "Tab / Shift+Tab   Move between controls   ·   Space / Enter   Press the focused button",
                 "", "Workbench:", "R   Rotate selected   ·   F   Flip   ·   W   Wire tool   ·   Esc   Select tool",
                 "Delete   Remove selection   ·   " + k + "+C / " + k + "+V   Copy / Paste   ·   " + k + "+D   Duplicate",

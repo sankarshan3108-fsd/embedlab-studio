@@ -70,7 +70,19 @@ public final class PracticalContext {
 
     void start() {
         window.simControls().setHandler(sim);
+        updateBoards();
+        session.revisionProperty().addListener((o, a, b) -> updateBoards());
         sim.refreshDock();
+    }
+
+    /** Status-bar text naming the programmable boards of this practical. */
+    private void updateBoards() {
+        var reg = app.registry();
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (var c : session.practical().schematic.components)
+            reg.find(c.type).filter(d -> d.capabilities().contains(com.embedlab.circuit.api.ComponentDefinition.CAP_PROGRAMMABLE))
+                    .ifPresent(d -> { if (!names.contains(d.displayName())) names.add(d.displayName()); });
+        window.simControls().boardsProperty().set(String.join(" + ", names));
     }
 
     void dispose() {

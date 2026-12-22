@@ -161,7 +161,7 @@ public final class ArchitectureView implements View {
             details.getChildren().add(sectionLabel("Registers"));
             for (String r : b.registers) {
                 Label l = wrap(r);
-                l.setStyle("-fx-font-family: 'JetBrains Mono', monospace; -fx-font-size: 11.5px;");
+                l.setStyle("-fx-font-family: 'IBM Plex Mono', monospace; -fx-font-size: 11.5px;");
                 details.getChildren().add(l);
             }
         }

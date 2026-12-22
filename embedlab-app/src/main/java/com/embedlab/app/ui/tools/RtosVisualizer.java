@@ -141,9 +141,9 @@ public final class RtosVisualizer {
 
         analysis.setEditable(false);
         analysis.setWrapText(true);
-        analysis.setStyle("-fx-font-family: 'JetBrains Mono', monospace; -fx-font-size: 11.5px;");
+        analysis.setStyle("-fx-font-family: 'IBM Plex Mono', monospace; -fx-font-size: 11.5px;");
         analysis.setPrefRowCount(10);
-        events.setStyle("-fx-font-family: 'JetBrains Mono', monospace; -fx-font-size: 11.5px;");
+        events.setStyle("-fx-font-family: 'IBM Plex Mono', monospace; -fx-font-size: 11.5px;");
         Label al = new Label("Analysis");
         Label el = new Label("What happened");
         al.setStyle("-fx-font-weight: bold;");

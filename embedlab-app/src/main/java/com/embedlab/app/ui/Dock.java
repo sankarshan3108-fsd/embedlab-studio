@@ -101,16 +101,16 @@ public final class Dock {
                     + "Add a VMCU, 8051 or RV32I board (or a USB-UART bridge) and print with Serial / UART in its "
                     + "program — the text appears in this monitor."
                     : c.simulating() ? "Waiting for serial output from " + String.join(", ", c.serialDevices()) + "…"
-                    : "Press Run ▶ to see serial output from " + String.join(", ", c.serialDevices()) + ".";
+                    : "Press Run (F5) to see serial output from " + String.join(", ", c.serialDevices()) + ".";
             case REGISTERS, MEMORY, CPU -> c.programmableBoards().isEmpty()
                     ? "No programmable board (VMCU, 8051 or RV32I) is in this circuit.\n"
                     + "The " + tab.toLowerCase() + " view shows the board's internals while its program runs."
                     : c.simulating() ? "Showing " + String.join(", ", c.programmableBoards()) + "…"
-                    : "Press Run ▶ or Step ⏭ to inspect " + String.join(", ", c.programmableBoards()) + ".";
+                    : "Press Run or Step to inspect " + String.join(", ", c.programmableBoards()) + ".";
             default -> "The " + tab + " is not available in this version yet.\n"
                     + (c.simulating() ? "Meanwhile, hover over a wire or pin, or place a Probe, Voltmeter or Multimeter on the "
                     + "circuit to read live voltages." : "Meanwhile, place a Probe, Voltmeter or Multimeter on the circuit and "
-                    + "press Run ▶ to read live voltages.");
+                    + "press Run (F5) to read live voltages.");
         };
     }
 

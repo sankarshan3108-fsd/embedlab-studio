@@ -31,23 +31,24 @@ public final class FxPainter implements SymbolPainter {
     private Color color(String c) {
         if (c == null) return Color.TRANSPARENT;
         return switch (c) {
-            case FG -> Color.web(Theme.fg());
+            case FG -> Color.web(Theme.c("wire"));
             case BG -> Color.web(Theme.bg());
             case ACCENT -> Color.web(Theme.accent());
             case MUTED -> Color.web(Theme.muted());
-            default -> cache.computeIfAbsent(c, k -> {
+            default -> c.startsWith("#") ? cache.computeIfAbsent(c, k -> {
                 try {
                     return Color.web(k);
                 } catch (IllegalArgumentException e) {
                     return Color.MAGENTA;
                 }
-            });
+            }) : Color.web(Theme.c(c));
         };
     }
 
     @Override public void stroke(String color) { g.setStroke(color(color)); }
     @Override public void fill(String color) { g.setFill(color(color)); }
     @Override public void lineWidth(double w) { g.setLineWidth(w); }
+    @Override public void dash(double... pattern) { g.setLineDashes(pattern == null || pattern.length == 0 ? null : pattern); }
     @Override public void line(double x1, double y1, double x2, double y2) { g.strokeLine(x1, y1, x2, y2); }
     @Override public void rect(double x, double y, double w, double h) { g.strokeRect(x, y, w, h); }
     @Override public void fillRect(double x, double y, double w, double h) { g.fillRect(x, y, w, h); }
@@ -70,7 +71,7 @@ public final class FxPainter implements SymbolPainter {
         g.save();
         g.setTransform(new Affine());
         double fs = Math.max(4, size * scale);
-        g.setFont(fonts.computeIfAbsent(Math.rint(fs * 4) / 4, f -> Font.font("Source Sans 3", f)));
+        g.setFont(fonts.computeIfAbsent(Math.rint(fs * 4) / 4, f -> Font.font("IBM Plex Sans", f)));
         g.setTextBaseline(VPos.BASELINE);
         g.setTextAlign(switch (align) {
             case LEFT -> TextAlignment.LEFT;

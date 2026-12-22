@@ -9,8 +9,17 @@ import java.util.Locale;
 /** {@link SymbolPainter} that produces an SVG document (used for "Export SVG" and lab-record figures). */
 public final class SvgPainter implements SymbolPainter {
 
-    /** Colours used for theme tokens in exported SVG (always a light, printable palette). */
-    private static final String FG_HEX = "#1F2328", BG_HEX = "#FFFFFF", ACCENT_HEX = "#0969DA", MUTED_HEX = "#57606A";
+    /**
+     * Exported SVG always uses the printable Paper palette. These values mirror the Paper tokens of the app's
+     * theme.css (used for headless exports such as the record PDF and Wokwi previews).
+     */
+    private static final java.util.Map<String, String> PAPER = java.util.Map.ofEntries(
+            java.util.Map.entry(WIRE, "#3A3833"), java.util.Map.entry(BG, "#FFFFFF"), java.util.Map.entry(ACCENT, "#B8620F"),
+            java.util.Map.entry(MUTED, "#6B6860"), java.util.Map.entry(WIRE_HIGH, "#C2410C"), java.util.Map.entry(WIRE_LOW, "#2F5D9E"),
+            java.util.Map.entry(WIRE_ANALOG, "#7A5C12"), java.util.Map.entry(WIRE_HIZ, "#8A8579"), java.util.Map.entry(WIRE_CONFLICT, "#A3266F"),
+            java.util.Map.entry(OK, "#3B7A2A"), java.util.Map.entry(WARN, "#B7791F"), java.util.Map.entry(ERROR, "#B42318"));
+    private static final String FG_HEX = "#1E1E1C";
+    private String dashes = "";
 
     private final StringBuilder body = new StringBuilder();
     private final Deque<double[]> stack = new ArrayDeque<>();
@@ -24,10 +33,7 @@ public final class SvgPainter implements SymbolPainter {
         if (c == null) return "none";
         return switch (c) {
             case FG -> FG_HEX;
-            case BG -> BG_HEX;
-            case ACCENT -> ACCENT_HEX;
-            case MUTED -> MUTED_HEX;
-            default -> c;
+            default -> c.startsWith("#") ? c : PAPER.getOrDefault(c, FG_HEX);
         };
     }
 
@@ -51,7 +57,14 @@ public final class SvgPainter implements SymbolPainter {
     }
 
     private String strokeAttrs() {
-        return paint("stroke", stroke) + " stroke-width=\"" + fmt(lineWidth) + "\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"";
+        return paint("stroke", stroke) + " stroke-width=\"" + fmt(lineWidth) + "\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"" + dashes;
+    }
+
+    @Override public void dash(double... pattern) {
+        if (pattern == null || pattern.length == 0) { dashes = ""; return; }
+        StringBuilder sb = new StringBuilder(" stroke-dasharray=\"");
+        for (int i = 0; i < pattern.length; i++) sb.append(i == 0 ? "" : " ").append(fmt(pattern[i]));
+        dashes = sb.append('"').toString();
     }
 
     @Override public void stroke(String color) { stroke = resolve(color); }
@@ -132,7 +145,7 @@ public final class SvgPainter implements SymbolPainter {
         String anchor = switch (align) { case LEFT -> "start"; case CENTER -> "middle"; case RIGHT -> "end"; };
         // keep text upright: position follows the transform, glyphs are not rotated
         double scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
-        body.append("<text x=\"").append(fmt(wx)).append("\" y=\"").append(fmt(wy)).append("\" font-family=\"Source Sans 3, Arial, sans-serif\" font-size=\"")
+        body.append("<text x=\"").append(fmt(wx)).append("\" y=\"").append(fmt(wy)).append("\" font-family=\"IBM Plex Sans, Arial, sans-serif\" font-size=\"")
                 .append(fmt(size * scale)).append("\" text-anchor=\"").append(anchor).append("\" ").append(paint("fill", fill)).append(">")
                 .append(escape(s)).append("</text>\n");
     }

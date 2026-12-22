@@ -112,7 +112,7 @@ public final class CpuPane extends BorderPane {
         IsaBoardModel m = model();
         if (m == null) {
             info.setText(board.getItems().isEmpty() ? "No 8051 or RV32I board in this circuit (the VMCU's registers are on the Registers tab)."
-                    : "Press Run ▶ or Step to inspect " + board.getValue() + ".");
+                    : "Press Run (F5) or Step to inspect " + board.getValue() + ".");
             regs.getItems().clear();
             disasm.getItems().clear();
             stats.setText("");

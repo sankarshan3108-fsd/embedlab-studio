@@ -52,15 +52,15 @@ public final class CommandPalette {
         list.add(new Entry("Command", "Open Practical…", "File", f::open));
         list.add(new Entry("Command", "Save", "File", f::save));
         list.add(new Entry("Command", "Calculator Toolbox", "Tools", () -> Extensions.calculators(ctx, window)));
-        list.add(new Entry("Command", "RTOS Scheduler Visualizer", "Tools", () -> Extensions.rtosVisualizer(ctx, window)));
         list.add(new Entry("Command", "How do I…", "Help", () -> Extensions.howDoI(ctx, window)));
-        list.add(new Entry("Command", "Toggle light/dark theme", "View", () -> {
-            ctx.settings().theme = Theme.isDark() ? "light" : "dark";
-            ctx.settings().save();
-            window.refreshTheme();
-        }));
+        list.add(new Entry("Command", "Toggle light/dark theme", "View", window::toggleTheme));
+        for (var e : com.embedlab.content.labmanual.LabManual.get().experiments())
+            list.add(new Entry("Experiment", "Exp " + e.number + " · " + e.shortTitle, "Module " + e.module + " · " + e.co, () -> {
+                window.navigate(MainWindow.Nav.LAB_MANUAL);
+                ((com.embedlab.app.ui.views.LabManualView) window.view(MainWindow.Nav.LAB_MANUAL)).open(e.id);
+            }));
         for (MainWindow.Nav n : MainWindow.Nav.values())
-            list.add(new Entry("Go to", n.label, "Sidebar", () -> window.navigate(n)));
+            if (n != MainWindow.Nav.COMPARE) list.add(new Entry("Go to", n.label, "View", () -> window.navigate(n)));
         for (Topic t : ctx.content().allTopics()) {
             String mod = ctx.content().module(t.moduleId).map(m -> "Module " + m.number).orElse("");
             list.add(new Entry("Topic", t.title, mod, () -> {
@@ -84,7 +84,7 @@ public final class CommandPalette {
         List<Entry> all = allEntries();
         ObservableList<Entry> shown = FXCollections.observableArrayList(all.subList(0, Math.min(40, all.size())));
         TextField search = new TextField();
-        search.setPromptText("Type a topic, practical, component or command…");
+        search.setPromptText("Type an experiment, topic, practical, component or command…");
         ListView<Entry> list = new ListView<>(shown);
         list.setPrefHeight(360);
         list.setCellFactory(lv -> new ListCell<>() {
@@ -110,9 +110,8 @@ public final class CommandPalette {
         st.initOwner(window.stage());
         Scene sc = new Scene(box);
         sc.setFill(Color.TRANSPARENT);
-        sc.getStylesheets().addAll(window.stage().getScene().getStylesheets());
-        Theme.applyScale(box, ctx.settings());
-        Theme.applyDarkClass(box);
+        Theme.style(sc, ctx.settings());
+        box.setStyle(box.getStyle() + "-fx-background-color: -el-raised;");
         st.setScene(sc);
 
         search.textProperty().addListener((o, a, q) -> {

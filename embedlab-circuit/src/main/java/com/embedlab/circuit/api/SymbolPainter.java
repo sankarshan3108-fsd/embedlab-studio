@@ -11,12 +11,17 @@ public interface SymbolPainter {
     String BG = "bg";
     String ACCENT = "accent";
     String MUTED = "muted";
+    /** Wire state tokens (resolved per theme; colour is always paired with a line style, see SchematicRenderer). */
+    String WIRE = "wire", WIRE_HIGH = "wire-high", WIRE_LOW = "wire-low", WIRE_ANALOG = "wire-analog",
+            WIRE_HIZ = "wire-hiz", WIRE_CONFLICT = "wire-conflict", OK = "ok", WARN = "warn-strong", ERROR = "error";
 
     enum Align { LEFT, CENTER, RIGHT }
 
     void stroke(String color);
     void fill(String color);
     void lineWidth(double w);
+    /** Dash pattern in world units for following strokes; no arguments = solid. */
+    default void dash(double... pattern) {}
 
     void line(double x1, double y1, double x2, double y2);
     void rect(double x, double y, double w, double h);

@@ -24,7 +24,7 @@ class DockPlaceholderTest {
 
     @Test void serialDevicePresent() {
         assertTrue(Dock.placeholderText(Dock.SERIAL, new Dock.Context(true, false, List.of("U1"), List.of("U1")))
-                .contains("Press Run ▶ to see serial output from U1"));
+                .contains("Press Run (F5) to see serial output from U1"));
         assertTrue(Dock.placeholderText(Dock.SERIAL, new Dock.Context(true, true, List.of("U1"), List.of("U1")))
                 .contains("Waiting for serial output from U1"));
     }

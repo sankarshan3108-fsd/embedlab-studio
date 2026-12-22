@@ -137,7 +137,7 @@ public final class TimingDiagram {
         int h = top + signals.size() * rowH + 50;
         double sx = (width - left - 20) / end;
         StringBuilder sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + width
-                + "\" height=\"" + h + "\" font-family=\"Source Sans 3, Arial, sans-serif\">\n<rect width=\"100%\" height=\"100%\" fill=\"#fff\"/>\n");
+                + "\" height=\"" + h + "\" font-family=\"IBM Plex Sans, Arial, sans-serif\">\n<rect width=\"100%\" height=\"100%\" fill=\"#fff\"/>\n");
         sb.append("<text x=\"10\" y=\"22\" font-size=\"14\" font-weight=\"bold\">").append(title.replace("&", "&amp;").replace("<", "&lt;")).append("</text>\n");
         for (int r = 0; r < signals.size(); r++) {
             Signal s = signals.get(r);

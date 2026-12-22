@@ -31,6 +31,7 @@
         <javafx.version>21.0.5</javafx.version>
         <atlantafx.version>2.0.1</atlantafx.version>
         <richtextfx.version>0.11.2</richtextfx.version>
+        <ikonli.version>12.3.1</ikonli.version>
         <jackson.version>2.17.2</jackson.version>
         <pdfbox.version>3.0.3</pdfbox.version>
         <commonmark.version>0.22.0</commonmark.version>
@@ -71,6 +72,8 @@
             <dependency><groupId>org.openjfx</groupId><artifactId>javafx-web</artifactId><version>${javafx.version}</version><classifier>${javafx.platform}</classifier></dependency>
             <dependency><groupId>io.github.mkpaz</groupId><artifactId>atlantafx-base</artifactId><version>${atlantafx.version}</version></dependency>
             <dependency><groupId>org.fxmisc.richtext</groupId><artifactId>richtextfx</artifactId><version>${richtextfx.version}</version></dependency>
+            <dependency><groupId>org.kordamp.ikonli</groupId><artifactId>ikonli-javafx</artifactId><version>${ikonli.version}</version></dependency>
+            <dependency><groupId>org.kordamp.ikonli</groupId><artifactId>ikonli-feather-pack</artifactId><version>${ikonli.version}</version></dependency>
             <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>${junit.version}</version><scope>test</scope></dependency>
         </dependencies>
     </dependencyManagement>

@@ -421,12 +421,20 @@ final class PropertiesPanel extends ScrollPane {
         return v;
     }
 
-    private static Node swatch(String color, String text) {
-        Rectangle r = new Rectangle(22, 4, javafx.scene.paint.Color.web(color));
+    private static Node swatch(String token, String text) {
+        javafx.scene.shape.Line r = new javafx.scene.shape.Line(0, 0, 24, 0);
+        r.setStroke(javafx.scene.paint.Color.web(com.embedlab.app.ui.Theme.c(token)));
+        com.embedlab.circuit.sim.NetState.Kind k = switch (token) {
+            case "wire-high" -> com.embedlab.circuit.sim.NetState.Kind.HIGH;
+            case "wire-low" -> com.embedlab.circuit.sim.NetState.Kind.LOW;
+            case "wire-hiz" -> com.embedlab.circuit.sim.NetState.Kind.HIGH_Z;
+            case "wire-conflict" -> com.embedlab.circuit.sim.NetState.Kind.CONFLICT;
+            default -> com.embedlab.circuit.sim.NetState.Kind.ANALOG;
+        };
+        for (double d : SchematicRenderer.wireDash(k)) r.getStrokeDashArray().add(d);
+        r.setStrokeWidth(SchematicRenderer.wireWidth(k));
         HBox h = new HBox(8, r, new Label(text));
         h.setStyle("-fx-alignment: center-left;");
-        Region sp = new Region();
-        HBox.setHgrow(sp, Priority.ALWAYS);
         return h;
     }
 }

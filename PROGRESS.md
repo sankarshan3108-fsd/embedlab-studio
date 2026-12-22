@@ -1,9 +1,64 @@
 # EmbedLab Studio — build progress
 
-Resume rule: read this file and `git log` first; continue from "In progress / Next". Never redo finished work.
-Build: `mvn clean verify` (portable JDK 21 + Maven in `%USERPROFILE%\.embedlab-tools`, see README later).
+Resume rule: read this file and `git log` first; continue from "v2.0 — In progress / Next". Never redo finished work.
+Build: `mvn clean verify` (portable JDK 21 + Maven in `~/.embedlab-tools`, `source ~/.embedlab-tools/env.sh`).
 UI check: `mvn -q -Pui-check -pl embedlab-app -am package -DskipTests -Dui.script="...;shot:name.png;exit"` → `target/screenshots/`.
+Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References: `docs/reference/25CS211_Embedded_Systems_Lab_Manual.pdf`
+(source of truth, 30 pages, 15 experiments) and `docs/reference/Practicum_Manual_Reference.pdf` (OBCFC record layout, 6 pages).
 
+# v2.0 — refocus on 25CS211, OBCFC record export, new UI/UX
+
+## Phase plan (order fixed by the spec)
+| # | Phase | Status |
+|---|---|---|
+| 1 | Design system (Paper/Graphite theme tokens, IBM Plex, Feather icons) + new shell (icon rail, status bar, toasts, command palette) | done |
+| 2 | Removals (8051, RV32I, VMCU board, Compare Runs, CPU/Pipeline, old course/explorer/banks/parts/calculators/RTOS/examples) + `.embl` migration | in progress |
+| 3 | ESP32 DevKit + Arduino Uno boards, C/C++ subset extensions, Static/Dynamic programs + Compare view | |
+| 4 | Components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration, pulse gen…) + Reset/Power cycle + NVS | |
+| 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | |
+| 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | |
+| 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | |
+| 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | |
+| 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | |
+| 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | |
+| 11 | Real-tool export (Wokwi sketch.ino + diagram.json, .s, .vhd + VCD, model_data.h) | |
+| 12 | Accuracy tests for all 30 programs, screenshot review in both themes, release 2.0.0 (tag, CI installers, local .msi) | |
+
+## v2.0 decisions (made without asking)
+- Reference files: renamed to the names the spec expects. Only a PDF of the practicum reference exists (no .docx);
+  `Practicum_Manual_Reference.pdf` is used as the exact layout source (A4, double page border, Times-like serif,
+  header/footer texts, light-blue table headers, Roman-numeral sections, dotted lines for empty student sections).
+- Removing code = `git rm` of tracked files only (recoverable from git history, as the spec says). Untracked files are
+  never deleted. The two stray copies of the prompt in `embedlab-assess/` and `embedlab-core/` are left untouched and
+  not committed.
+- Theme: AtlantaFX stays as the control skin, but every AtlantaFX colour token is remapped in ONE theme file
+  (`theme.css`) to the Paper (light) / Graphite (dark) palettes; `app.css` only uses `-el-*` tokens.
+- Icons: Ikonli has no Tabler or Lucide pack; the **Feather** pack (Lucide is the Feather fork, same 24 px grid and
+  2 px stroke) is used everywhere (`ikonli-feather-pack` 12.3.1).
+- Fonts: IBM Plex Sans (Regular/Medium/SemiBold/Italic) + IBM Plex Mono (Regular/Medium/SemiBold) for the UI (OFL);
+  Tinos (Regular/Bold/Italic/BoldItalic, OFL, metric-compatible with Times New Roman) for the record PDF.
+- Reference PDFs and the prompt file are git-ignored (university documents are not redistributed in the public repo).
+- Focus rings use `:focus-visible` (keyboard only), so mouse users do not see rings on clicked buttons.
+- Status bar "problems" counts ERROR console messages since the last reset (simulation time back to 0).
+- Capacitor stays in the palette as a general circuit basic (decoupling/RC is part of "build any IoT circuit"),
+  although the spec's keep-list does not name it.
+
+## v2.0 — In progress / Next
+- Phase 1 done: `theme.css` (all -el-* tokens, AtlantaFX remap; Theme.java parses it for canvas colours),
+  `app.css` uses tokens only; `Icons` (Feather), `Toasts`, `StatusBar`, `Version`; MainWindow = menu bar + top bar
+  (run/pause/step/reset/power-cycle, speed, time, Ctrl+K, SIMULATED badge) + icon rail + content/dock split + status bar;
+  dock bottom/right + divider saved in `AppSettings.panelLayout`; dock hidden on non-practical pages; 150 ms ease-out
+  dock animation honouring "reduce motion"; `LabManual`/`Experiment` content model + `content/labmanual/index.json`
+  (15 experiments); LabManualView (tree + guide page stub); Home rewritten; 5-step tour; ProgressStore per-experiment
+  steps (6 steps); engineering-paper grid; wire tokens + dash styles (SymbolPainter.dash); ThemeContrastTest (AA).
+- Next: Phase 2 removals.
+
+## v2.0 known issues
+- (none yet)
+
+---
+
+# v1.x history (kept for reference; superseded by v2.0)
 ## Done
 - **Phase 1 — Skeleton** (commit `636e36c`): Maven modules, JavaFX shell (sidebar/top bar/dock), themes, settings,
   content loader + topic pages (WebView), `.embl` format with New/Open/Save/Save As/Recent/Duplicate, autosave + recovery.

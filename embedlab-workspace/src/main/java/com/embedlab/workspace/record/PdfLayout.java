@@ -32,9 +32,9 @@ final class PdfLayout implements AutoCloseable {
     private int figure, table;
 
     PdfLayout() throws IOException {
-        regular = load("SourceSans3-Regular.ttf", Standard14Fonts.FontName.HELVETICA);
-        bold = load("SourceSans3-Bold.ttf", Standard14Fonts.FontName.HELVETICA_BOLD);
-        mono = load("JetBrainsMono-Regular.ttf", Standard14Fonts.FontName.COURIER);
+        regular = load("IBMPlexSans-Regular.ttf", Standard14Fonts.FontName.HELVETICA);
+        bold = load("IBMPlexSans-SemiBold.ttf", Standard14Fonts.FontName.HELVETICA_BOLD);
+        mono = load("IBMPlexMono-Regular.ttf", Standard14Fonts.FontName.COURIER);
         newPage();
     }
 

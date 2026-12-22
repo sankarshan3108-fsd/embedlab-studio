@@ -15,6 +15,30 @@ practicals; the course content offers "Try it in Workspace" starting points.
 
 ---
 
+## Version 2.0 — in development (25CS211 edition)
+
+EmbedLab Studio 2.0 is being rebuilt around the **25CS211 Embedded Systems lab manual** (Modules I–V, experiments 1–15):
+real-board models (ESP32 DevKit, Arduino Uno, LPC2148/ARM7TDMI-S, FPGA board), Lab Manual guides, an OBCFC practicum
+record export and a new engineering-tool interface with light (**Paper**) and dark (**Graphite**) themes. Work happens in
+twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0 release below stays available until
+2.0.0 is released.
+
+| Phase | Content | Status |
+|---|---|---|
+| 1 | Design system (Paper/Graphite tokens in one theme file, IBM Plex Sans/Mono, Feather line icons) and the new shell: icon rail (Home, Lab Manual, Workspace, Course, Progress, Settings), status bar, toasts, resizable instrument dock (bottom or right, saved per user), 5-step tour, theme follows the OS | **done** |
+| 2 | Remove 8051, RV32I, generic VMCU, Compare Runs, old course content; migrate old `.embl` files | next |
+| 3–8 | ESP32/Uno boards + Static/Dynamic programs, new components + power cycle/NVS, Wi-Fi/MQTT, ARM7 + LPC2148, VHDL + FPGA, TinyML tools | planned |
+| 9–12 | Lab Manual guides + Check my circuit, OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
+
+**Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the
+canvas code reads the same file, so the schematic, instruments and controls always match). One accent colour — signal
+amber — plus semantic ok/warn/error/info colours. Wires are colour-blind safe: HIGH is a heavier solid line, LOW is
+dashed, Hi-Z dotted, conflicts dash-dot. `ThemeContrastTest` checks WCAG AA contrast for both themes on every build.
+Settings → Appearance: Follow the system / Paper / Graphite, compact or comfortable density, UI scale 100–200 %,
+reduce motion. Focus rings appear for keyboard navigation (Ctrl/⌘+1…9 jump between views).
+
+---
+
 ## Download & install
 
 **Get the latest version from the [Releases page](https://github.com/sankarshan3108-fsd/embedlab-studio/releases/latest)**

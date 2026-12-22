@@ -78,7 +78,7 @@ public final class GraphExport {
         java.util.function.DoubleUnaryOperator Y = y -> top + h - h * (y - fy0) / (fy1 - fy0);
         StringBuilder sb = new StringBuilder();
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"").append(width)
-                .append("\" height=\"").append(height).append("\" font-family=\"Source Sans 3, Arial, sans-serif\">\n");
+                .append("\" height=\"").append(height).append("\" font-family=\"IBM Plex Sans, Arial, sans-serif\">\n");
         sb.append("<rect width=\"100%\" height=\"100%\" fill=\"#FFFFFF\"/>\n");
         sb.append("<text x=\"").append(width / 2).append("\" y=\"24\" text-anchor=\"middle\" font-size=\"16\" font-weight=\"bold\">")
                 .append(esc(g.title)).append("</text>\n");

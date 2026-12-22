@@ -41,9 +41,27 @@ public final class ProgressStore {
         public Activity(long time, String text) { this.time = time; this.text = text; }
     }
 
+    /** The six steps tracked for every lab-manual experiment. */
+    public enum Step {
+        GUIDE_VIEWED("Guide viewed"), PRACTICAL_BUILT("Practical built"), CIRCUIT_CHECKED("Circuit checked"),
+        STATIC_RUN("Static run"), DYNAMIC_RUN("Dynamic run"), RECORD_EXPORTED("Record exported");
+        public final String label;
+        Step(String l) { label = l; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ExperimentProgress {
+        /** Step → time it was first reached (ms). */
+        public Map<Step, Long> steps = new LinkedHashMap<>();
+        public boolean has(Step s) { return steps.containsKey(s); }
+        public int doneCount() { return steps.size(); }
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Data {
         public Map<String, TopicProgress> topics = new LinkedHashMap<>();
+        /** Lab-manual experiment id ("exp01") → steps reached. */
+        public Map<String, ExperimentProgress> experiments = new LinkedHashMap<>();
         /** Module/mock exam results: key → best percent. */
         public Map<String, Integer> tests = new LinkedHashMap<>();
         /** Viva self-ratings: question hash → rating 1..3. */
@@ -116,6 +134,19 @@ public final class ProgressStore {
     public synchronized void vivaRating(String key, int rating) {
         data.viva.put(key, rating);
         save();
+    }
+
+    /** Progress of a lab-manual experiment, or null if nothing was done yet. */
+    public synchronized ExperimentProgress experiment(String id) { return data.experiments.get(id); }
+
+    /** Mark a step of an experiment as reached (first time only); returns true if it was new. */
+    public synchronized boolean experimentStep(String id, Step step, String title) {
+        ExperimentProgress p = data.experiments.computeIfAbsent(id, k -> new ExperimentProgress());
+        if (p.steps.containsKey(step)) return false;
+        p.steps.put(step, System.currentTimeMillis());
+        activity(title + ": " + step.label.toLowerCase(java.util.Locale.ROOT));
+        save();
+        return true;
     }
 
     public synchronized Map<String, Integer> tests() { return Map.copyOf(data.tests); }

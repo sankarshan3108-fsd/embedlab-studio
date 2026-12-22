@@ -54,7 +54,7 @@ public final class ExamPane extends BorderPane {
         title.setStyle("-fx-font-size: 1.3em; -fx-font-weight: bold;");
         Label info = new Label(exam.questions.size() + " questions · " + exam.totalMarks() + " marks (MCQ 1, numerical 2) · " + exam.minutes + " minutes");
         info.getStyleClass().add("page-subtitle");
-        timer.setStyle("-fx-font-family: 'JetBrains Mono', monospace; -fx-font-size: 1.2em; -fx-font-weight: bold;");
+        timer.setStyle("-fx-font-family: 'IBM Plex Mono', monospace; -fx-font-size: 1.2em; -fx-font-weight: bold;");
         submit.setDefaultButton(false);
         submit.setOnAction(e -> {
             long blank = answers.stream().filter(a -> a == null || a.isBlank()).count();
@@ -183,7 +183,7 @@ public final class ExamPane extends BorderPane {
         VBox mod = new VBox(3);
         for (Exam.ModuleScore s : r.byModule().values())
             mod.getChildren().add(new Label(String.format("%-48s %2d / %2d  (%d %%)", moduleName.apply(s.moduleId()), s.marks(), s.total(), s.percent())));
-        mod.setStyle("-fx-font-family: 'JetBrains Mono', monospace;");
+        mod.setStyle("-fx-font-family: 'IBM Plex Mono', monospace;");
         Label weak = new Label(r.weakModules().isEmpty() ? "No weak modules — well done."
                 : "Revise: " + String.join(", ", r.weakModules().stream().map(moduleName).toList()));
         weak.setWrapText(true);

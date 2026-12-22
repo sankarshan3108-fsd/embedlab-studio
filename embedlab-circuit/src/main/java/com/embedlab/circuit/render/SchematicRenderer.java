@@ -31,7 +31,36 @@ public final class SchematicRenderer {
         double pinVoltage(String componentId, String pin);
     }
 
-    public static final String HIGH = "#DC2626", LOW = "#2563EB", ANALOG = "#D97706", HIGHZ = "#9CA3AF", CONFLICT = "#9333EA";
+    /** Theme tokens for wire states (the painter resolves them for Paper or Graphite). */
+    public static final String HIGH = SymbolPainter.WIRE_HIGH, LOW = SymbolPainter.WIRE_LOW, ANALOG = SymbolPainter.WIRE_ANALOG,
+            HIGHZ = SymbolPainter.WIRE_HIZ, CONFLICT = SymbolPainter.WIRE_CONFLICT;
+
+    /**
+     * Line style paired with each wire colour so states stay distinguishable without colour (colour-blind safe):
+     * HIGH solid and heavier, LOW dashed, analog solid, Hi-Z dotted, conflict dash-dot and heaviest.
+     */
+    public static double[] wireDash(NetState st) { return st == null ? new double[0] : wireDash(st.kind()); }
+
+    public static double[] wireDash(NetState.Kind k) {
+        return switch (k) {
+            case LOW -> new double[]{7, 4};
+            case HIGH_Z -> new double[]{1.5, 4};
+            case CONFLICT -> new double[]{9, 3, 2, 3};
+            default -> new double[0];
+        };
+    }
+
+    public static double wireWidth(NetState st) { return st == null ? 1.6 : wireWidth(st.kind()); }
+
+    public static double wireWidth(NetState.Kind k) {
+        return switch (k) {
+            case HIGH -> 2.6;
+            case LOW -> 2.2;
+            case CONFLICT -> 3.0;
+            case HIGH_Z -> 1.6;
+            default -> 2.0;
+        };
+    }
 
     public static String wireColor(NetState st) {
         if (st == null) return SymbolPainter.FG;
@@ -53,10 +82,12 @@ public final class SchematicRenderer {
             NetState st = live != null && nl != null ? live.netState(nl.netOfWire(w.id)) : null;
             boolean sel = selected != null && selected.contains(w.id);
             p.stroke(sel ? selectColor : wireColor(st));
-            p.lineWidth(sel ? 3 : (st != null ? 2.2 : 1.6));
+            p.lineWidth(sel ? 3 : wireWidth(st));
+            p.dash(sel ? new double[0] : wireDash(st));
             double[] xs = new double[w.points.size()], ys = new double[w.points.size()];
             for (int i = 0; i < xs.length; i++) { xs[i] = w.points.get(i).x; ys[i] = w.points.get(i).y; }
             p.polyline(xs, ys);
+            p.dash();
         }
         // junction dots
         if (nl != null) {

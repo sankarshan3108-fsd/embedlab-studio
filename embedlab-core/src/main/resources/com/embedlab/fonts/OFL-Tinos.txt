@@ -1,8 +1,10 @@
-Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+Tinos — Copyright 2010-2013 Google Corporation (Liberation-compatible metrics, by Steve Matteson).
+Distributed by Google Fonts under the SIL Open Font License, Version 1.1 (metadata: license "OFL").
+The full licence text follows.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
-This license is copied below, and is also available with a FAQ at:
-https://openfontlicense.org
+
+This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------
