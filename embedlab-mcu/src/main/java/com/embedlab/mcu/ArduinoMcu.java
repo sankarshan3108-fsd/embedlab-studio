@@ -82,6 +82,12 @@ public final class ArduinoMcu extends AbstractMcu {
     }
 
     public BoardProfile profile() { return profile; }
+
+    private Nvs nvs = new Nvs();
+
+    /** The board's non-volatile storage (kept by the board model across resets and power cycles). */
+    public Nvs nvs() { return nvs; }
+    public void setNvs(Nvs n) { nvs = n == null ? new Nvs() : n; }
     @Override public int irqEntryCycles() { return profile.irqEntryCycles; }
     @Override public int irqExitCycles() { return profile.irqExitCycles; }
 
@@ -684,8 +690,9 @@ public final class ArduinoMcu extends AbstractMcu {
 
     // ================================================================== timing helpers
 
-    public long micros() { return cycles * 1_000_000L / clockHz; }
-    public long millis() { return cycles * 1_000L / clockHz; }
+    /** Time since this board last came out of reset (Reset and Power cycle restart it from 0, as on real hardware). */
+    public long micros() { return (cycles - bootCycle) * 1_000_000L / clockHz; }
+    public long millis() { return (cycles - bootCycle) * 1_000L / clockHz; }
 
     @Override protected String mapDescription() {
         return String.format("%s SRAM 0x%08X–0x%08X", profile.displayName, map.sramBase(), map.sramEnd() - 1);

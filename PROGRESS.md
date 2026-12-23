@@ -14,8 +14,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | 1 | Design system (Paper/Graphite theme tokens, IBM Plex, Feather icons) + new shell (icon rail, status bar, toasts, command palette) | done |
 | 2 | Removals (8051, RV32I, VMCU board, Compare Runs, CPU/Pipeline, old course/explorer/banks/parts/calculators/RTOS/examples) + `.embl` migration | done |
 | 3 | ESP32 DevKit + Arduino Uno boards, C/C++ subset extensions, Static/Dynamic programs + Compare view | done |
-| 4 | Components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration, pulse gen…) + Reset/Power cycle + NVS | next |
-| 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | |
+| 4 | Components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration, pulse gen…) + Reset/Power cycle + NVS | done |
+| 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | next |
 | 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | |
 | 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | |
 | 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | |
@@ -96,6 +96,29 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   loader set it up), Uno prints nothing; Wire.onRequest is not simulated (not used by the manual).
 - Deferred to Phase 4: ERC rules (input-only pin used as output, missing I2C pull-ups, Uno + ESP32 bus level shifter),
   Preferences/NVS, Reset/Power cycle. Phase 9: progress steps Static run / Dynamic run.
+
+### Phase 4 — done
+- circuit: `parts/LabParts` (SOIL_MOISTURE, TMP36, MOSFET_N, NPN, DC_PUMP, SWITCH_ARRAY4, LED_BANK4, BATTERY, VIBRATION,
+  PULSE_GEN, BMP280, SHT31); 1N4007 = default of the existing DIODE; categories "Actuators", "Outputs" (buzzer).
+  `erc/LabRules`: I2C line (sensor SDA/SCL or ≥ 2 board I2C pins) without a resistor to a supply net; ESP32 GPIO and
+  Uno pin on one net (I2C variant mentions the Uno's 5 V Wire pull-ups + level shifter); GPIO34/35/36/39 net reaching
+  an LED anode / MOSFET gate / NPN base / buzzer / relay (directly or via one resistor); DC_MOTOR/DC_PUMP whose − pin
+  is on a MOSFET drain / NPN collector without a diode K→+, A→−.
+- mcu: `Nvs` (namespaces → typed entries, write counters, version; plain fields so Gson stores it); ArduinoMcu.nvs();
+  millis()/micros() count from the boot cycle (reset restarts them).
+- clang: `hal/PreferencesLib` (ESP32 only), flash write ≈ 2 ms idle, unchanged values not rewritten; ESP32
+  `Wire.begin(sda, scl[, freq])` (non-default pins → warning, routed to 21/22).
+- workspace: `Practical.nvs` (per board id) + `Practical.experimentId` (filled in Phase 9); `sim/NvsStore` service;
+  ArduinoBoardModel.softReset(now) / powerCycle(now, offNs) (unpowered: supply pins 1 MΩ, GPIOs float, status
+  "Power off", wakes at power-on and restarts with RAM cleared, NVS kept).
+- app: top bar Run · Pause · Step · **Stop** | **Reset** · **Power cycle** (Reset/Power cycle enabled while simulating);
+  Simulation menu Stop (Ctrl+F5) / Reset Boards (EN) / Power Cycle; editing the circuit stops the simulation; NVS dock
+  tab (NvsPane: board chooser, table, Erase NVS, endurance note); NVS writes mark the practical dirty.
+- Tests: LabPartsTest (soil, TMP36, MOSFET, NPN, battery, pulse count, vibration, BMP280 compensation round trip,
+  ERC pull-up + flyback), LabSensorsTest (ESP32 reads BMP280 id 0x58 and SHT31 30.0 °C / 65.0 % over Wire, NACK 2 for
+  an absent address, no pull-ups → ERC + failed read, ESP32+Uno level-shifter warning, input-only pin warning,
+  MOSFET pump with back-EMF coast-down), NvsPowerCycleTest (Exp 3 dynamic: value saved with the button survives the
+  power cycle and the .embl file; RAM restarts on soft reset).
 
 ## v2.0 known issues
 - (none yet)

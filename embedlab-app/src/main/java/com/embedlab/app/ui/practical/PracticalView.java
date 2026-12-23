@@ -63,6 +63,7 @@ public final class PracticalView {
         session.revisionProperty().addListener((o, a, b) -> contents.forEach(PracticalTab::reload));
         window.dock().setContent(Dock.REGISTERS, new PinsPane(pctx));
         window.dock().setContent(Dock.MEMORY, new MemoryPane(pctx));
+        window.dock().setContent(Dock.NVS, new NvsPane(pctx));
         var hub = pctx.instruments();
         window.dock().setContent(Dock.SERIAL, new com.embedlab.app.ui.instruments.SerialMonitorPane(pctx, hub));
         window.dock().setContent(Dock.LOGIC, new com.embedlab.app.ui.instruments.LogicAnalyzerPane(pctx, hub));
@@ -127,6 +128,7 @@ public final class PracticalView {
         contents.forEach(PracticalTab::dispose);
         pctx.window().dock().resetContent(Dock.REGISTERS);
         pctx.window().dock().resetContent(Dock.MEMORY);
+        pctx.window().dock().resetContent(Dock.NVS);
         for (String d : List.of(Dock.SERIAL, Dock.LOGIC, Dock.SCOPE, Dock.PLOTS)) pctx.window().dock().resetContent(d);
     }
 }

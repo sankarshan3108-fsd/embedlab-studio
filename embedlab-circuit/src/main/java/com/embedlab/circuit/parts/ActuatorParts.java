@@ -39,7 +39,7 @@ public final class ActuatorParts {
 
     static final class DcMotor extends BaseDef {
         DcMotor() {
-            super("DC_MOTOR", "DC motor", "Motors & actuators", "M", "Brushed DC motor: speed ∝ average voltage, direction = polarity. Never drive it straight from a pin.");
+            super("DC_MOTOR", "DC motor", "Actuators", "M", "Brushed DC motor: speed ∝ average voltage, direction = polarity. Never drive it straight from a pin.");
             pin("+", -20, 40, PinDef.Kind.PASSIVE, "Terminal +");
             pin("-", 20, 40, PinDef.Kind.PASSIVE, "Terminal −");
             props.add(PropertyDef.number("rated", "Rated voltage", "6", "V", "Voltage at which it turns at its no-load speed."));
@@ -121,7 +121,7 @@ public final class ActuatorParts {
 
     static final class Relay extends BaseDef {
         Relay() {
-            super("RELAY", "Relay (5 V coil, SPDT)", "Motors & actuators", "K", "Electromechanical switch: coil current pulls COM from NC to NO after a few ms.");
+            super("RELAY", "Relay (5 V coil, SPDT)", "Actuators", "K", "Electromechanical switch: coil current pulls COM from NC to NO after a few ms.");
             pin("COIL+", -40, 40, PinDef.Kind.PASSIVE, "Coil +");
             pin("COIL-", -20, 40, PinDef.Kind.PASSIVE, "Coil −");
             pin("NC", 0, 40, PinDef.Kind.PASSIVE, "Normally closed");

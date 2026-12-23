@@ -286,9 +286,12 @@ public final class MainWindow {
         MenuItem run = item("Run", "F5", simControls::run);
         MenuItem pause = item("Pause", "F6", simControls::pause);
         MenuItem step = item("Step", "F10", simControls::step);
-        MenuItem reset = item("Reset", "Shortcut+F5", simControls::reset);
-        for (MenuItem mi : new MenuItem[]{run, pause, step, reset}) mi.disableProperty().bind(simControls.availableProperty().not());
-        sim.getItems().addAll(run, pause, step, reset);
+        MenuItem stopItem = item("Stop", "Shortcut+F5", simControls::stop);
+        MenuItem reset = item("Reset Boards (EN)", "Shortcut+Shift+R", simControls::reset);
+        MenuItem power = item("Power Cycle", null, simControls::powerCycle);
+        for (MenuItem mi : new MenuItem[]{run, pause, step, stopItem}) mi.disableProperty().bind(simControls.availableProperty().not());
+        for (MenuItem mi : new MenuItem[]{reset, power}) mi.disableProperty().bind(simControls.powerCycleSupportedProperty().not());
+        sim.getItems().addAll(run, pause, step, stopItem, new SeparatorMenuItem(), reset, power);
 
         Menu tools = new Menu("Tools");
         tools.getItems().addAll(
@@ -350,14 +353,16 @@ public final class MainWindow {
         run.getStyleClass().add("run");
         Button pause = toolButton(Icons.PAUSE, "Pause", "Pause (F6)", simControls::pause);
         Button step = toolButton(Icons.STEP, "Step", "Single-step the boards (F10)", simControls::step);
-        Button reset = toolButton(Icons.RESET, "Reset", "Soft reset: restart every program and set time to zero", simControls::reset);
+        Button stop = toolButton(org.kordamp.ikonli.feather.Feather.SQUARE, "Stop", "Stop the simulation: time back to 0, edit mode (Ctrl+F5)", simControls::stop);
+        Button reset = toolButton(Icons.RESET, "Reset", "Reset (EN button): every board restarts its program; RAM cleared, NVS kept", simControls::reset);
         Button power = toolButton(Icons.POWER, "Power cycle",
                 "Power cycle: cut power (RAM is lost, non-volatile memory keeps its contents) and power up again", simControls::powerCycle);
         power.getStyleClass().add("danger");
         run.disableProperty().bind(simControls.availableProperty().not().or(simControls.runningProperty()));
         pause.disableProperty().bind(simControls.runningProperty().not());
         step.disableProperty().bind(simControls.availableProperty().not().or(simControls.runningProperty()));
-        reset.disableProperty().bind(simControls.availableProperty().not());
+        stop.disableProperty().bind(simControls.availableProperty().not());
+        reset.disableProperty().bind(simControls.availableProperty().not().or(simControls.powerCycleSupportedProperty().not()));
         power.disableProperty().bind(simControls.availableProperty().not().or(simControls.powerCycleSupportedProperty().not()));
 
         ComboBox<String> speed = new ComboBox<>();
@@ -386,7 +391,7 @@ public final class MainWindow {
         palette.setTooltip(new Tooltip("Command palette: jump to any experiment, topic, practical, component or command"));
         palette.setOnAction(e -> new CommandPalette(ctx, this).show());
         palette.setFocusTraversable(false);
-        HBox bar = new HBox(name, sep(), run, pause, step, sep(), reset, power, sep(), speed, time, spacer, palette, badge);
+        HBox bar = new HBox(name, sep(), run, pause, step, stop, sep(), reset, power, sep(), speed, time, spacer, palette, badge);
         bar.getStyleClass().add("top-bar");
         return bar;
     }
@@ -553,7 +558,7 @@ public final class MainWindow {
                 k + "+Z / " + k + (Platform.isMac() ? "+Shift+Z" : "+Y") + "   Undo / Redo",
                 k + "+K   Command palette", k + "+J   Toggle instrument dock", k + "+Shift+L   Light/dark theme",
                 k + "+Shift+=  /  " + k + "+Shift+-   Zoom UI", k + "+Shift+C   Calculator toolbox",
-                "F1   How do I…", "F5 / F6 / F10   Run / Pause / Step", k + "+F5   Reset simulation",
+                "F1   How do I…", "F5 / F6 / F10   Run / Pause / Step", k + "+F5   Stop simulation   ·   " + k + "+Shift+R   Reset boards",
                 k + "+1 … " + k + "+9   Home, Lab Manual, Workspace, Course, Progress, Workbench, Code, Instruments, Record",
                 "Tab / Shift+Tab   Move between controls   ·   Space / Enter   Press the focused button",
                 "", "Workbench:", "R   Rotate selected   ·   F   Flip   ·   W   Wire tool   ·   Esc   Select tool",

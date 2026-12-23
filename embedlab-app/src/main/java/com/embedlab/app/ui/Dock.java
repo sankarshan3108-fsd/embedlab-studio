@@ -31,6 +31,7 @@ public final class Dock {
     public static final String PLOTS = "Plots";
     public static final String REGISTERS = "Pins / Registers";
     public static final String MEMORY = "Memory";
+    public static final String NVS = "NVS";
 
     private final TabPane tabs = new TabPane();
     private final Map<String, Tab> byName = new LinkedHashMap<>();
@@ -67,7 +68,7 @@ public final class Dock {
         BorderPane consolePane = new BorderPane(console);
         consolePane.setTop(new HBox(6, sp, clear));
         add(CONSOLE, consolePane);
-        for (String n : new String[]{SERIAL, LOGIC, SCOPE, PLOTS, REGISTERS, MEMORY}) {
+        for (String n : new String[]{SERIAL, LOGIC, SCOPE, PLOTS, REGISTERS, MEMORY, NVS}) {
             Label l = new Label();
             l.getStyleClass().add("muted");
             l.setWrapText(true);
@@ -101,6 +102,7 @@ public final class Dock {
                     + "Serial.printf — the text appears in this monitor."
                     : c.simulating() ? "Waiting for serial output from " + String.join(", ", c.serialDevices()) + "…"
                     : "Press Run (F5) to see serial output from " + String.join(", ", c.serialDevices()) + ".";
+            case NVS -> "NVS (Preferences) appears here for an ESP32 DevKit in this practical.";
             case REGISTERS, MEMORY -> c.programmableBoards().isEmpty()
                     ? "No programmable board (ESP32 DevKit, Arduino Uno, LPC2148) is in this circuit.\n"
                     + "The " + tab.toLowerCase() + " view shows the board's internals while its program runs."

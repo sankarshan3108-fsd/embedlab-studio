@@ -31,6 +31,10 @@ public class Practical {
     public InstrumentSetup instruments = new InstrumentSetup();
     public List<GraphData> graphs = new ArrayList<>();
     public LabRecord record = new LabRecord();
+    /** Non-volatile storage (ESP32 NVS / Preferences) of each board, by component id: survives resets and is saved here. */
+    public Map<String, com.embedlab.mcu.Nvs> nvs = new LinkedHashMap<>();
+    /** The lab-manual experiment this practical was started from ("exp01" …), or empty. */
+    public String experimentId = "";
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SourceFile {

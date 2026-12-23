@@ -20,10 +20,12 @@ public final class SimControls {
         void run();
         void pause();
         void step();
-        /** Soft reset: every program restarts, RAM is re-initialised by the program, NVS kept. */
+        /** End the simulation: time back to 0, edit mode. */
+        void stop();
+        /** Soft reset: every program restarts, RAM is cleared, NVS kept. */
         void reset();
         /** Cut power and power up again: RAM lost, NVS kept. */
-        default void powerCycle() { reset(); }
+        void powerCycle();
         /** 0 means "max" (as fast as possible). */
         void setSpeed(double factor);
     }
@@ -62,6 +64,7 @@ public final class SimControls {
     public void pause() { if (handler != null) handler.pause(); }
     public void step() { if (handler != null) handler.step(); }
     public void reset() { if (handler != null) handler.reset(); }
+    public void stop() { if (handler != null) handler.stop(); }
     public void powerCycle() { if (handler != null) handler.powerCycle(); }
 
     public void setSpeed(double f) {

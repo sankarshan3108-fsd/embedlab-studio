@@ -169,6 +169,7 @@ public final class Erc {
                     "When the coil is switched off it produces a high-voltage spike that can destroy the transistor or pin. "
                             + "Add a diode (1N4148/1N4007) across the coil: cathode to COIL+, anode to COIL−."));
         }
+        out.addAll(LabRules.check(s, comps, defs, nl));
         return out;
     }
 

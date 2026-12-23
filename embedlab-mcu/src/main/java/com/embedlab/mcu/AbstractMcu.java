@@ -57,8 +57,11 @@ public abstract class AbstractMcu implements McuCore {
     @Override public boolean globalInterruptsEnabled() { return globalIrq; }
     @Override public boolean inInterrupt() { return !active.isEmpty(); }
 
+    /** Cycle at which this MCU came out of reset (millis()/micros() count from here). */
+    protected long bootCycle;
+
     /** After a reset the new MCU continues at the same point in time (its peripherals start from scratch). */
-    public void continueAt(long cycle) { if (cycles == 0) cycles = cycle; }
+    public void continueAt(long cycle) { if (cycles == 0) { cycles = cycle; bootCycle = cycle; } }
 
     protected void warn(String msg) { if (!warnings.contains(msg)) warnings.add(msg); }
 

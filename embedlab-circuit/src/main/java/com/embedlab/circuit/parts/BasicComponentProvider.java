@@ -18,6 +18,7 @@ public final class BasicComponentProvider implements ComponentProvider {
         list.addAll(DisplayParts.all());
         list.addAll(ActuatorParts.all());
         list.addAll(InstrumentParts.all());
+        list.addAll(LabParts.all());
         return list;
     }
 }

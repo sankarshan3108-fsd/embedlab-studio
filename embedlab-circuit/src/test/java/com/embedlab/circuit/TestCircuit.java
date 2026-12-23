@@ -36,6 +36,18 @@ public final class TestCircuit {
         return this;
     }
 
+    private int labels;
+
+    /** Connect pins ("R1.1", "U1.GPIO21" …) into one net with net labels placed on the pins (no wire routing). */
+    public TestCircuit net(String name, String... refs) {
+        for (String r : refs) {
+            int d = r.indexOf('.');
+            Pt at = pin(r.substring(0, d), r.substring(d + 1));
+            s.labels.add(new Schematic.NetLabel("NL" + (++labels), name, at.x, at.y));
+        }
+        return this;
+    }
+
     public TestCircuit rawWire(Pt... pts) {
         s.wires.add(new Schematic.Wire("W" + (++wires), List.of(pts)));
         return this;

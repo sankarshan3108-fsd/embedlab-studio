@@ -26,6 +26,7 @@ public final class SimEnvironment implements ModelContext.Services {
         if (p != null) for (Practical.SourceFile f : p.sources) sources.put(f.name, f.text);
         services.put(SerialHub.class, serial);
         services.put(EventLog.class, log);
+        services.put(NvsStore.class, new NvsStore(p != null ? p.nvs : new java.util.LinkedHashMap<>()));
     }
 
     public SimEnvironment() { this(null); }

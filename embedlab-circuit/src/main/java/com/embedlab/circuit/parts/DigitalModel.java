@@ -62,6 +62,7 @@ public abstract class DigitalModel implements ComponentModel {
     protected boolean rose(String pin) { return in(pin) && !prev.getOrDefault(pin, false); }
     protected boolean fell(String pin) { return !in(pin) && prev.getOrDefault(pin, false); }
     protected boolean powered() { return vcc > 1.8; }
+    long nowNs() { return now; }
 
     /** Inputs changed (edges available through rose/fell). */
     protected abstract void inputsChanged(long t);

@@ -61,7 +61,10 @@ public final class ArduinoHal {
         CommonLib.install(b, ArduinoHal::print);
         serial(b);
         wire(b);
-        if (profile.isEsp32()) timers(b);
+        if (profile.isEsp32()) {
+            timers(b);
+            PreferencesLib.install(b);
+        }
         Extensions.install(b, profile);
         b.unsupported("tone", "tone() is not part of the 25CS211 experiments in EmbedLab; drive the buzzer with digitalWrite() or analogWrite().");
         b.unsupported("pulseIn", "pulseIn() is not available in EmbedLab 2.0; measure pulses with attachInterrupt() and micros().");
@@ -316,10 +319,17 @@ public final class ArduinoHal {
         String obj = "Wire";
         b.addObject(obj);
         b.method(obj, "begin", BOOL, List.of(), true, 20,
-                "Wire.begin(): I2C master on the board's SDA/SCL pins (ESP32 21/22, Uno A4/A5). Wire.begin(address): I2C slave. "
+                "Wire.begin(): I2C master on the board's SDA/SCL pins (ESP32 21/22, Uno A4/A5); ESP32 also Wire.begin(21, 22). Wire.begin(address): I2C slave. "
                         + "External pull-ups (4.7 kΩ) are needed on SDA and SCL.", (rt, a) -> {
-                    if (a.length >= 1) mcu(rt).wireBeginSlave((int) a[0].i);
-                    else mcu(rt).wireBeginMaster();
+                    ArduinoMcu m = mcu(rt);
+                    if (a.length >= 2 && m.profile().isEsp32()) {           // ESP32: Wire.begin(sda, scl[, frequency])
+                        if (a[0].i != m.profile().sda || a[1].i != m.profile().scl)
+                            rt.warn("Wire.begin(" + a[0].i + ", " + a[1].i + "): EmbedLab routes I2C to the default pins GPIO" + m.profile().sda
+                                    + " (SDA) / GPIO" + m.profile().scl + " (SCL); wire the sensor there.");
+                        m.wireBeginMaster();
+                        if (a.length >= 3 && a[2].i > 0) m.wireSetClock(a[2].i);
+                    } else if (a.length >= 1) m.wireBeginSlave((int) a[0].i);
+                    else m.wireBeginMaster();
                     return Val.ofInt(BOOL, 1);
                 });
         b.method(obj, "setClock", VOID, List.of(ULONG), false, 6, "100000 (standard) or 400000 Hz (fast mode).",

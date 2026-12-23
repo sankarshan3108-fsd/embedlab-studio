@@ -170,13 +170,35 @@ public final class SimulationController implements SimControls.Handler {
         pc.window().simControls().runningProperty().set(true);
     }
 
+    /** Soft reset (EN button) of every board: programs restart, RAM is cleared, NVS keeps its contents. */
     @Override public void reset() {
+        if (runner == null) return;
+        runner.post(e -> {
+            for (var s : e.slots()) if (s.model() instanceof com.embedlab.workspace.boards.ArduinoBoardModel b) b.softReset(e.now());
+            e.markDirty();
+        });
+        pc.app().console(AppContext.ConsoleLevel.INFO, "Simulation", "Reset: every board restarts its program (RAM cleared, NVS kept).");
+    }
+
+    /** Power cycle: the boards are switched off for 0.5 s, then boot again (RAM lost, NVS kept). */
+    @Override public void powerCycle() {
+        if (runner == null) return;
+        runner.post(e -> {
+            for (var s : e.slots()) if (s.model() instanceof com.embedlab.workspace.boards.ArduinoBoardModel b) b.powerCycle(e.now(), 500 * SimTime.MS);
+            e.markDirty();
+        });
+        pc.app().console(AppContext.ConsoleLevel.INFO, "Simulation", "Power cycle: boards off for 0.5 s, then they boot again (RAM lost, NVS kept).");
+    }
+
+    /** Stop: end the simulation, time back to 0, edit mode. */
+    @Override public void stop() {
         if (runner != null) {
             runner.stop();
             runner = null;
             timer.stop();
-            pc.app().console(AppContext.ConsoleLevel.INFO, "Simulation", "Reset. Time back to 0; edit mode.");
+            pc.app().console(AppContext.ConsoleLevel.INFO, "Simulation", "Stopped. Time back to 0; edit mode.");
         }
+        pc.window().simControls().powerCycleSupportedProperty().set(false);
         pc.window().simControls().runningProperty().set(false);
         pc.window().simControls().simTimeProperty().set(0);
         activeListeners.forEach(l -> l.accept(false));
@@ -192,8 +214,8 @@ public final class SimulationController implements SimControls.Handler {
     /** The circuit structure changed: an existing simulation no longer matches it. */
     public void structureChanged() {
         if (runner != null) {
-            reset();
-            pc.app().console(AppContext.ConsoleLevel.INFO, "Simulation", "The circuit was edited, so the simulation was reset.");
+            stop();
+            pc.app().console(AppContext.ConsoleLevel.INFO, "Simulation", "The circuit was edited, so the simulation was stopped.");
         }
         refreshDock();
     }
@@ -214,9 +236,17 @@ public final class SimulationController implements SimControls.Handler {
         SimulationRunner r = runner;
         if (r == null) return;
         pc.window().simControls().simTimeProperty().set(r.simTime());
+        pc.window().simControls().powerCycleSupportedProperty().set(true);
+        var store = r.environment().service(com.embedlab.workspace.sim.NvsStore.class);
+        if (store != null && store.version() != lastNvsVersion) {
+            lastNvsVersion = store.version();
+            pc.session().markDirty();                     // NVS writes are part of the practical file
+        }
         if (r.state() != SimulationRunner.State.RUNNING) pc.window().simControls().runningProperty().set(false);
         frameListeners.forEach(Runnable::run);
     }
+
+    private long lastNvsVersion;
 
     void dispose() {
         if (runner != null) runner.stop();

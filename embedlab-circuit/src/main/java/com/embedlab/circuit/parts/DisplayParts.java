@@ -44,7 +44,7 @@ public final class DisplayParts {
 
     static final class Buzzer extends BaseDef {
         Buzzer() {
-            super("BUZZER", "Buzzer", "Displays", "BZ", "Active buzzer (beeps when powered) or passive buzzer (sounds at the frequency you toggle it).");
+            super("BUZZER", "Piezo buzzer", "Outputs", "BZ", "Active buzzer (beeps when powered) or passive buzzer (sounds at the frequency you toggle it).");
             pin("+", -20, 40, PinDef.Kind.PASSIVE, "Positive");
             pin("-", 20, 40, PinDef.Kind.PASSIVE, "Negative");
             props.add(PropertyDef.choice("kind", "Type", "active", List.of("active", "passive"),

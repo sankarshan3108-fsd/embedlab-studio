@@ -94,7 +94,7 @@ public final class WorkbenchTab implements PracticalTab, EditTarget {
             simActive.set(active);
             canvas.redraw();
             props.show(Set.copyOf(canvas.selection()));
-            status.setText(active ? "Simulating — click buttons and switches to operate them. Reset ⟲ to edit the circuit."
+            status.setText(active ? "Simulating — click buttons and switches to operate them. Stop ■ to edit the circuit."
                     : "Edit mode.");
         });
         ctx.sim().onErc(canvas::setErcMarkers);

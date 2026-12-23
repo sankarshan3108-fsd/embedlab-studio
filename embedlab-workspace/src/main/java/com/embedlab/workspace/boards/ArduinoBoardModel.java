@@ -54,7 +54,9 @@ public final class ArduinoBoardModel implements ProgrammableModel {
         this.programFile = pc.prop(dyn ? "programDynamic" : "program", "");
         this.log = ctx == null ? new EventLog() : ctx.eventLog();
         this.pins = profile.pins();
+        this.nvsStore = ctx == null ? null : ctx.service(com.embedlab.workspace.sim.NvsStore.class);
         this.mcu = new ArduinoMcu(profile, pc.id, log);
+        attachNvs();
         build();
     }
 
@@ -83,6 +85,51 @@ public final class ArduinoBoardModel implements ProgrammableModel {
             buildError = "Build failed";
             for (Diagnostic d : e.diagnostics()) report(d.file(), d.line(), d.severity() == Diagnostic.Severity.ERROR, id + ": " + d.message(), d.hint());
         }
+    }
+
+    private final com.embedlab.workspace.sim.NvsStore nvsStore;
+    private boolean powered = true;
+    private long powerOnAt = Long.MAX_VALUE;
+    private int resets;
+
+    private void attachNvs() { if (nvsStore != null) mcu.setNvs(nvsStore.of(id)); }
+
+    public com.embedlab.mcu.Nvs nvs() { return mcu.nvs(); }
+    public boolean powered() { return powered; }
+    public int resets() { return resets; }
+
+    /** Fresh MCU at the current time: registers and RAM are lost, NVS is kept; the program starts again from setup(). */
+    private void restart(long nowNs, String why) {
+        if (runner != null) runner.kill();
+        long c = mcu.nsToCycles(nowNs);
+        mcu = new ArduinoMcu(profile, id, log);
+        mcu.continueAt(c);
+        attachNvs();
+        pendingApply = false;
+        externalChange = false;
+        faultReported = false;
+        if (program != null) startRunner();
+        resets++;
+        log.add(nowNs, id, SimEvent.Kind.RESET, why);
+    }
+
+    /** Reset button (EN): the program restarts; NVS keeps its contents. */
+    public void softReset(long nowNs) {
+        powered = true;
+        powerOnAt = Long.MAX_VALUE;
+        restart(nowNs, "Reset (EN): program restarts, RAM cleared, NVS kept");
+    }
+
+    /** Power cycle: the board is off for {@code offNs} (outputs and its 3V3 pin drop), then boots with RAM cleared and NVS kept. */
+    public void powerCycle(long nowNs, long offNs) {
+        if (runner != null) runner.kill();
+        runner = null;
+        mcu = new ArduinoMcu(profile, id, log);
+        mcu.continueAt(mcu.nsToCycles(nowNs));
+        attachNvs();
+        powered = false;
+        powerOnAt = nowNs + offNs;
+        log.add(nowNs, id, SimEvent.Kind.RESET, "Power off");
     }
 
     private void startRunner() {
@@ -136,6 +183,7 @@ public final class ArduinoBoardModel implements ProgrammableModel {
 
     @Override public String statusText() {
         if (buildError != null) return buildError;
+        if (!powered) return "Power off";
         if (runner == null) return "";
         return switch (runner.state()) {
             case READY -> "Ready";
@@ -156,6 +204,11 @@ public final class ArduinoBoardModel implements ProgrammableModel {
 
     @Override public void stamp(Stamper s) {
         int gnd = s.node("GND");
+        if (!powered) {                                   // power cut: supply pins dead, every GPIO floating
+            s.thevenin(s.node("GND2"), gnd, 0, 0.01);
+            for (String p : profile.isEsp32() ? new String[]{"3V3", "VIN"} : new String[]{"3V3", "5V", "VIN", "IOREF"}) s.resistor(s.node(p), gnd, 1e6);
+            return;
+        }
         s.thevenin(s.node(profile.isEsp32() ? "GND2" : "GND2"), gnd, 0, 0.01);
         s.thevenin(s.node("3V3"), gnd, 3.3, 0.05);
         if (profile.isEsp32()) {
@@ -179,6 +232,7 @@ public final class ArduinoBoardModel implements ProgrammableModel {
     }
 
     @Override public void commit(SolutionView sol, long tNs) {
+        if (!powered) return;
         double g = sol.v("GND");
         mcu.setInputTime(mcu.nsToCycles(tNs));
         for (BoardProfile.Pin p : pins) {
@@ -191,6 +245,7 @@ public final class ArduinoBoardModel implements ProgrammableModel {
     @Override public boolean freeRunning() { return true; }
 
     @Override public long nextEvent(long now) {
+        if (!powered) return powerOnAt;
         if (externalChange) return now;
         if (pendingApply) return pendingTimeNs;
         if (runner == null || runner.state() == ProgramRunner.State.PAUSED || runner.state() == ProgramRunner.State.FAULTED
@@ -206,6 +261,13 @@ public final class ArduinoBoardModel implements ProgrammableModel {
     }
 
     @Override public boolean onTime(long now) {
+        if (!powered) {
+            if (now < powerOnAt) return false;
+            powered = true;
+            powerOnAt = Long.MAX_VALUE;
+            restart(now, "Power on: boot with RAM cleared, NVS kept");
+            return true;
+        }
         if (externalChange) { externalChange = false; return true; }
         if (pendingApply && now >= pendingTimeNs) {
             pendingApply = false;

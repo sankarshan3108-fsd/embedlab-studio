@@ -28,8 +28,9 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | 1 | Design system (Paper/Graphite tokens in one theme file, IBM Plex Sans/Mono, Feather line icons) and the new shell: icon rail (Home, Lab Manual, Workspace, Course, Progress, Settings), status bar, toasts, resizable instrument dock (bottom or right, saved per user), 5-step tour, theme follows the OS | **done** |
 | 2 | Removed: 8051 and RV32I simulators, generic VMCU board, Compare Runs, CPU/Pipeline pane, RTOS visualizer, example practicals, the 11-module course, CAN, parts no 25CS211 practical uses (basics kept). Old `.embl` files open with a clear notice; removed parts stay in the file as placeholders | **done** |
 | 3 | **ESP32 DevKit V1** (30 pins, 3.3 V, 12-bit ADC, LEDC PWM, input-only GPIO34–39, hardware timers core 3.x) and **Arduino Uno** (5 V, 10-bit ADC, I2C slave with Wire pull-ups to 5 V) replace the VMCU. The manual's sketches run unmodified (range-for, `const int` array sizes, `IRAM_ATTR`, `&callback`, `Serial.printf`/`parseInt` with the real 1 s timeout, `snprintf`, `round` half-away, C-exact `%f`, busy-wait fast-forward, inline-asm syntax). Every board holds a **Static** and a **Dynamic** program with a toggle in the Code tab and a **Compare** view | **done** |
-| 4 | New components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration sensor, pulse generator), I2C/level-shifter ERC, Reset/Power cycle and NVS | next |
-| 5–8 | New components + power cycle/NVS, Wi-Fi/MQTT, ARM7 + LPC2148, VHDL + FPGA, TinyML tools | planned |
+| 4 | Lab components: capacitive soil sensor, TMP36 (LM35 kept), IRLZ44N/2N7000 MOSFET, BC547/2N2222 NPN, 1N4007, DC pump with flow readout, 4-switch array, 4-LED bank, Li-ion battery, analog vibration sensor (click to shake), pulse generator, **BMP280** and **SHT31** on I2C (real registers, CRC, addresses). New ERC rules. **Stop**, **Reset (EN)** and **Power cycle** controls, and ESP32 **NVS / Preferences** with an NVS inspector | **done** |
+| 5 | Simulated Wi-Fi access point, MQTT broker and MQTT panel | next |
+| 6–8 | ARM7 + LPC2148, VHDL + FPGA, TinyML tools | planned |
 | 9–12 | Lab Manual guides + Check my circuit, OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the
@@ -38,6 +39,17 @@ amber — plus semantic ok/warn/error/info colours. Wires are colour-blind safe:
 dashed, Hi-Z dotted, conflicts dash-dot. `ThemeContrastTest` checks WCAG AA contrast for both themes on every build.
 Settings → Appearance: Follow the system / Paper / Graphite, compact or comfortable density, UI scale 100–200 %,
 reduce motion. Focus rings appear for keyboard navigation (Ctrl/⌘+1…9 jump between views).
+
+**Phase 4 details.** The top bar now has **Stop** (end the simulation, time back to 0), **Reset** (the EN button: every
+board restarts its program, RAM is cleared, `millis()` starts from 0) and **Power cycle** (the boards are off for 0.5 s —
+their 3V3 pin drops and every GPIO floats — then boot again). Values a program stores with the ESP32 `Preferences`
+library (`begin`, `putFloat`/`getFloat`, `putInt`, `putUInt`, `putLong`, `putBool`, `putString`/`getString`, `isKey`,
+`remove`, `clear`) live in the board's **NVS**: they survive Reset, Power cycle and Stop and are saved inside the
+`.embl` file. The **NVS** dock tab lists namespaces, keys, values and write counts with a flash-endurance note (an
+unchanged value is not rewritten, as in the real library). New ERC warnings: an I2C line without a pull-up resistor
+(the transfer is NACKed — and in the simulation it really is), an ESP32 pin and an Uno pin on one net ("use a level
+shifter"), GPIO34–39 used to drive an LED or transistor (input-only pins), and a pump or motor switched by a
+transistor without a flyback diode.
 
 ---
 
