@@ -33,6 +33,14 @@ public class Practical {
     public LabRecord record = new LabRecord();
     /** Non-volatile storage (ESP32 NVS / Preferences) of each board, by component id: survives resets and is saved here. */
     public Map<String, com.embedlab.mcu.Nvs> nvs = new LinkedHashMap<>();
+    /** Simulated Wi-Fi access point settings. */
+    public NetworkSettings network = new NetworkSettings();
+
+    public static final class NetworkSettings {
+        /** The access point rejects every password (to test what the program does when Wi-Fi fails). */
+        public boolean rejectPassword;
+    }
+
     /** The lab-manual experiment this practical was started from ("exp01" …), or empty. */
     public String experimentId = "";
 

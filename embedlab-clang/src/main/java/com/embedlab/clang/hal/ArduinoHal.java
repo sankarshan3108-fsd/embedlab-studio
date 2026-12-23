@@ -64,6 +64,7 @@ public final class ArduinoHal {
         if (profile.isEsp32()) {
             timers(b);
             PreferencesLib.install(b);
+            NetLib.install(b);
         }
         Extensions.install(b, profile);
         b.unsupported("tone", "tone() is not part of the 25CS211 experiments in EmbedLab; drive the buzzer with digitalWrite() or analogWrite().");

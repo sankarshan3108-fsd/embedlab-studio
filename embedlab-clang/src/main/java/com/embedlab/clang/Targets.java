@@ -1,6 +1,7 @@
 package com.embedlab.clang;
 
 import com.embedlab.clang.hal.ArduinoHal;
+import com.embedlab.clang.hal.NetLib;
 import com.embedlab.clang.interp.CostModel;
 import com.embedlab.mcu.BoardProfile;
 
@@ -60,9 +61,17 @@ public final class Targets {
         Map<String, String> h = commonHeaders();
         h.put("Arduino.h", ArduinoHal.arduinoHeader(p));
         h.put("Wire.h", "/* Wire: I2C on SDA " + p.sda + " / SCL " + p.scl + " — built in */\n#include <Arduino.h>\n");
-        h.put("Preferences.h", "/* Preferences: non-volatile key/value storage (NVS) — built in */\n#include <Arduino.h>\n");
-        h.put("WiFi.h", "/* WiFi: simulated access point — built in */\n#include <Arduino.h>\n");
-        h.put("PubSubClient.h", "/* PubSubClient: MQTT client on the simulated broker — built in */\n#include <WiFi.h>\n");
+        if (p.isEsp32()) {
+            h.put("Preferences.h", "/* Preferences: non-volatile key/value storage (NVS) — built in */\n#include <Arduino.h>\n");
+            h.put("WiFi.h", "/* WiFi: simulated access point — built in */\n#ifndef WIFI_H\n#define WIFI_H\n#include <Arduino.h>\n"
+                    + NetLib.WIFI_DEFINES + "#endif\n");
+            h.put("PubSubClient.h", "/* PubSubClient: MQTT client on the simulated broker — built in */\n#ifndef PUBSUBCLIENT_H\n"
+                    + "#define PUBSUBCLIENT_H\n#include <WiFi.h>\n" + NetLib.MQTT_DEFINES + "#endif\n");
+        } else {
+            h.put("Preferences.h", "#error Preferences (NVS) is an ESP32 library; the Arduino Uno has EEPROM instead (not used in 25CS211).\n");
+            h.put("WiFi.h", "#error The Arduino Uno has no Wi-Fi radio. Use the ESP32 DevKit for Wi-Fi and MQTT (Exp 6).\n");
+            h.put("PubSubClient.h", "#error PubSubClient needs Wi-Fi: use the ESP32 DevKit (the Arduino Uno has no Wi-Fi radio).\n");
+        }
         Map<String, String> pre = new LinkedHashMap<>();
         pre.put("F_CPU", p.clockHz + "UL");
         pre.put("ARDUINO", "10819");

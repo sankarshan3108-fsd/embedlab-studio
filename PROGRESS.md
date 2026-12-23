@@ -15,8 +15,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | 2 | Removals (8051, RV32I, VMCU board, Compare Runs, CPU/Pipeline, old course/explorer/banks/parts/calculators/RTOS/examples) + `.embl` migration | done |
 | 3 | ESP32 DevKit + Arduino Uno boards, C/C++ subset extensions, Static/Dynamic programs + Compare view | done |
 | 4 | Components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration, pulse gen…) + Reset/Power cycle + NVS | done |
-| 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | next |
-| 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | |
+| 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | done |
+| 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | next |
 | 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | |
 | 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | |
 | 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | |
@@ -120,8 +120,29 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   MOSFET pump with back-EMF coast-down), NvsPowerCycleTest (Exp 3 dynamic: value saved with the button survives the
   power cycle and the .embl file; RAM restarts on soft reset).
 
+### Phase 5 — done
+- mcu: `net/VirtualNetwork` (one per run, SimEnvironment service): Wi-Fi timings (join 1.2 s, wrong password fails at 3 s),
+  broker sessions (same client id takes over), + / # filters, retained messages, per-client queues delivered in
+  mqtt.loop(), log (WIFI, CONNECT, DISCONNECT, SUBSCRIBE, PUBLISH, DELIVER, LINK; capped 5000), Drop link
+  (setLinkUp(false) closes all sessions; connect() blocks 3 s and fails with state −4). ArduinoMcu.network(),
+  wifiStatus/mqttStatus readouts on the board.
+- clang: `hal/NetLib` (ESP32 only): WiFi begin/status/mode/disconnect/isConnected/RSSI/localIP/SSID, WiFiClient,
+  PubSubClient setServer/setCallback/connect/connected/state/publish(+retained)/subscribe/unsubscribe/loop/disconnect/
+  setBufferSize/setKeepAlive; WL_* / MQTT_* constants in WiFi.h / PubSubClient.h; Uno: WiFi.h, PubSubClient.h,
+  Preferences.h → #error with an explanation. Runtime.callWith (byte[] args copied to the stack, passed as pointers)
+  and Runtime.scratch() (64-byte library string buffer in the guard band above the globals). Sema accepts
+  setCallback(void f(char*, byte*, unsigned int)).
+- workspace: Practical.network.rejectPassword; board model attaches the network after every reset.
+- app: MQTT dock tab (MqttPane: status line, reject-password checkbox, Drop link toggle, topic tree, log table,
+  publish box with Retain).
+- Tests: MqttTest (Exp 6 dynamic: publishes at 1.54/4.54/7.54 s with bat_adc 2296 for 1.85 V, link LED, drop link →
+  LED off, no publishes, reconnect after restore; wrong password; callback gets panel command through fleet/+/cmd;
+  topic filter matching). Writes target/test-practicals/exp6-mqtt.embl (used for the UI check).
+
 ## v2.0 known issues
-- (none yet)
+- CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without
+  ever getting a runner (GitHub capacity; no step ran). It passed for Phase 3, and the Apple Silicon installer job
+  (same macos-15 image: build, install, launch, open a .embl) passed every time.
 
 ---
 

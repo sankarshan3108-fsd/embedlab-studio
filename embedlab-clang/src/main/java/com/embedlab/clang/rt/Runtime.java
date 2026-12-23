@@ -19,6 +19,9 @@ public interface Runtime {
     /** Call a user function (used for attachInterrupt handlers). */
     void call(Ast.Function f);
 
+    /** Call a user callback: byte[] arguments are copied to the stack and passed as pointers, Numbers as integers. */
+    default void callWith(Ast.Function f, Object... args) { throw new UnsupportedOperationException(); }
+
     /** Read a NUL-terminated string from memory. */
     String readString(long address);
 
@@ -31,5 +34,8 @@ public interface Runtime {
 
     /** Name of the object a class method is called on (e.g. "lcd" for lcd.print()); null for plain functions. */
     default String self() { return null; }
+
+    /** 64 bytes of RAM the libraries may use for returned strings (WiFi.localIP() …); overwritten by the next such call. */
+    default long scratch() { throw new UnsupportedOperationException(); }
 
 }

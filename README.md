@@ -29,8 +29,9 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | 2 | Removed: 8051 and RV32I simulators, generic VMCU board, Compare Runs, CPU/Pipeline pane, RTOS visualizer, example practicals, the 11-module course, CAN, parts no 25CS211 practical uses (basics kept). Old `.embl` files open with a clear notice; removed parts stay in the file as placeholders | **done** |
 | 3 | **ESP32 DevKit V1** (30 pins, 3.3 V, 12-bit ADC, LEDC PWM, input-only GPIO34–39, hardware timers core 3.x) and **Arduino Uno** (5 V, 10-bit ADC, I2C slave with Wire pull-ups to 5 V) replace the VMCU. The manual's sketches run unmodified (range-for, `const int` array sizes, `IRAM_ATTR`, `&callback`, `Serial.printf`/`parseInt` with the real 1 s timeout, `snprintf`, `round` half-away, C-exact `%f`, busy-wait fast-forward, inline-asm syntax). Every board holds a **Static** and a **Dynamic** program with a toggle in the Code tab and a **Compare** view | **done** |
 | 4 | Lab components: capacitive soil sensor, TMP36 (LM35 kept), IRLZ44N/2N7000 MOSFET, BC547/2N2222 NPN, 1N4007, DC pump with flow readout, 4-switch array, 4-LED bank, Li-ion battery, analog vibration sensor (click to shake), pulse generator, **BMP280** and **SHT31** on I2C (real registers, CRC, addresses). New ERC rules. **Stop**, **Reset (EN)** and **Power cycle** controls, and ESP32 **NVS / Preferences** with an NVS inspector | **done** |
-| 5 | Simulated Wi-Fi access point, MQTT broker and MQTT panel | next |
-| 6–8 | ARM7 + LPC2148, VHDL + FPGA, TinyML tools | planned |
+| 5 | Simulated **Wi-Fi** access point and **MQTT broker** (`WiFi.begin/status`, `PubSubClient` `setServer/connect/connected/loop/publish/subscribe/setCallback`), **MQTT panel** with topic tree, live log, publish box and **Drop link** | **done** |
+| 6 | ARM7TDMI core + assembler, LPC2148 register-level C | next |
+| 7–8 | VHDL + FPGA, TinyML tools | planned |
 | 9–12 | Lab Manual guides + Check my circuit, OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the
@@ -39,6 +40,15 @@ amber — plus semantic ok/warn/error/info colours. Wires are colour-blind safe:
 dashed, Hi-Z dotted, conflicts dash-dot. `ThemeContrastTest` checks WCAG AA contrast for both themes on every build.
 Settings → Appearance: Follow the system / Paper / Graphite, compact or comfortable density, UI scale 100–200 %,
 reduce motion. Focus rings appear for keyboard navigation (Ctrl/⌘+1…9 jump between views).
+
+**Phase 5 details.** The ESP32 joins a built-in access point (any SSID/password, ≈ 1.2 s; or tick "Access point
+rejects the password" to see `WL_CONNECT_FAILED`). Every broker host name on port 1883 reaches a built-in MQTT broker
+shared by all boards of the practical — no real network traffic. The **MQTT** dock tab shows the topic tree, a time-stamped
+log (connect, subscribe, publish, delivery), a publish box (default topic `fleet/asset_01/cmd`, delivered to the
+program's `mqtt.setCallback()` handler on its next `mqtt.loop()`) and **Drop link**: the broker becomes unreachable,
+`mqtt.connected()` turns false and `connect()` times out after 3 s until the link is restored — the manual's
+reconnect loop and link LED can be tested. PubSubClient's 256-byte packet limit is enforced with a clear warning.
+The Arduino Uno has no Wi-Fi: including `WiFi.h` there stops the build with an explanation.
 
 **Phase 4 details.** The top bar now has **Stop** (end the simulation, time back to 0), **Reset** (the EN button: every
 board restarts its program, RAM is cleared, `millis()` starts from 0) and **Power cycle** (the boards are off for 0.5 s —

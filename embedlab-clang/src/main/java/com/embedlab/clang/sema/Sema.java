@@ -727,7 +727,13 @@ public final class Sema {
                 id.function = target;
                 id.type = Builtin.FUNCTION;
                 attachTargets.add(target);
-                if (target.params.size() > 1 || (target.params.size() == 1 && !(target.params.get(0).type instanceof CType.Int)))
+                List<Var> ps = target.params;
+                boolean mqttCallback = ps.size() == 3 && CType.decay(ps.get(0).type) instanceof CType.Ptr
+                        && CType.decay(ps.get(1).type) instanceof CType.Ptr && ps.get(2).type instanceof CType.Int;
+                if ("setCallback".equals(b.name())) {
+                    if (!mqttCallback) throw err(a, "The MQTT callback must be void " + id.name + "(char* topic, byte* payload, unsigned int length).",
+                            "PubSubClient calls it from mqtt.loop() for every message on a subscribed topic.");
+                } else if (ps.size() > 1 || (ps.size() == 1 && !(ps.get(0).type instanceof CType.Int)))
                     throw err(a, "This callback must take no parameters (or one int, e.g. Wire.onReceive(void handler(int howMany))).",
                             "Use void " + id.name + "(void).");
                 continue;

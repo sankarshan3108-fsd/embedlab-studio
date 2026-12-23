@@ -27,6 +27,9 @@ public final class SimEnvironment implements ModelContext.Services {
         services.put(SerialHub.class, serial);
         services.put(EventLog.class, log);
         services.put(NvsStore.class, new NvsStore(p != null ? p.nvs : new java.util.LinkedHashMap<>()));
+        com.embedlab.mcu.net.VirtualNetwork net = new com.embedlab.mcu.net.VirtualNetwork();
+        if (p != null) net.setRejectPassword(p.network.rejectPassword);
+        services.put(com.embedlab.mcu.net.VirtualNetwork.class, net);
     }
 
     public SimEnvironment() { this(null); }
@@ -41,6 +44,9 @@ public final class SimEnvironment implements ModelContext.Services {
     public void onReport(Consumer<Report> l) { reportListeners.add(l); }
 
     public SerialHub serial() { return serial; }
+
+    /** The simulated Wi-Fi access point + MQTT broker of this run. */
+    public com.embedlab.mcu.net.VirtualNetwork network() { return service(com.embedlab.mcu.net.VirtualNetwork.class); }
 
     @Override public String source(String fileName) { return sources.get(fileName); }
 

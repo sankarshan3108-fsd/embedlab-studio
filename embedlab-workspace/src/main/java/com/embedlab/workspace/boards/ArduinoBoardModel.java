@@ -55,6 +55,7 @@ public final class ArduinoBoardModel implements ProgrammableModel {
         this.log = ctx == null ? new EventLog() : ctx.eventLog();
         this.pins = profile.pins();
         this.nvsStore = ctx == null ? null : ctx.service(com.embedlab.workspace.sim.NvsStore.class);
+        this.network = ctx == null ? null : ctx.service(com.embedlab.mcu.net.VirtualNetwork.class);
         this.mcu = new ArduinoMcu(profile, pc.id, log);
         attachNvs();
         build();
@@ -92,7 +93,12 @@ public final class ArduinoBoardModel implements ProgrammableModel {
     private long powerOnAt = Long.MAX_VALUE;
     private int resets;
 
-    private void attachNvs() { if (nvsStore != null) mcu.setNvs(nvsStore.of(id)); }
+    private final com.embedlab.mcu.net.VirtualNetwork network;
+
+    private void attachNvs() {
+        if (nvsStore != null) mcu.setNvs(nvsStore.of(id));
+        if (network != null) mcu.setNetwork(network);
+    }
 
     public com.embedlab.mcu.Nvs nvs() { return mcu.nvs(); }
     public boolean powered() { return powered; }
@@ -331,6 +337,8 @@ public final class ArduinoBoardModel implements ProgrammableModel {
             r.add(new Readout("RAM", program.globalsBytes() + " B globals + " + runner.interpreter().maxStackBytes() + " B stack"));
             r.add(new Readout("Interrupts", String.valueOf(mcu.interruptCount())));
             r.add(new Readout("Serial", mcu.serialStarted() ? mcu.serialBaud() + " baud" : "not started"));
+            if (!mcu.wifiStatus.isEmpty()) r.add(new Readout("Wi-Fi", mcu.wifiStatus));
+            if (!mcu.mqttStatus.isEmpty()) r.add(new Readout("MQTT", mcu.mqttStatus));
             r.add(new Readout("Timing", "Approximate"));
         }
         return r;

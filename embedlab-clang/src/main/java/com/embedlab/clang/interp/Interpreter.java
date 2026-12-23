@@ -158,6 +158,28 @@ public final class Interpreter implements Runtime {
 
     @Override public void call(Function f) { callFunction(f, new long[0], new double[0]); }
 
+    /** The guard band above the globals holds the library scratch buffer. */
+    @Override public long scratch() { return prog.globalsEnd() + 64; }
+
+    /** Calls f with byte[] arguments copied onto the stack (passed as pointers) and Number arguments as integers. */
+    @Override public void callWith(Function f, Object... args) {
+        long saved = sp;
+        long[] ints = new long[args.length];
+        try {
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] instanceof byte[] b) {
+                    sp -= (b.length + 4) & ~3L;
+                    if (sp - f.frameSize - 8 < stackFloor) throw fault("Stack overflow while passing a message to " + f.name + "().", "");
+                    for (int j = 0; j < b.length; j++) mcu.write(sp + j, 1, b[j] & 0xFF);
+                    ints[i] = sp;
+                } else ints[i] = ((Number) args[i]).longValue();
+            }
+            callFunction(f, ints, new double[args.length]);
+        } finally {
+            sp = saved;
+        }
+    }
+
     @Override public String readString(long address) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 4096; i++) {

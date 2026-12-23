@@ -21,7 +21,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Bottom dock: Console/Errors · Serial Monitor · Logic Analyzer · Oscilloscope · Plots · Registers · Memory. */
+/** Bottom dock: Console/Errors · Serial Monitor · Logic Analyzer · Oscilloscope · Plots · Pins/Registers · Memory · NVS · MQTT. */
 public final class Dock {
 
     public static final String CONSOLE = "Console / Errors";
@@ -32,6 +32,7 @@ public final class Dock {
     public static final String REGISTERS = "Pins / Registers";
     public static final String MEMORY = "Memory";
     public static final String NVS = "NVS";
+    public static final String MQTT = "MQTT";
 
     private final TabPane tabs = new TabPane();
     private final Map<String, Tab> byName = new LinkedHashMap<>();
@@ -68,7 +69,7 @@ public final class Dock {
         BorderPane consolePane = new BorderPane(console);
         consolePane.setTop(new HBox(6, sp, clear));
         add(CONSOLE, consolePane);
-        for (String n : new String[]{SERIAL, LOGIC, SCOPE, PLOTS, REGISTERS, MEMORY, NVS}) {
+        for (String n : new String[]{SERIAL, LOGIC, SCOPE, PLOTS, REGISTERS, MEMORY, NVS, MQTT}) {
             Label l = new Label();
             l.getStyleClass().add("muted");
             l.setWrapText(true);
@@ -103,6 +104,7 @@ public final class Dock {
                     : c.simulating() ? "Waiting for serial output from " + String.join(", ", c.serialDevices()) + "…"
                     : "Press Run (F5) to see serial output from " + String.join(", ", c.serialDevices()) + ".";
             case NVS -> "NVS (Preferences) appears here for an ESP32 DevKit in this practical.";
+            case MQTT -> "The MQTT broker panel appears here when a practical is open.";
             case REGISTERS, MEMORY -> c.programmableBoards().isEmpty()
                     ? "No programmable board (ESP32 DevKit, Arduino Uno, LPC2148) is in this circuit.\n"
                     + "The " + tab.toLowerCase() + " view shows the board's internals while its program runs."

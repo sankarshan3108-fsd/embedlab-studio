@@ -88,6 +88,18 @@ public final class ArduinoMcu extends AbstractMcu {
     /** The board's non-volatile storage (kept by the board model across resets and power cycles). */
     public Nvs nvs() { return nvs; }
     public void setNvs(Nvs n) { nvs = n == null ? new Nvs() : n; }
+
+    private com.embedlab.mcu.net.VirtualNetwork network;
+
+    /** The simulated Wi-Fi access point + MQTT broker this board talks to (shared by all boards of a practical). */
+    public com.embedlab.mcu.net.VirtualNetwork network() {
+        if (network == null) network = new com.embedlab.mcu.net.VirtualNetwork();
+        return network;
+    }
+    public void setNetwork(com.embedlab.mcu.net.VirtualNetwork n) { network = n; }
+
+    /** Wi-Fi / MQTT state shown on the board's readouts (set by the WiFi library). */
+    public volatile String wifiStatus = "", mqttStatus = "";
     @Override public int irqEntryCycles() { return profile.irqEntryCycles; }
     @Override public int irqExitCycles() { return profile.irqExitCycles; }
 

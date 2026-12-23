@@ -49,5 +49,6 @@ public final class Icons {
             WAVE = Feather.ACTIVITY, TERMINAL = Feather.TERMINAL, CODE = Feather.CODE, CIRCUIT = Feather.GRID,
             CLOCK = Feather.CLOCK, WIFI = Feather.WIFI, CLOSE = Feather.X, CHEVRON_RIGHT = Feather.CHEVRON_RIGHT,
             HELP = Feather.HELP_CIRCLE, EXTERNAL = Feather.EXTERNAL_LINK, PRINTER = Feather.PRINTER,
-            ZAP = Feather.ZAP, SLIDERS = Feather.SLIDERS, TRASH = Feather.TRASH_2, EDIT = Feather.EDIT_3;
+            ZAP = Feather.ZAP, SLIDERS = Feather.SLIDERS, TRASH = Feather.TRASH_2, EDIT = Feather.EDIT_3, SEND = Feather.SEND,
+            WIFI_OFF = Feather.WIFI_OFF;
 }
