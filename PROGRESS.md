@@ -22,7 +22,7 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | done |
 | 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | done |
 | 11 | Real-tool export (Wokwi sketch.ino + diagram.json, .s, .vhd + VCD, model_data.h) | done |
-| 12 | Accuracy tests for all 30 programs, screenshot review in both themes, release 2.0.0 (tag, CI installers, local .msi) | next |
+| 12 | Accuracy tests for all 30 programs, screenshot review in both themes, release 2.0.0 (tag, CI installers, local .msi) | done |
 
 ## v2.0 decisions (made without asking)
 - Reference files: renamed to the names the spec expects. Only a PDF of the practicum reference exists (no .docx);
@@ -264,6 +264,32 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   docs/reference has the PDF). RecordPdfTest: DOCX page setup, border, anchor attributes, image bytes; watermark removal.
 - Note: Word's own PDF of the reference pads the logo to 300 × 273 px and centres the padded image, so there the visible
   logo is 0.8 pt above true centre; the record follows the document's "centred on the page" (the test allows that 0.8 pt).
+
+### Phase 12 — done (2026-12-24)
+- workspace: sim/ManualAccuracyTest — one test per experiment runs both shipped programs, read straight from
+  embedlab-content/src/main/resources/content/labmanual/code (not test copies), in student-style circuits on Bench, and
+  checks spec §14: Exp 1 PWM 191/256 on 5 s / off 5 s and map() against the printed ADC at 100/60/20/0 % moisture (pin
+  duty matches); Exp 2 ISR preempts delay() (IRQ count 1 within 1 ms) and latency ≈ 0.5 s when pressed mid-delay; Exp 3
+  RAM restarts at 100 after power cycle, NVS value restored; Exp 4 static JSON at 1 Hz, dynamic 1 Hz timer frames, TMP36
+  5 °C no alert / 8.6 °C alert / 7 °C clears; Exp 5 static zone patterns 10/01/11/00 on D8/D9, dynamic ACK 0 + LEDs,
+  NACK 2 without slave; Exp 6 static every 2 s, dynamic publish every 3 s + reconnect; Exp 7 R4 76, R5 0, N0 Z1 C1 V0,
+  dynamic 125; Exp 8 offsets keep R0/R1, post-index +4N for N = 4 and 7; Exp 9 SPSR_svc 0x10, R0 0x56, back in USR,
+  each EINT0 press increments the count (level-sensitive: several IRQs per press, none after release); Exp 10 decoder
+  truth table + FSM R→G→Y→R + reset; Exp 11 chaser + each switch lights only its LED; Exp 12 5/14/15/16 pulses (ovf only
+  at 15, wrap to 0); Exp 13 corrected vector + RMS; Exp 14 Mini quantizer mirrors the .py (epochs parsed from it) +
+  127/−128; Exp 15 frame 5 only + latch/ACK. everyShippedProgramIsCovered fails if a program file has no check.
+  The older per-module tests (clang ManualProgramsTest, isa ArmManualTest, …) stay; their copies were verified verbatim
+  except formatting.
+- Screenshot review (all pages, Paper + Graphite, target/screenshots/p12-*): two issues found and fixed —
+  (1) Architecture Explorer was empty (Phase 2 removed vmcu/mcs51/rv32i, nothing replaced them): new content/architecture
+  esp32.json, uno.json, lpc2148.json, fpga.json (datasheet facts; addresses agree with the simulators and the manual's
+  programs) with 3–5 data flows each from the manual's programs; ArchitectureContentTest re-enabled for them (no
+  overlaps, links/flow blocks/topics resolve, key facts); (2) MarkdownHtml (course pages) and GraphCanvas still used 1.x
+  GitHub colours — now read the Paper/Graphite tokens (Theme.c / Theme.token).
+- Release 2.0.0: version in all POMs + app.version, CI installer names, RELEASE_NOTES (What's new / Removed / upgrade),
+  README rewritten for 2.0 (screenshots in both themes in docs/screenshots — curated copies of UI-check shots, taken with a
+  fresh debug home and the Serial Monitor open so no local paths show; the check outputs themselves stay in target/).
+- verify-p12: BUILD SUCCESS, 195 tests.
 
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without

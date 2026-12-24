@@ -1,0 +1,98 @@
+{
+  "id": "fpga",
+  "name": "FPGA board (VHDL)",
+  "summary": "A typical SRAM-based FPGA as used in Module IV: a fabric of logic cells (look-up tables and flip-flops) joined by programmable routing and surrounded by I/O blocks, configured at power-up from flash. Your VHDL describes the circuit the fabric becomes. EmbedLab's FPGA board simulates the VHDL directly (event-driven); it does not synthesise a bitstream. Used in Exp 10 and 12.",
+  "width": 900, "height": 520,
+  "blocks": [
+    {"id": "clk", "label": "Oscillator → CLK", "kind": "clock", "x": 20, "y": 20, "w": 170, "h": 90,
+     "description": "The board oscillator drives the global clock network so every flip-flop sees the clock edge at almost the same time. EmbedLab's board runs at 50 MHz or a slower selectable rate (1 Hz … 50 MHz) so a traffic light is visible.",
+     "facts": ["50 MHz on the board", "EmbedLab: 1 Hz … 50 MHz", "Global low-skew clock network"],
+     "registers": [], "topic": "m4-vhdl"},
+    {"id": "cfg", "label": "Configuration memory (SRAM)", "kind": "memory", "x": 210, "y": 20, "w": 200, "h": 90,
+     "description": "Millions of SRAM bits set every LUT's contents and every routing switch. They are volatile: the FPGA forgets its circuit at power-off.",
+     "facts": ["Volatile", "Defines LUTs and routing"],
+     "registers": [], "topic": "m4-vhdl"},
+    {"id": "flash", "label": "Configuration flash", "kind": "memory", "x": 430, "y": 20, "w": 200, "h": 90,
+     "description": "A flash chip holds the bitstream produced by synthesis, place and route. At power-up the FPGA loads it into the configuration memory and then starts running your circuit.",
+     "facts": ["Non-volatile bitstream", "Loaded at power-up (or over JTAG)"],
+     "registers": [], "topic": "m4-vhdl"},
+    {"id": "bram", "label": "Block RAM & DSP multipliers", "kind": "memory", "x": 650, "y": 20, "w": 230, "h": 90,
+     "description": "Dedicated blocks for memories (FIFOs, buffers) and hard multipliers for signal processing — faster and smaller than building them from LUTs.",
+     "facts": ["Inferred from arrays / '*' in VHDL", "Synchronous read and write"],
+     "registers": [], "topic": "m4-codesign"},
+
+    {"id": "route", "label": "Programmable interconnect (routing)", "kind": "bus", "x": 20, "y": 130, "w": 860, "h": 26,
+     "description": "Wires and switch boxes connect logic cells, memories and I/O. Routing delay often dominates timing — the reason for the maximum clock frequency in the timing report.",
+     "facts": ["Switch boxes set by configuration bits", "Wire delay limits f_max"],
+     "registers": [], "topic": "m4-vhdl"},
+
+    {"id": "lut", "label": "Logic cells: k-input LUTs", "kind": "cpu", "x": 20, "y": 180, "w": 270, "h": 120,
+     "description": "A look-up table is a tiny memory whose address is the k inputs: it can implement any Boolean function of k inputs. Concurrent VHDL (with … select, when … else) becomes LUTs — Exp 10's Traffic_Decoder is pure LUT logic.",
+     "facts": ["A k-LUT holds 2^k bits", "Any function of k inputs", "Combinational: output follows inputs"],
+     "registers": [], "topic": "m4-vhdl"},
+    {"id": "ff", "label": "Flip-flops (registers)", "kind": "cpu", "x": 310, "y": 180, "w": 270, "h": 120,
+     "description": "Each logic cell has a D flip-flop that stores a bit on the rising clock edge. A process with rising_edge(clk) — an FSM state or a counter — becomes flip-flops fed by LUT logic.",
+     "facts": ["Captures D on rising_edge(clk)", "Asynchronous or synchronous reset", "State of FSMs and counters"],
+     "registers": [], "topic": "m4-vhdl"},
+    {"id": "carry", "label": "Carry chains", "kind": "cpu", "x": 600, "y": 180, "w": 280, "h": 120,
+     "description": "Dedicated fast carry logic between neighbouring cells makes adders and counters (cnt <= cnt + 1) fast without using general routing.",
+     "facts": ["Fast ripple-carry between cells", "Used by +, −, comparisons"],
+     "registers": [], "topic": "m4-codesign"},
+
+    {"id": "iob", "label": "I/O blocks: input/output buffers, 3.3 V", "kind": "io", "x": 20, "y": 325, "w": 860, "h": 50,
+     "description": "Each package pin has an I/O block with input and output buffers (and often registers). The pin map (constraints) decides which VHDL port uses which pin.",
+     "facts": ["3.3 V I/O", "Input, output or bidirectional"],
+     "registers": [], "topic": "m4-codesign"},
+
+    {"id": "sw", "label": "SW0–SW3 slide switches", "kind": "io", "x": 20, "y": 400, "w": 200, "h": 100,
+     "description": "Inputs. EmbedLab's automatic pin map puts rst on SW0 and the other inputs on SW1–SW3 (then IO8…). Exp 10: car_sensor = SW1, rst = SW0.",
+     "facts": ["rst → SW0 (automatic)", "Other inputs → SW1–SW3"],
+     "registers": [], "topic": "m4-vhdl"},
+    {"id": "leds", "label": "LED0–LED7", "kind": "io", "x": 240, "y": 400, "w": 200, "h": 100,
+     "description": "Outputs, bit by bit: LED0 green, LED1 yellow, LED2 red for the traffic light (lights(2 downto 0) = R, Y, G).",
+     "facts": ["Outputs map to LEDn and IOn", "LED0 G, LED1 Y, LED2 R"],
+     "registers": [], "topic": "m4-vhdl"},
+    {"id": "hdr", "label": "IO0–IO15 header (to the MCU)", "kind": "io", "x": 460, "y": 400, "w": 220, "h": 100,
+     "description": "3.3 V header pins wired to other boards in the circuit. Exp 12: count_out(3 downto 0) and ovf_flag on IO0–IO4 go to ESP32 GPIO16, 17, 18, 19, 23; the pulse input is on IO8.",
+     "facts": ["3.3 V, same as the ESP32", "Exp 12: pulse_in = IO8"],
+     "registers": [], "topic": "m4-codesign"},
+    {"id": "pinmap", "label": "Pin map (constraints)", "kind": "peripheral", "x": 700, "y": 400, "w": 180, "h": 100,
+     "description": "Tells the tools which pin each port uses, e.g. pulse_in=IO8, count_out(0)=IO0. Empty = EmbedLab's automatic map (clk → CLK, rst → SW0, outputs → LEDn/IOn).",
+     "facts": ["port=RESOURCE, port(i)=RESOURCE", "Board property 'pins'"],
+     "registers": [], "topic": "m4-codesign"}
+  ],
+  "links": [
+    {"from": "clk", "to": "route"}, {"from": "cfg", "to": "route"}, {"from": "bram", "to": "route"},
+    {"from": "flash", "to": "cfg", "label": "bitstream", "bus": false},
+    {"from": "lut", "to": "route"}, {"from": "ff", "to": "route"}, {"from": "carry", "to": "route"},
+    {"from": "lut", "to": "ff", "label": "D", "bus": false}, {"from": "carry", "to": "ff", "bus": false},
+    {"from": "lut", "to": "iob"}, {"from": "ff", "to": "iob"}, {"from": "carry", "to": "iob"},
+    {"from": "sw", "to": "iob", "bus": false}, {"from": "leds", "to": "iob", "bus": false}, {"from": "hdr", "to": "iob", "bus": false},
+    {"from": "pinmap", "to": "iob", "bus": false}
+  ],
+  "flows": [
+    {"name": "Exp 10: one clock edge of the traffic FSM", "code": "elsif rising_edge(clk) then case current_state is … end case;",
+     "steps": [
+       {"stage": "Inputs", "blocks": ["sw", "iob", "lut"], "text": "car_sensor (SW1) and the present state feed the next-state logic, built from LUTs."},
+       {"stage": "Next state", "blocks": ["lut"], "text": "The case statement becomes LUT logic that computes the next state: S_RED → S_GREEN when a car waits, S_GREEN → S_YELLOW, S_YELLOW → S_RED."},
+       {"stage": "Edge", "blocks": ["clk", "route", "ff"], "text": "On the rising clock edge the current_state flip-flops capture that value, all at the same moment."},
+       {"stage": "Outputs", "blocks": ["ff", "lut", "iob", "leds"], "text": "The output logic decodes the new state into lights (R, Y, G) and the I/O blocks drive LED2, LED1, LED0."},
+       {"stage": "Reset", "blocks": ["sw", "ff", "leds"], "text": "rst (SW0) forces the state flip-flops to RED at once (asynchronous reset) and holds them there."}
+     ]},
+    {"name": "Exp 12: a pulse reaches the counter and the ESP32", "code": "elsif rising_edge(pulse_in) then cnt <= cnt + 1;",
+     "steps": [
+       {"stage": "Pulse", "blocks": ["hdr", "iob"], "text": "The pulse generator's edge arrives on IO8 (pin map pulse_in=IO8)."},
+       {"stage": "Count", "blocks": ["iob", "carry", "ff"], "text": "On the rising edge the 4 flip-flops of cnt load cnt + 1, computed by the carry chain. After 1111 the next pulse wraps to 0000."},
+       {"stage": "Flag", "blocks": ["ff", "lut"], "text": "ovf_flag = '1' only while cnt = \"1111\" — a 4-input LUT."},
+       {"stage": "Bus", "blocks": ["ff", "lut", "iob", "hdr"], "text": "count_out(3 downto 0) and ovf_flag drive IO0–IO4, wired to the ESP32's GPIO16, 17, 18, 19 and 23."},
+       {"stage": "MCU", "blocks": ["hdr"], "text": "The ESP32 reads the four bus pins with digitalRead, assembles the count and prints 'FPGA Hardware Count: 15 | Overflow Flag: 1'."}
+     ]},
+    {"name": "Power-up: from bitstream to circuit", "code": "(synthesis → place & route → bitstream)",
+     "steps": [
+       {"stage": "Synthesis", "blocks": ["lut", "ff", "carry"], "text": "The tools turn your VHDL into LUTs, flip-flops, carry chains and memories."},
+       {"stage": "Place & route", "blocks": ["route", "pinmap", "iob"], "text": "Each element gets a location in the fabric, the routing is chosen and the ports are bound to pins by the constraints."},
+       {"stage": "Store", "blocks": ["flash"], "text": "The resulting bitstream is written to the configuration flash."},
+       {"stage": "Configure", "blocks": ["flash", "cfg", "route", "lut"], "text": "At power-up the bitstream is loaded into the configuration SRAM: the fabric now is your circuit and starts running from reset. (EmbedLab skips these steps and simulates the VHDL directly.)"}
+     ]}
+  ]
+}

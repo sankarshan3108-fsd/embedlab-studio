@@ -69,8 +69,8 @@ public final class GraphCanvas extends Pane {
         double w = canvas.getWidth(), h = canvas.getHeight();
         if (w < 10 || h < 10) return;
         GraphicsContext gc = canvas.getGraphicsContext2D();
-        Color bg = dark ? Color.web("#0D1117") : Color.WHITE, fg = dark ? Color.web("#E6EDF3") : Color.web("#1F2328");
-        Color grid = dark ? Color.web("#30363D") : Color.web("#E5E7EB"), muted = dark ? Color.web("#8B949E") : Color.web("#57606A");
+        Color bg = Color.web(Theme.token(dark, "raised")), fg = Color.web(Theme.token(dark, "text"));
+        Color grid = Color.web(Theme.token(dark, "grid")), muted = Color.web(Theme.token(dark, "text-muted"));
         gc.setFill(bg);
         gc.fillRect(0, 0, w, h);
         if (g == null) {

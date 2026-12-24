@@ -29,14 +29,10 @@ public final class MarkdownHtml {
     /** Wrap body HTML in a full page using the current theme's colours and the bundled fonts. */
     public static String page(String bodyHtml) {
         boolean dark = Theme.isDark();
-        String fg = dark ? "#E6EDF3" : "#1F2328";
-        String bg = dark ? "#0D1117" : "#FFFFFF";
-        String muted = dark ? "#8B949E" : "#656D76";
-        String border = dark ? "#30363D" : "#D0D7DE";
-        String codeBg = dark ? "#161B22" : "#F6F8FA";
-        String accent = dark ? "#58A6FF" : "#0969DA";
-        String good = dark ? "#3FB950" : "#1A7F37";
-        String bad = dark ? "#F85149" : "#CF222E";
+        // the design-system tokens (Paper / Graphite), so course pages match the rest of the app
+        String fg = Theme.c("text"), bg = Theme.c("canvas"), muted = Theme.c("text-muted"), border = Theme.c("border");
+        String codeBg = Theme.c("panel"), accent = Theme.c("accent-text"), onAccent = Theme.c("on-accent");
+        String good = Theme.c("ok"), bad = Theme.c("error");
         String font = MarkdownHtml.class.getResource("/com/embedlab/fonts/IBMPlexSans-Regular.ttf").toExternalForm();
         String fontB = MarkdownHtml.class.getResource("/com/embedlab/fonts/IBMPlexSans-SemiBold.ttf").toExternalForm();
         String mono = MarkdownHtml.class.getResource("/com/embedlab/fonts/IBMPlexMono-Regular.ttf").toExternalForm();
@@ -62,7 +58,7 @@ public final class MarkdownHtml {
                 + ".box h3{margin-top:4px}"
                 + ".objectives{border-left:4px solid " + accent + "}"
                 + ".keypoints{border-left:4px solid " + good + "}"
-                + ".btn{display:inline-block;background:" + accent + ";color:#fff;border:none;border-radius:6px;padding:7px 14px;"
+                + ".btn{display:inline-block;background:" + Theme.c("accent") + ";color:" + onAccent + ";border:none;border-radius:6px;padding:7px 14px;"
                 + "font-family:'ELSans';font-size:14px;cursor:pointer;margin:4px 6px 4px 0;text-decoration:none}"
                 + ".btn.secondary{background:transparent;color:" + accent + ";border:1px solid " + accent + "}"
                 + ".diagram{text-align:center;color:" + fg + ";margin:12px 0}.diagram svg{max-width:100%;height:auto}"
