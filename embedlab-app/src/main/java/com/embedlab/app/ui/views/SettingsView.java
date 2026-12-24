@@ -145,9 +145,10 @@ public final class SettingsView implements View {
         g.addRow(1, new Label("Header (right)"), field(s.recordHeaderRight, v -> s.recordHeaderRight = v));
         g.addRow(2, new Label("Footer (left)"), field(s.recordFooterLeft, v -> s.recordFooterLeft = v));
         g.addRow(3, new Label("File name prefix"), field(s.recordFilePrefix, v -> s.recordFilePrefix = v));
-        Label wm = new Label(s.recordWatermark.isBlank() ? "No watermark" : s.recordWatermark);
+        Label wm = new Label(watermarkText(s));
         wm.getStyleClass().add("muted");
-        javafx.scene.control.Button choose = new javafx.scene.control.Button("Choose watermark image…");
+        javafx.scene.control.Button choose = new javafx.scene.control.Button("Choose image…");
+        javafx.scene.control.Button builtIn = new javafx.scene.control.Button("Use the Karunya watermark");
         javafx.scene.control.Button clear = new javafx.scene.control.Button("Remove");
         choose.setOnAction(e -> {
             javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
@@ -155,16 +156,24 @@ public final class SettingsView implements View {
             java.io.File f = fc.showOpenDialog(scroll.getScene().getWindow());
             if (f == null) return;
             s.recordWatermark = f.getAbsolutePath();
+            s.recordWatermarkOff = false;
             s.save();
-            wm.setText(s.recordWatermark);
+            wm.setText(watermarkText(s));
         });
-        clear.setOnAction(e -> { s.recordWatermark = ""; s.save(); wm.setText("No watermark"); });
-        g.addRow(4, new Label("Watermark"), new HBox(8, choose, clear, wm));
-        Label note = new Label("The watermark is printed centred at low opacity on every PDF page. EmbedLab bundles no logo. Files are named like "
+        builtIn.setOnAction(e -> { s.recordWatermark = ""; s.recordWatermarkOff = false; s.save(); wm.setText(watermarkText(s)); });
+        clear.setOnAction(e -> { s.recordWatermarkOff = true; s.save(); wm.setText(watermarkText(s)); });
+        g.addRow(4, new Label("Watermark"), new VBox(6, new HBox(8, choose, builtIn, clear), wm));
+        Label note = new Label("The watermark is printed on every page of the PDF and Word record, behind the text, 15.50 × 14.95 cm, "
+                + "2.89 cm from the left edge and centred vertically, as in the reference practicum manual. Files are named like "
                 + "\"ES PR-01 <Register No>.pdf\"; the name and register number come from Your details above.");
         note.setWrapText(true);
         note.getStyleClass().add("muted");
         return new VBox(8, g, note);
+    }
+
+    private static String watermarkText(com.embedlab.workspace.settings.AppSettings s) {
+        if (s.recordWatermarkOff) return "No watermark";
+        return s.recordWatermark.isBlank() ? "Karunya watermark (built in)" : s.recordWatermark;
     }
 
     private TextField field(String value, java.util.function.Consumer<String> setter) {

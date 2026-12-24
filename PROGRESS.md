@@ -217,9 +217,9 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   record/RecordDocument (blocks: Title, Heading, Para, ListBlock, Table with spans/section rows, Image, Listing, Dotted,
   Note, SubHeading, EndMarker; build() from Practical + Meta), RecordPdfWriter (PDFBox; Tinos ×4 + Plex Mono embedded;
   A4, borders at 22/25.5 pt, header/footer 9.5 pt, body 11.5/14.6 justified, hints 7.5 pt italic, header shading
-  #DCE6F2, per-column alignment, repeated table headers, glyph fallback, watermark alpha 0.12, 2nd pass "Page X of N"),
+  #DCE6F2, per-column alignment, repeated table headers, glyph fallback, watermark, 2nd pass "Page X of N"),
   RecordDocxWriter (hand-written OOXML: pgBorders double, header/footer with PAGE/NUMPAGES fields, gridSpan/vMerge,
-  tblHeader rows, inline PNG, Courier New listings, dot-leader lines; watermark PDF-only). SerialHub transcripts (16 KB).
+  tblHeader rows, inline PNG, Courier New listings, dot-leader lines). SerialHub transcripts (16 KB).
   AppSettings recordHeaderLeft/Right, recordFooterLeft, recordWatermark, recordFilePrefix.
 - Decision: DOCX written as plain WordprocessingML instead of Apache POI (no 15 MB dependency, same structure).
 - Decision: the manual lists only CO numbers; CO statements, competency per module and ADOs are drafts in
@@ -242,6 +242,28 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   testbench), summary dialog.
 - Tests: WokwiExportTest (Exp 2 mapping and wiring, substitutions/unsupported/libraries/README),
   RealToolExportTest (ESP32, ARM .s re-assembles without the aid, FPGA .vhd/tb/VCD).
+
+### Phase 10 follow-up — Karunya watermark and reference page setup (2026-12-24)
+- workspace: record/RecordPage — page setup measured from the reference (A4; margins 1.83/1.62/2.25/1.50 cm; header
+  0.96 cm; footer 1.29 cm; text box x 70.9–541.4 pt via 0.25/0.40 cm paragraph indents; double 0.5 pt black border with
+  its outer edge 24 pt from the page edge; watermark box 5581611 × 5383423 EMU at 1039615 EMU from the left, centred
+  vertically). Bundled resource com/embedlab/record/karunya_watermark.jpeg (= docs/reference/karunya_watermark.jpeg,
+  bytes unchanged; drawn without any opacity change, first, so it is behind everything).
+- RecordPdfWriter: body/title/headings 11 pt with 12.65 pt leading (the reference's sizes), header/footer 8 pt at the
+  reference baselines, heading text on a 0.5 in tab, border as 0.48 pt line / gap / line as Word draws it.
+- RecordDocxWriter: pgMar/pgBorders from RecordPage, watermark as wp:anchor behindDoc="1" in header1.xml
+  (posOffset 1039615 from the page, wp:align center, wrapNone) with header1.xml.rels and media/watermark.jpeg, default
+  paragraph indents, table cells without them. Checked in Word 365: margins, distances and the shape (left 81.85 pt,
+  439.5 × 423.9 pt, centred, behind text) read back exactly.
+- AppSettings.recordWatermarkOff + recordWatermarkBytes() (built-in default, custom file, or none); Settings buttons
+  Choose image… / Use the Karunya watermark / Remove.
+- Tests: RecordFrameTest (frame-only renders — watermark and border, no text/rules — of record page 1 and reference
+  page 1 at 144 dpi: best alignment shift 0 px for all four borders and horizontally for the watermark; exact
+  placement asserted from the PDF operators on every page). The reference PDF stays out of git, so its frame is
+  committed as src/test/resources/golden/reference-frame-page1.png (rewritten with -Dgolden.update=true when
+  docs/reference has the PDF). RecordPdfTest: DOCX page setup, border, anchor attributes, image bytes; watermark removal.
+- Note: Word's own PDF of the reference pads the logo to 300 × 273 px and centres the padded image, so there the visible
+  logo is 0.8 pt above true centre; the record follows the document's "centred on the page" (the test allows that 0.8 pt).
 
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without

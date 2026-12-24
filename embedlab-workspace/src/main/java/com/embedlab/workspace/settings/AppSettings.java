@@ -20,8 +20,19 @@ public class AppSettings {
     public String recordHeaderLeft = "OBCFC - Practicum Manual (2026-27)";
     public String recordHeaderRight = "Division of Computer Science and Engineering";
     public String recordFooterLeft = "Karunya Institute of Technology and Sciences";
-    /** Optional watermark image (PNG/JPEG) printed centred at low opacity; nothing is bundled. */
+    /** Custom watermark image (PNG/JPEG); blank = the bundled Karunya watermark of the reference practicum manual. */
     public String recordWatermark = "";
+    /** True when the student removed the watermark. */
+    public boolean recordWatermarkOff = false;
+
+    /** The watermark bytes for the record: none, the chosen image, or (default, or when the chosen file is gone) the bundled one. */
+    public byte[] recordWatermarkBytes() {
+        if (recordWatermarkOff) return null;
+        if (recordWatermark != null && !recordWatermark.isBlank()) {
+            try { return java.nio.file.Files.readAllBytes(java.nio.file.Path.of(recordWatermark)); } catch (Exception ignored) { /* fall back */ }
+        }
+        return com.embedlab.workspace.record.RecordPage.defaultWatermark();
+    }
     /** Course code used in export file names: "ES PR-01 <RegisterNo>.pdf". */
     public String recordFilePrefix = "ES PR";
     /** "system" (follow the OS), "light" (Paper) or "dark" (Graphite). */

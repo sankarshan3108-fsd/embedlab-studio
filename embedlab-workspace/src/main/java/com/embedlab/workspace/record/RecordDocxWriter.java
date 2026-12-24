@@ -15,12 +15,23 @@ import java.util.zip.ZipOutputStream;
 /**
  * Writes a {@link RecordDocument} as a Word document (.docx, Office Open XML) with the same structure as the PDF:
  * A4, double page border, header and footer with "Page X of N" fields, Times New Roman body text, Roman-numeral
- * headings, light-blue table headers. Plain WordprocessingML written directly — no extra library. (The optional
- * watermark is printed in the PDF only.)
+ * headings, light-blue table headers, and the watermark as a behind-text image anchored in the header. Page setup from
+ * {@link RecordPage}. Plain WordprocessingML written directly — no extra library.
  */
 public final class RecordDocxWriter {
 
-    private static final int TEXT_TWIPS = 11906 - 2 * 1240;            // A4 width minus left/right margins
+    private static final int PAGE_W = 11906, PAGE_H = 16838;              // A4 in twips
+    private static final int MAR_TOP = RecordPage.twips(RecordPage.TOP_CM), MAR_BOTTOM = RecordPage.twips(RecordPage.BOTTOM_CM),
+            MAR_LEFT = RecordPage.twips(RecordPage.LEFT_CM), MAR_RIGHT = RecordPage.twips(RecordPage.RIGHT_CM),
+            MAR_HEADER = RecordPage.twips(RecordPage.HEADER_CM), MAR_FOOTER = RecordPage.twips(RecordPage.FOOTER_CM);
+    /** Default paragraph indents (the reference's text box inside the margins). */
+    private static final int IND_L = RecordPage.twips(RecordPage.INDENT_LEFT_CM), IND_R = RecordPage.twips(RecordPage.INDENT_RIGHT_CM);
+    /** Right edge of the text, measured from the left margin (Word tab positions are relative to the margin). */
+    private static final int TEXT_RIGHT = PAGE_W - MAR_LEFT - MAR_RIGHT - IND_R;
+    /** Width of the text box: tables and figures. */
+    private static final int TEXT_TWIPS = TEXT_RIGHT - IND_L;
+    /** Header/footer right tab: their right-hand text ends 536.9 pt from the page edge, as in the reference. */
+    private static final int HF_TAB = (int) Math.round(536.9 * 20) - MAR_LEFT;
     private final RecordDocument doc;
     private final StringBuilder body = new StringBuilder();
     private final List<byte[]> images = new ArrayList<>();
@@ -74,29 +85,29 @@ public final class RecordDocxWriter {
     private void block(Block b) {
         switch (b) {
             case RecordDocument.Title t -> {
-                para("<w:tabs><w:tab w:val=\"right\" w:pos=\"" + TEXT_TWIPS + "\"/></w:tabs>" + spacing(120, 60),
-                        run(Run.bold("Practicum No." + (t.practicumNo().isBlank() ? "……" : t.practicumNo())), 25) + "<w:r><w:tab/></w:r>"
-                                + run(Run.bold("Date:" + (t.date().isBlank() ? "……….." : t.date())), 25));
-                para("<w:jc w:val=\"center\"/>" + spacing(0, 160), run(new Run(t.title(), true, false, true), 25));
+                para("<w:tabs><w:tab w:val=\"right\" w:pos=\"" + TEXT_RIGHT + "\"/></w:tabs>" + spacing(120, 60),
+                        run(Run.bold("Practicum No." + (t.practicumNo().isBlank() ? "……" : t.practicumNo())), 22) + "<w:r><w:tab/></w:r>"
+                                + run(Run.bold("Date:" + (t.date().isBlank() ? "……….." : t.date())), 22));
+                para("<w:jc w:val=\"center\"/>" + spacing(0, 160), run(new Run(t.title(), true, false, true), 22));
             }
-            case RecordDocument.Heading h -> para("<w:keepNext/><w:tabs><w:tab w:val=\"left\" w:pos=\"680\"/></w:tabs>" + spacing(200, 80),
-                    run(Run.bold(h.numeral()), 24) + "<w:r><w:tab/></w:r>" + run(Run.bold(h.text()), 24)
-                            + (h.hint().isBlank() ? "" : run(Run.plain(" "), 24) + run(Run.italic(h.hint()), 15)));
-            case RecordDocument.Para p -> para("<w:jc w:val=\"both\"/>" + spacing(0, 80) + indent(p.indent() * 360, 0), runs(p.runs(), 23));
+            case RecordDocument.Heading h -> para("<w:keepNext/><w:tabs><w:tab w:val=\"left\" w:pos=\"" + (IND_L + 720) + "\"/></w:tabs>" + spacing(200, 80),
+                    run(Run.bold(h.numeral()), 22) + "<w:r><w:tab/></w:r>" + run(Run.bold(h.text()), 22)
+                            + (h.hint().isBlank() ? "" : run(Run.plain(" "), 22) + run(Run.italic(h.hint()), 15)));
+            case RecordDocument.Para p -> para("<w:jc w:val=\"both\"/>" + spacing(0, 80) + indent(p.indent() * 360, 0), runs(p.runs(), 22));
             case RecordDocument.ListBlock l -> {
                 int n = 1;
                 for (List<Run> item : l.items()) {
                     String marker = switch (l.kind()) { case BULLET -> "•"; case ALPHA -> (char) ('a' + n - 1) + ")"; case NUMBER -> n + "."; };
                     int left = l.indent() * 360 + 400;
-                    para("<w:jc w:val=\"both\"/>" + spacing(0, 40) + indent(left, 400) + "<w:tabs><w:tab w:val=\"left\" w:pos=\"" + left + "\"/></w:tabs>",
-                            run(Run.plain(marker), 23) + "<w:r><w:tab/></w:r>" + runs(item, 23));
+                    para("<w:jc w:val=\"both\"/>" + spacing(0, 40) + indent(left, 400) + "<w:tabs><w:tab w:val=\"left\" w:pos=\"" + (IND_L + left) + "\"/></w:tabs>",
+                            run(Run.plain(marker), 22) + "<w:r><w:tab/></w:r>" + runs(item, 22));
                     n++;
                 }
             }
             case RecordDocument.Table t -> table(t);
             case RecordDocument.Image im -> image(im);
             case RecordDocument.Listing l -> {
-                if (!l.title().isBlank()) para("<w:keepNext/>" + spacing(160, 60), run(Run.bold(l.title()), 23));
+                if (!l.title().isBlank()) para("<w:keepNext/>" + spacing(160, 60), run(Run.bold(l.title()), 22));
                 for (String line : l.code().replace("\r", "").split("\n", -1))
                     para(spacing(0, 0) + indent(600, 0), "<w:r><w:rPr><w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\" w:cs=\"Courier New\"/>"
                             + "<w:sz w:val=\"18\"/></w:rPr><w:t xml:space=\"preserve\">" + esc(line.replace("\t", "    ")) + "</w:t></w:r>");
@@ -104,16 +115,18 @@ public final class RecordDocxWriter {
             }
             case RecordDocument.Dotted d -> {
                 for (int i = 0; i < d.lines(); i++)
-                    para(indent(600, 0) + spacing(80, 80) + "<w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"" + TEXT_TWIPS + "\"/></w:tabs>", "<w:r><w:tab/></w:r>");
+                    para(indent(600, 0) + spacing(80, 80) + "<w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"" + TEXT_RIGHT + "\"/></w:tabs>", "<w:r><w:tab/></w:r>");
             }
             case RecordDocument.Note n -> para("<w:jc w:val=\"both\"/>" + spacing(0, 60) + indent(360, 0), runs(n.runs(), 17));
-            case RecordDocument.SubHeading s -> para("<w:keepNext/>" + spacing(160, 60), run(new Run(s.text(), true, s.italic(), false), 23));
-            case RecordDocument.EndMarker e -> para("<w:jc w:val=\"center\"/>" + spacing(120, 0), run(Run.bold("********"), 23));
+            case RecordDocument.SubHeading s -> para("<w:keepNext/>" + spacing(160, 60), run(new Run(s.text(), true, s.italic(), false), 22));
+            case RecordDocument.EndMarker e -> para("<w:jc w:val=\"center\"/>" + spacing(120, 0), run(Run.bold("********"), 22));
         }
     }
 
+    /** Indent relative to the text box (an explicit w:ind replaces the default, so the base indents are added). */
     private static String indent(int left, int hanging) {
-        return left == 0 && hanging == 0 ? "" : "<w:ind w:left=\"" + left + "\"" + (hanging > 0 ? " w:hanging=\"" + hanging + "\"" : "") + "/>";
+        return left == 0 && hanging == 0 ? "" : "<w:ind w:left=\"" + (IND_L + left) + "\" w:right=\"" + IND_R + "\""
+                + (hanging > 0 ? " w:hanging=\"" + hanging + "\"" : "") + "/>";
     }
 
     private void table(RecordDocument.Table t) {
@@ -122,7 +135,7 @@ public final class RecordDocxWriter {
         for (double w : t.widths()) sum += w;
         int[] tw = new int[cols];
         for (int i = 0; i < cols; i++) tw[i] = (int) Math.round(t.widths()[i] / sum * TEXT_TWIPS);
-        StringBuilder sb = new StringBuilder("<w:tbl><w:tblPr><w:tblW w:w=\"" + TEXT_TWIPS + "\" w:type=\"dxa\"/><w:tblBorders>");
+        StringBuilder sb = new StringBuilder("<w:tbl><w:tblPr><w:tblW w:w=\"" + TEXT_TWIPS + "\" w:type=\"dxa\"/><w:tblInd w:w=\"" + IND_L + "\" w:type=\"dxa\"/><w:tblBorders>");
         for (String side : new String[]{"top", "left", "bottom", "right", "insideH", "insideV"})
             sb.append("<w:").append(side).append(" w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"606060\"/>");
         sb.append("</w:tblBorders><w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:left w:w=\"70\" w:type=\"dxa\"/><w:right w:w=\"70\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>");
@@ -193,7 +206,7 @@ public final class RecordDocxWriter {
         if (span > 1) sb.append("<w:gridSpan w:val=\"").append(span).append("\"/>");
         if (!vMerge.isEmpty()) sb.append(vMerge.equals("restart") ? "<w:vMerge w:val=\"restart\"/>" : "<w:vMerge/>");
         if (shade) sb.append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"DCE6F2\"/>");
-        sb.append("<w:vAlign w:val=\"center\"/></w:tcPr><w:p><w:pPr>").append(spacing(30, 30));
+        sb.append("<w:vAlign w:val=\"center\"/></w:tcPr><w:p><w:pPr>").append(spacing(30, 30)).append("<w:ind w:left=\"0\" w:right=\"0\"/>");
         if (center) sb.append("<w:jc w:val=\"center\"/>");
         sb.append("</w:pPr>");
         if (!text.isEmpty()) sb.append(run(bold ? Run.bold(text) : Run.plain(text), 21));
@@ -215,7 +228,7 @@ public final class RecordDocxWriter {
                 + "<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"" + cx + "\" cy=\"" + cy + "\"/></a:xfrm>"
                 + "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>";
         para("<w:jc w:val=\"center\"/>" + spacing(60, 60), drawing);
-        para("<w:jc w:val=\"center\"/>" + spacing(0, 160), run(Run.italic(im.caption()), 23));
+        para("<w:jc w:val=\"center\"/>" + spacing(0, 160), run(Run.italic(im.caption()), 22));
     }
 
     /** Width and height from a PNG's IHDR chunk (fallback 800 × 500). */
@@ -235,34 +248,66 @@ public final class RecordDocxWriter {
             + "xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"";
 
     private String headerXml() {
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr " + NS + "><w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:pos=\"" + TEXT_TWIPS
-                + "\"/></w:tabs></w:pPr>" + run(Run.plain(doc.meta.headerLeft()), 19) + "<w:r><w:tab/></w:r>" + run(Run.plain(doc.meta.headerRight()), 19) + "</w:p></w:hdr>";
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr " + NS + "><w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:pos=\"" + HF_TAB
+                + "\"/></w:tabs></w:pPr>" + watermarkXml() + run(Run.plain(doc.meta.headerLeft()), 16) + "<w:r><w:tab/></w:r>"
+                + run(Run.plain(doc.meta.headerRight()), 16) + "</w:p></w:hdr>";
+    }
+
+    private boolean hasWatermark() { return doc.meta.watermark() != null && doc.meta.watermark().length > 0; }
+
+    private String watermarkName() { return RecordPage.isJpeg(doc.meta.watermark()) ? "watermark.jpeg" : "watermark.png"; }
+
+    /**
+     * The watermark as a behind-text image anchored in the header, so Word repeats it on every page: positioned from the
+     * page edge (left offset), centred vertically on the page, no text wrapping.
+     */
+    private String watermarkXml() {
+        if (!hasWatermark()) return "";
+        int[] px = RecordPage.imageSize(doc.meta.watermark());
+        double[] f = px == null ? RecordPage.watermarkFit(0, 0) : RecordPage.watermarkFit(px[0], px[1]);
+        long x = Math.round(f[0] * RecordPage.EMU_PER_PT), cx = Math.round(f[1] * RecordPage.EMU_PER_PT), cy = Math.round(f[2] * RecordPage.EMU_PER_PT);
+        if (Math.abs(f[1] * RecordPage.EMU_PER_PT - RecordPage.WM_CX) < 6350) { x = RecordPage.WM_X; cx = RecordPage.WM_CX; cy = RecordPage.WM_CY; }   // exact EMU of the reference
+        return "<w:r><w:rPr><w:noProof/></w:rPr><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"251657216\" "
+                + "behindDoc=\"1\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
+                + "<wp:positionH relativeFrom=\"page\"><wp:posOffset>" + x + "</wp:posOffset></wp:positionH>"
+                + "<wp:positionV relativeFrom=\"page\"><wp:align>center</wp:align></wp:positionV>"
+                + "<wp:extent cx=\"" + cx + "\" cy=\"" + cy + "\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapNone/>"
+                + "<wp:docPr id=\"1000\" name=\"Watermark\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>"
+                + "<a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+                + "<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"1000\" name=\"" + watermarkName() + "\"/><pic:cNvPicPr/></pic:nvPicPr>"
+                + "<pic:blipFill><a:blip r:embed=\"rIdWm\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"" + cx + "\" cy=\"" + cy + "\"/></a:xfrm>"
+                + "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>";
     }
 
     private static String field(String instr) {
-        return "<w:r><w:rPr><w:b/><w:sz w:val=\"19\"/></w:rPr><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:rPr><w:b/><w:sz w:val=\"19\"/></w:rPr><w:instrText xml:space=\"preserve\"> "
-                + instr + " </w:instrText></w:r><w:r><w:rPr><w:b/><w:sz w:val=\"19\"/></w:rPr><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:rPr><w:b/><w:sz w:val=\"19\"/></w:rPr>"
-                + "<w:t>1</w:t></w:r><w:r><w:rPr><w:b/><w:sz w:val=\"19\"/></w:rPr><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        return "<w:r><w:rPr><w:b/><w:sz w:val=\"16\"/></w:rPr><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:rPr><w:b/><w:sz w:val=\"16\"/></w:rPr><w:instrText xml:space=\"preserve\"> "
+                + instr + " </w:instrText></w:r><w:r><w:rPr><w:b/><w:sz w:val=\"16\"/></w:rPr><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:rPr><w:b/><w:sz w:val=\"16\"/></w:rPr>"
+                + "<w:t>1</w:t></w:r><w:r><w:rPr><w:b/><w:sz w:val=\"16\"/></w:rPr><w:fldChar w:fldCharType=\"end\"/></w:r>";
     }
 
     private String footerXml() {
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr " + NS + "><w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:pos=\"" + TEXT_TWIPS
-                + "\"/></w:tabs></w:pPr>" + run(Run.plain(doc.meta.footerLeft()), 19) + "<w:r><w:tab/></w:r>" + run(Run.plain("Page "), 19) + field("PAGE")
-                + run(Run.plain(" of "), 19) + field("NUMPAGES") + "</w:p></w:ftr>";
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr " + NS + "><w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:pos=\"" + HF_TAB
+                + "\"/></w:tabs></w:pPr>" + run(Run.plain(doc.meta.footerLeft()), 16) + "<w:r><w:tab/></w:r>" + run(Run.plain("Page "), 16) + field("PAGE")
+                + run(Run.plain(" of "), 16) + field("NUMPAGES") + "</w:p></w:ftr>";
     }
 
     private String documentXml() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document " + NS + "><w:body>" + body
                 + "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rIdHdr\"/><w:footerReference w:type=\"default\" r:id=\"rIdFtr\"/>"
-                + "<w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1240\" w:bottom=\"1440\" w:left=\"1240\" w:header=\"700\" w:footer=\"600\" w:gutter=\"0\"/>"
-                + "<w:pgBorders w:offsetFrom=\"page\"><w:top w:val=\"double\" w:sz=\"6\" w:space=\"22\" w:color=\"404040\"/><w:left w:val=\"double\" w:sz=\"6\" w:space=\"22\" w:color=\"404040\"/>"
-                + "<w:bottom w:val=\"double\" w:sz=\"6\" w:space=\"22\" w:color=\"404040\"/><w:right w:val=\"double\" w:sz=\"6\" w:space=\"22\" w:color=\"404040\"/></w:pgBorders>"
+                + "<w:pgSz w:w=\"" + PAGE_W + "\" w:h=\"" + PAGE_H + "\"/><w:pgMar w:top=\"" + MAR_TOP + "\" w:right=\"" + MAR_RIGHT + "\" w:bottom=\"" + MAR_BOTTOM
+                + "\" w:left=\"" + MAR_LEFT + "\" w:header=\"" + MAR_HEADER + "\" w:footer=\"" + MAR_FOOTER + "\" w:gutter=\"0\"/>"
+                + "<w:pgBorders w:offsetFrom=\"page\">" + border("top") + border("left") + border("bottom") + border("right") + "</w:pgBorders>"
                 + "</w:sectPr></w:body></w:document>";
+    }
+
+    /** One side of the page border: double black 0.5 pt line, 24 pt from the page edge. */
+    private static String border(String side) {
+        return "<w:" + side + " w:val=\"double\" w:sz=\"" + RecordPage.BORDER_SZ + "\" w:space=\"" + (int) RecordPage.BORDER_SPACE_PT + "\" w:color=\"000000\"/>";
     }
 
     private static final String STYLES = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
             + "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\" w:cs=\"Times New Roman\" w:eastAsia=\"Times New Roman\"/>"
-            + "<w:sz w:val=\"23\"/><w:szCs w:val=\"23\"/><w:lang w:val=\"en-IN\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"80\" w:line=\"264\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>"
+            + "<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"en-IN\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"80\" w:line=\"240\" w:lineRule=\"auto\"/><w:ind w:left=\"" + IND_L + "\" w:right=\"" + IND_R + "\"/></w:pPr></w:pPrDefault></w:docDefaults>"
             + "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style></w:styles>";
 
     private byte[] zip() throws IOException {
@@ -270,7 +315,7 @@ public final class RecordDocxWriter {
         try (ZipOutputStream z = new ZipOutputStream(bytes)) {
             put(z, "[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
                     + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
-                    + "<Default Extension=\"png\" ContentType=\"image/png\"/>"
+                    + "<Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>"
                     + "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
                     + "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>"
                     + "<Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/>"
@@ -297,6 +342,13 @@ public final class RecordDocxWriter {
             put(z, "word/settings.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
                     + "<w:updateFields w:val=\"true\"/><w:defaultTabStop w:val=\"720\"/></w:settings>");
             put(z, "word/header1.xml", headerXml());
+            if (hasWatermark()) {
+                put(z, "word/_rels/header1.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                        + "<Relationship Id=\"rIdWm\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/" + watermarkName() + "\"/></Relationships>");
+                z.putNextEntry(new ZipEntry("word/media/" + watermarkName()));
+                z.write(doc.meta.watermark());                         // the image bytes unchanged
+                z.closeEntry();
+            }
             put(z, "word/footer1.xml", footerXml());
             for (int i = 0; i < images.size(); i++) {
                 z.putNextEntry(new ZipEntry("word/media/image" + (i + 1) + ".png"));

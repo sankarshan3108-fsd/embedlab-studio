@@ -10,7 +10,6 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
-import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
@@ -22,16 +21,25 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Writes a {@link RecordDocument} as a PDF in the OBCFC practicum layout: A4, double-line page border, header
+ * Writes a {@link RecordDocument} as a PDF in the OBCFC practicum layout (page setup in {@link RecordPage}): A4, double-line page border, header
  * "OBCFC - Practicum Manual (2026-27)" / division, footer institution / "Page X of N", Tinos (metric-compatible with
- * Times New Roman) 11.5 pt justified body text, Roman-numeral bold headings with small italic hints, light-blue table
+ * Times New Roman) 11 pt justified body text, Roman-numeral bold headings with small italic hints, light-blue table
  * headers, IBM Plex Mono listings without a background box, dotted lines for empty sections.
  */
 public final class RecordPdfWriter {
 
     static final float W = PDRectangle.A4.getWidth(), H = PDRectangle.A4.getHeight();
-    static final float LEFT = 62, RIGHT = W - 62, TOP = H - 72, BOTTOM = 72;
-    static final float BODY = 11.5f, LEAD = 14.6f;
+    /** Text box: the margins of {@link RecordPage} plus the reference's paragraph indents (x 70.9 … 541.4 pt). */
+    static final float LEFT = RecordPage.pt(RecordPage.LEFT_CM + RecordPage.INDENT_LEFT_CM),
+            RIGHT = W - RecordPage.pt(RecordPage.RIGHT_CM + RecordPage.INDENT_RIGHT_CM);
+    /** First baseline 66.8 pt below the top edge (1.83 cm margin + line ascent), as in the reference. */
+    static final float TOP = H - RecordPage.pt(RecordPage.TOP_CM) - 3.9f;
+    /** Lowest text: the 1.62 cm bottom margin, raised to clear the footer line as Word does. */
+    static final float BOTTOM = Math.max(RecordPage.pt(RecordPage.BOTTOM_CM), 47f);
+    /** Times New Roman 11 pt, single spacing (1.15 × size). */
+    static final float BODY = 11f, LEAD = 12.65f;
+    /** Header and footer: 8 pt; baselines 35.5 pt from the top and 39.5 pt from the bottom; right text ends at 536.9 pt. */
+    static final float HF = 8f, HEADER_BASE = H - 35.5f, FOOTER_BASE = 39.5f, HF_RIGHT = 536.9f;
     static final Color TEXT = Color.BLACK, HEAD_FILL = new Color(0xDC, 0xE6, 0xF2), MUTED = new Color(0x33, 0x33, 0x33);
 
     private final RecordDocument doc;
@@ -83,25 +91,20 @@ public final class RecordPdfWriter {
         PDPage page = new PDPage(PDRectangle.A4);
         pdf.addPage(page);
         cs = new PDPageContentStream(pdf, page);
-        if (watermark != null) {
-            float ww = W * 0.55f, wh = ww * watermark.getHeight() / watermark.getWidth();
-            PDExtendedGraphicsState gs = new PDExtendedGraphicsState();
-            gs.setNonStrokingAlphaConstant(0.12f);
-            cs.saveGraphicsState();
-            cs.setGraphicsStateParameters(gs);
-            cs.drawImage(watermark, (W - ww) / 2, (H - wh) / 2, ww, wh);
-            cs.restoreGraphicsState();
+        if (watermark != null) {                                      // first, so it lies behind text, tables and border
+            double[] f = RecordPage.watermarkFit(watermark.getWidth(), watermark.getHeight());
+            cs.drawImage(watermark, (float) f[0], (float) ((H - f[2]) / 2), (float) f[1], (float) f[2]);   // image as is: no opacity change
         }
-        // double-line border
-        cs.setStrokingColor(new Color(0x40, 0x40, 0x40));
-        cs.setLineWidth(1.0f);
-        cs.addRect(22, 22, W - 44, H - 44);
-        cs.stroke();
-        cs.setLineWidth(0.6f);
-        cs.addRect(25.5f, 25.5f, W - 51, H - 51);
-        cs.stroke();
-        text(reg, 9.5f, LEFT, H - 46, doc.meta.headerLeft(), MUTED);
-        text(reg, 9.5f, RIGHT - width(reg, 9.5f, doc.meta.headerRight()), H - 46, doc.meta.headerRight(), MUTED);
+        // double 0.5 pt border, outer edge 24 pt from the page edge: Word draws it as 0.48 pt line, 0.48 pt gap, 0.48 pt line
+        float o = RecordPage.BORDER_SPACE_PT, lw = 0.48f;
+        cs.setStrokingColor(Color.BLACK);
+        cs.setLineWidth(lw);
+        for (float inset : new float[]{o + lw / 2, o + 2.5f * lw}) {
+            cs.addRect(inset, inset, W - 2 * inset, H - 2 * inset);
+            cs.stroke();
+        }
+        text(reg, HF, LEFT, HEADER_BASE, doc.meta.headerLeft(), MUTED);
+        text(reg, HF, HF_RIGHT - width(reg, HF, doc.meta.headerRight()), HEADER_BASE, doc.meta.headerRight(), MUTED);
         y = TOP;
     }
 
@@ -112,17 +115,17 @@ public final class RecordPdfWriter {
             try (PDPageContentStream c = new PDPageContentStream(pdf, pdf.getPage(i), PDPageContentStream.AppendMode.APPEND, true, true)) {
                 PDPageContentStream saved = cs;
                 cs = c;
-                text(reg, 9.5f, LEFT, 40, doc.meta.footerLeft(), MUTED);
+                text(reg, HF, LEFT, FOOTER_BASE, doc.meta.footerLeft(), MUTED);
                 String num = String.valueOf(i + 1), tot = String.valueOf(n);
-                float wTot = width(reg, 9.5f, "Page ") + width(bold, 9.5f, num) + width(reg, 9.5f, " of ") + width(bold, 9.5f, tot);
-                float x = RIGHT - wTot;
-                text(reg, 9.5f, x, 40, "Page ", MUTED);
-                x += width(reg, 9.5f, "Page ");
-                text(bold, 9.5f, x, 40, num, MUTED);
-                x += width(bold, 9.5f, num);
-                text(reg, 9.5f, x, 40, " of ", MUTED);
-                x += width(reg, 9.5f, " of ");
-                text(bold, 9.5f, x, 40, tot, MUTED);
+                float wTot = width(reg, HF, "Page ") + width(bold, HF, num) + width(reg, HF, " of ") + width(bold, HF, tot);
+                float x = HF_RIGHT - wTot;
+                text(reg, HF, x, FOOTER_BASE, "Page ", MUTED);
+                x += width(reg, HF, "Page ");
+                text(bold, HF, x, FOOTER_BASE, num, MUTED);
+                x += width(bold, HF, num);
+                text(reg, HF, x, FOOTER_BASE, " of ", MUTED);
+                x += width(reg, HF, " of ");
+                text(bold, HF, x, FOOTER_BASE, tot, MUTED);
                 cs = saved;
             }
         }
@@ -261,43 +264,42 @@ public final class RecordPdfWriter {
             case RecordDocument.Dotted d -> dotted(d.lines());
             case RecordDocument.Note n -> { paragraph(n.runs(), LEFT + 18, RIGHT - LEFT - 18, 8.5f, 10.5f, true); y -= 3; }
             case RecordDocument.SubHeading s -> { y -= 6; need(LEAD * 2); text(s.italic() ? boldItal : bold, BODY, LEFT, y - BODY, s.text(), TEXT); y -= LEAD + 2; }
-            case RecordDocument.EndMarker e -> { y -= 4; need(LEAD); float w = width(bold, BODY, "********"); text(bold, BODY, (W - w) / 2, y - BODY, "********", TEXT); y -= LEAD; }
+            case RecordDocument.EndMarker e -> { y -= 4; need(LEAD); float w = width(bold, BODY, "********"); text(bold, BODY, (LEFT + RIGHT - w) / 2, y - BODY, "********", TEXT); y -= LEAD; }
         }
     }
 
     private void title(RecordDocument.Title t) throws IOException {
-        y -= 6;
         String no = "Practicum No." + (t.practicumNo().isBlank() ? "……" : t.practicumNo());
         String date = "Date:" + (t.date().isBlank() ? "……….." : t.date());
-        text(bold, 12.5f, LEFT, y - 12.5f, no, TEXT);
-        text(bold, 12.5f, RIGHT - width(bold, 12.5f, date), y - 12.5f, date, TEXT);
-        y -= 17;
-        // centred, bold, underlined title (wrapped if long)
-        for (Line l : wrap(List.of(Run.bold(t.title())), RIGHT - LEFT - 40, 12.5f)) {
+        text(bold, BODY, LEFT, y - BODY, no, TEXT);
+        text(bold, BODY, RIGHT - width(bold, BODY, date), y - BODY, date, TEXT);
+        y -= 12.8f;
+        // bold, underlined title centred on the text box (wrapped if long)
+        for (Line l : wrap(List.of(Run.bold(t.title())), RIGHT - LEFT - 40, BODY)) {
             StringBuilder sb = new StringBuilder();
             for (Word w : l.words()) sb.append(w.text()).append(w.space() ? " " : "");
             String s = sb.toString().strip();
-            float w = width(bold, 12.5f, s), x = (W - w) / 2;
-            text(bold, 12.5f, x, y - 12.5f, s, TEXT);
-            line(x, y - 14.2f, x + w, y - 14.2f, 0.7f);
-            y -= 16;
+            float w = width(bold, BODY, s), x = (LEFT + RIGHT - w) / 2;
+            text(bold, BODY, x, y - BODY, s, TEXT);
+            line(x, y - BODY - 1.7f, x + w, y - BODY - 1.7f, 1.08f);
+            y -= LEAD;
         }
-        y -= 6;
+        y -= 5.6f;
     }
 
     private void heading(RecordDocument.Heading h) throws IOException {
         y -= 7;
         need(LEAD * 3);
-        float size = 12.2f, base = y - size;
+        float size = BODY, base = y - size;
         text(bold, size, LEFT, base, h.numeral(), TEXT);
-        float x = LEFT + 34;
+        float x = LEFT + 36;                                          // 0.5 in tab, as in the reference
         text(bold, size, x, base, h.text(), TEXT);
         if (!h.hint().isBlank()) {
             float hx = x + width(bold, size, h.text()) + 4;
             if (hx + width(ital, 7.5f, h.hint()) > RIGHT) { y -= LEAD; hx = x; base = y - size; }
             text(ital, 7.5f, hx, base, h.hint(), TEXT);
         }
-        y -= LEAD + 3;
+        y -= 18.1f;                                                   // the next line's baseline 18.1 pt lower
     }
 
     private void list(RecordDocument.ListBlock l) throws IOException {
@@ -348,10 +350,10 @@ public final class RecordPdfWriter {
         s = Math.min(s, 1.2f);
         float w = img.getWidth() * s, h = img.getHeight() * s;
         need(h + 24);
-        cs.drawImage(img, (W - w) / 2, y - h, w, h);
+        cs.drawImage(img, (LEFT + RIGHT - w) / 2, y - h, w, h);
         y -= h + 6;
         float cw = width(ital, BODY, im.caption());
-        if (cw < RIGHT - LEFT) text(ital, BODY, (W - cw) / 2, y - BODY, im.caption(), TEXT);
+        if (cw < RIGHT - LEFT) text(ital, BODY, (LEFT + RIGHT - cw) / 2, y - BODY, im.caption(), TEXT);
         else paragraph(List.of(Run.italic(im.caption())), LEFT, RIGHT - LEFT, BODY, LEAD, false);
         y -= LEAD + 6;
     }

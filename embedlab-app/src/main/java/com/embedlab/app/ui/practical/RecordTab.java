@@ -41,7 +41,6 @@ import org.apache.pdfbox.rendering.PDFRenderer;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -146,10 +145,7 @@ final class RecordTab implements PracticalTab {
 
     private RecordDocument document() throws Exception {
         AppSettings s = ctx.app().settings();
-        byte[] wm = null;
-        if (s.recordWatermark != null && !s.recordWatermark.isBlank()) {
-            try { wm = Files.readAllBytes(Path.of(s.recordWatermark)); } catch (Exception ignored) { wm = null; }
-        }
+        byte[] wm = s.recordWatermarkBytes();
         byte[] png = rec().includeSchematic ? schematicPng.get() : null;
         return RecordDocument.build(ctx.practical(), ctx.registry(), new RecordDocument.Meta(s.studentName, s.registerNumber,
                 s.recordHeaderLeft, s.recordHeaderRight, s.recordFooterLeft, wm, png));

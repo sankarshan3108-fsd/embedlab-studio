@@ -34,7 +34,7 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | 7 | **VHDL** simulator (IEEE 1164 nine-value logic, numeric_std, delta cycles, clear errors with line numbers), **testbench** (clocks + stimulus table), **waveform viewer** with cursors and VCD export, GHDL testbench export, and the **FPGA board** co-simulated with the microcontrollers | **done** |
 | 8 | **TinyML tools**: TFLite model inspector (FlatBuffer reader: tensors, shapes, int8 scale/zero point, ops) with `model_data.h` export, the **Mini quantizer** teaching tool (clearly not TensorFlow), the manual's Colab script with an "Open Google Colab" button; Exp 13–15 accuracy tests on the ESP32 | **done** |
 | 9 | **Lab Manual guides** for all 15 experiments (description, correction notes, redrawn reference circuit, components, Static/Dynamic code with "Copy into my practical", expected outcome, troubleshooting, 8–10 viva questions with model answers), **New practical for this experiment**, **Check my circuit**, the 25CS211 **course content** (Modules I–V, 18 topics) and progress per experiment | **done** |
-| 10 | **OBCFC practicum record**: Record tab with every section I–XIX, drafts from the guide, live page preview, **PDF** (PDFBox, Tinos, double border, header/footer, "Page X of N", optional watermark) and **Word (.docx)** export with the same structure | **done** |
+| 10 | **OBCFC practicum record**: Record tab with every section I–XIX, drafts from the guide, live page preview, **PDF** (PDFBox, Tinos, double border, header/footer, "Page X of N", the Karunya watermark exactly as in the reference) and **Word (.docx)** export with the same structure | **done** |
 | 11 | **Export for real tools**: Wokwi project (sketch.ino + diagram.json, supported parts mapped, the rest listed), `.s` for arm-none-eabi-as / QEMU, `.vhd` + GHDL testbench + VCD, `model_data.h` | **done** |
 | 12 | Accuracy tests, screenshot review and release 2.0.0 | next |
 
@@ -61,11 +61,16 @@ the Static and Dynamic code as listings, the captured Serial output as Sample Ou
 Resources Used** table, observations, results, interpretation and conclusions (dotted lines when empty), questions with
 the HOT note, references, the 18 + 12 = 30 mark assessment rubric and the student / faculty tables, ending with
 `********`. A practical started from a guide gets drafts for sections I–X, XVII and XVIII (CO mapping from the manual);
-everything stays editable and the preview updates as you type. **Export PDF** writes an A4 PDF with a double page border,
-Tinos (metric-compatible with Times New Roman), the header "OBCFC - Practicum Manual (2026-27)" / division and the footer
-institution / "Page X of N" (all editable in Settings, plus an optional watermark image — none is bundled); **Export
-Word** writes a .docx with the same structure. Files are named like `ES PR-01 <Register No>.pdf`. A golden-image test
-guards the layout.
+everything stays editable and the preview updates as you type. **Export PDF** writes an A4 PDF in the reference's page
+setup — margins top 1.83 / bottom 1.62 / left 2.25 / right 1.50 cm, header 0.96 cm, footer 1.29 cm, a double 0.5 pt black
+page border 24 pt from the edge — with Tinos (metric-compatible with Times New Roman) 11 pt text, the 8 pt header
+"OBCFC - Practicum Manual (2026-27)" / division and footer institution / "Page X of N", and on every page the
+**Karunya watermark** of the reference manual (the original image, colours and opacity unchanged), 15.50 × 14.95 cm,
+2.89 cm from the left edge, centred vertically, behind all text, tables and borders. **Export Word** writes a .docx with
+the same page setup and the watermark as a behind-text image anchored in the header, like the reference document. The
+watermark is the default in Settings → Practicum record and can be replaced with another image or removed; the header and
+footer texts are editable there too. Files are named like `ES PR-01 <Register No>.pdf`. Golden-image tests guard the
+layout, including one that lines up the watermark and border with the reference PDF to within half a point.
 
 **Phase 9 details.** The Lab Manual (left rail) lists Modules I–V → Exp 1–15 with their CO tags. Every guide shows
 the OBCFC title, description, the manual's corrections as **Note** boxes (Exp 4 TMP36 vs LM35, Exp 5 level shifter and

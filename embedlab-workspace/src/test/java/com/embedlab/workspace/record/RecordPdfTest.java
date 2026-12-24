@@ -65,7 +65,7 @@ public class RecordPdfTest {
 
     public static RecordDocument.Meta meta() {
         return new RecordDocument.Meta("A. Student", "URK25CS1001", "OBCFC - Practicum Manual (2026-27)", "Division of Computer Science and Engineering",
-                "Karunya Institute of Technology and Sciences", null, null);
+                "Karunya Institute of Technology and Sciences", RecordPage.defaultWatermark(), null);
     }
 
     @Test void docxHasTheSameStructureAndIsWellFormed() throws Exception {
@@ -73,10 +73,16 @@ public class RecordPdfTest {
         Files.createDirectories(Path.of("target", "record-preview"));
         Files.write(Path.of("target", "record-preview", "sample-record.docx"), docx);
         java.util.Map<String, String> parts = new java.util.HashMap<>();
+        java.util.Map<String, byte[]> raw = new java.util.HashMap<>();
         try (var z = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(docx))) {
-            for (var e = z.getNextEntry(); e != null; e = z.getNextEntry()) parts.put(e.getName(), new String(z.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            for (var e = z.getNextEntry(); e != null; e = z.getNextEntry()) {
+                byte[] bytes = z.readAllBytes();
+                raw.put(e.getName(), bytes);
+                parts.put(e.getName(), new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+            }
         }
-        for (String n : new String[]{"[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/_rels/document.xml.rels", "word/styles.xml", "word/header1.xml", "word/footer1.xml"}) {
+        for (String n : new String[]{"[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/_rels/document.xml.rels", "word/styles.xml", "word/header1.xml",
+                "word/_rels/header1.xml.rels", "word/footer1.xml"}) {
             assertTrue(parts.containsKey(n), n);
             javax.xml.parsers.DocumentBuilderFactory f = javax.xml.parsers.DocumentBuilderFactory.newInstance();
             f.setNamespaceAware(true);
@@ -88,6 +94,33 @@ public class RecordPdfTest {
             assertTrue(body.contains(s), "docx missing: " + s);
         assertTrue(parts.get("word/footer1.xml").contains("NUMPAGES") && parts.get("word/footer1.xml").contains("Karunya Institute of Technology and Sciences"));
         assertTrue(parts.get("word/header1.xml").contains("OBCFC - Practicum Manual (2026-27)"));
+        // page setup of the reference: A4, margins 1.83/1.62/2.25/1.50 cm, header 0.96 cm, footer 1.29 cm; double 0.5 pt black border 24 pt from the edge
+        assertTrue(body.contains("<w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1037\" w:right=\"850\" w:bottom=\"918\" w:left=\"1276\" w:header=\"544\" w:footer=\"731\""), body);
+        for (String side : new String[]{"top", "left", "bottom", "right"})
+            assertTrue(body.contains("<w:" + side + " w:val=\"double\" w:sz=\"4\" w:space=\"24\" w:color=\"000000\"/>"), side);
+        // watermark: behind-text image anchored in the header, 15.50 x 14.95 cm, 2.89 cm from the left page edge, centred vertically
+        String hdr = parts.get("word/header1.xml");
+        for (String s : new String[]{"<wp:anchor ", "behindDoc=\"1\"", "<wp:positionH relativeFrom=\"page\"><wp:posOffset>1039615</wp:posOffset></wp:positionH>",
+                "<wp:positionV relativeFrom=\"page\"><wp:align>center</wp:align></wp:positionV>", "<wp:extent cx=\"5581611\" cy=\"5383423\"/>", "<wp:wrapNone/>", "r:embed=\"rIdWm\""})
+            assertTrue(hdr.contains(s), "header missing: " + s);
+        assertTrue(parts.get("word/_rels/header1.xml.rels").contains("Target=\"media/watermark.jpeg\""));
+        assertTrue(parts.get("[Content_Types].xml").contains("Extension=\"jpeg\""));
+        assertArrayEquals(RecordPage.defaultWatermark(), raw.get("word/media/watermark.jpeg"), "the watermark image is stored unchanged");
+    }
+
+    @Test void watermarkCanBeRemoved() throws Exception {
+        RecordDocument.Meta m = meta();
+        RecordDocument.Meta none = new RecordDocument.Meta(m.studentName(), m.registerNo(), m.headerLeft(), m.headerRight(), m.footerLeft(), null, null);
+        byte[] docx = RecordDocxWriter.write(RecordDocument.build(sample(), ComponentRegistry.loadDefault(), none));
+        try (var z = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(docx))) {
+            for (var e = z.getNextEntry(); e != null; e = z.getNextEntry()) {
+                assertFalse(e.getName().contains("watermark") || e.getName().equals("word/_rels/header1.xml.rels"), e.getName());
+                if (e.getName().equals("word/header1.xml")) assertFalse(new String(z.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).contains("wp:anchor"));
+            }
+        }
+        try (var d = Loader.loadPDF(RecordPdfWriter.write(RecordDocument.build(sample(), ComponentRegistry.loadDefault(), none)))) {
+            for (int i = 0; i < d.getNumberOfPages(); i++) assertFalse(RecordFrameTest.hasLargeImage(d, i), "no watermark on page " + (i + 1));
+        }
     }
 
     /** Page 1 at 40 dpi in grey compared with the committed golden image (mean difference below 3 %). */
