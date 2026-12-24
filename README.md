@@ -343,11 +343,17 @@ Generated files (screenshots, test practicals, debug homes) live only under `tar
 
 1. checks that Maven picked the right JavaFX platform for that machine (`mac-aarch64`, `mac`, `win`, `linux`),
 2. runs `mvn clean verify` (all tests, including the accuracy suite),
-3. starts the real app with a UI script and saves screenshots (downloadable as build artifacts).
+3. starts the real app with a UI script and saves screenshots (downloadable as build artifacts),
+4. builds the platform's **installer** (`.msi`, `.deb`, `.dmg` for each Mac type), really installs it, launches it,
+   opens a `.embl` practical and uninstalls it again.
 
-A second set of jobs then builds the **installers** (`.msi` on Windows, `.deb` on Linux, `.dmg` on both Mac types),
-really installs each one, launches it, opens a `.embl` practical and uninstalls it again. A tag such as `v2.0.0`
-publishes a GitHub Release with the four installers.
+Each job takes about 3–8 minutes; every step has its own timeout, so a hang fails within minutes. A tag such as
+`v2.0.0` publishes a GitHub Release with the four installers.
+
+GitHub-hosted macOS runners are sometimes unavailable; a job that never gets a runner is abandoned after 15 minutes
+("The job was not acquired by Runner of type hosted even after multiple attempts"). Tests and installer share one job
+per platform, so a push needs only two macOS runners, and `.github/workflows/retry-capacity.yml` re-runs a failed run
+automatically (at most twice) when every failed job is such a capacity cancellation — real failures are never retried.
 
 ---
 

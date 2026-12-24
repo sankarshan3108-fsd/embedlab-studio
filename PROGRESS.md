@@ -291,6 +291,18 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   fresh debug home and the Serial Monitor open so no local paths show; the check outputs themselves stay in target/).
 - verify-p12: BUILD SUCCESS, 195 tests.
 
+### CI reliability (2026-12-24, before tagging v2.0.0)
+- Runs #22–#26, #29, #30, #32 and #33 failed after exactly 15 min; #27, #28, #31 passed in ~6 min. Cause (from the
+  jobs API and check-run annotations, target/tools/Ci.java): in every failed run one or more macOS jobs (test or
+  installer, arm64 or Intel) never got a runner — runner_name empty, no steps — and GitHub abandoned it at 15:00 with
+  "The job was not acquired by Runner of type hosted even after multiple attempts" (+ notice "Due to capacity
+  constraints, jobs targeting macOS arm64 runners may experience longer queue times"). No step of ours hung: every job
+  that got a runner finished in 1–4 min.
+- Fix: build.yml now has one job per platform (JavaFX check, tests, UI screenshots, installer build, install/launch/
+  uninstall check), so a push needs 2 macOS runners instead of 4; job timeout 30 min (was 40/45), step timeouts 2–15
+  min. New retry-capacity.yml (workflow_run on build, completed + failure, run_attempt < 3): re-runs the failed jobs
+  (and dependants, e.g. the Release) only if every failed job carries the "not acquired by Runner" annotation.
+
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without
   ever getting a runner (GitHub capacity; no step ran). It passed for Phase 3, and the Apple Silicon installer job

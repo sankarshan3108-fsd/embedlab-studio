@@ -1,36 +1,54 @@
 name: build
 
-# Builds, tests and starts EmbedLab Studio on every supported platform. On each runner Maven must pick the JavaFX
-# natives of that machine by itself (javafx-* profiles in the parent POM); the first step checks exactly that.
+# One job per platform: checks that Maven picks that machine's JavaFX natives (javafx-* profiles in the parent POM),
+# runs all tests, starts the app for screenshots, then builds the native installer with jpackage (a Mac installer must
+# be built on a Mac of that CPU type) and really installs, launches (opening a .embl practical) and uninstalls it.
+#
+# Test and installer steps share one job per platform so a push asks for two macOS runners, not four: GitHub-hosted
+# macOS capacity is limited, and a job that gets no runner is abandoned after 15 minutes ("The job was not acquired by
+# Runner of type hosted even after multiple attempts"). retry-capacity.yml re-runs exactly those jobs.
 on:
   push:
   pull_request:
   workflow_dispatch:
 
 jobs:
-  build:
+  platform:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    # every job finishes in about 3–8 minutes; a hang fails at the step timeouts below, well before this
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: macOS Apple Silicon (arm64)
-            os: macos-15
-            expect: mac-aarch64
-          - name: macOS Intel (x86_64)
-            os: macos-15-intel
-            expect: mac
-          - name: Windows x64
-            os: windows-latest
+          - name: Windows x64 (.msi)
+            os: windows-2022
             expect: win
-          - name: Linux x64
+            profile: windows
+            out: EmbedLab-Studio-2.0.0-Windows-x64.msi
+          - name: Linux x64 (.deb)
             os: ubuntu-latest
             expect: linux
+            profile: linux
+            out: embedlab-studio_2.0.0-1_amd64.deb
+          - name: macOS Apple Silicon (.dmg)
+            os: macos-15
+            expect: mac-aarch64
+            profile: mac
+            arch: arm64
+            out: EmbedLab-Studio-2.0.0-macOS-AppleSilicon-arm64.dmg
+          - name: macOS Intel (.dmg)
+            os: macos-15-intel
+            expect: mac
+            profile: mac
+            arch: x86_64
+            out: EmbedLab-Studio-2.0.0-macOS-Intel-x64.dmg
     defaults:
       run:
         shell: bash
+    env:
+      SAMPLE: embedlab-app/packaging/test/sample.embl
     steps:
       - uses: actions/checkout@v4
 
@@ -41,12 +59,14 @@ jobs:
           cache: maven
 
       - name: Check the JavaFX platform Maven detects
+        timeout-minutes: 5
         run: |
           P=$(mvn -q -ntp -pl embedlab-app help:evaluate -Dexpression=javafx.platform -DforceStdout)
           echo "CPU $(uname -m), Java $(java -XshowSettings:properties -version 2>&1 | grep 'os.arch' | xargs) → javafx.platform=$P"
           test "$P" = "${{ matrix.expect }}"
 
       - name: Build and run all tests
+        timeout-minutes: 15
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} mvn -B -ntp clean verify
 
       - name: Start the app and take screenshots
@@ -65,49 +85,8 @@ jobs:
           path: target/screenshots/*.png
           if-no-files-found: ignore
 
-  # Native installers built with jpackage on each platform (a Mac installer must be built on a Mac of that CPU type).
-  # Each installer is then really installed, checked, launched (opening a .embl practical) and uninstalled.
-  installers:
-    name: Installer ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows x64 (.msi)
-            os: windows-2022
-            profile: windows
-            out: EmbedLab-Studio-2.0.0-Windows-x64.msi
-          - name: Linux x64 (.deb)
-            os: ubuntu-latest
-            profile: linux
-            out: embedlab-studio_2.0.0-1_amd64.deb
-          - name: macOS Apple Silicon (.dmg)
-            os: macos-15
-            profile: mac
-            arch: arm64
-            out: EmbedLab-Studio-2.0.0-macOS-AppleSilicon-arm64.dmg
-          - name: macOS Intel (.dmg)
-            os: macos-15-intel
-            profile: mac
-            arch: x86_64
-            out: EmbedLab-Studio-2.0.0-macOS-Intel-x64.dmg
-    defaults:
-      run:
-        shell: bash
-    env:
-      SAMPLE: embedlab-app/packaging/test/sample.embl
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-
       - name: Build the installer
+        timeout-minutes: 10
         run: |
           mvn -B -ntp -P${{ matrix.profile }} -pl embedlab-app -am package -DskipTests
           mkdir -p dist
@@ -131,6 +110,7 @@ jobs:
       # ---------------------------------------------------------------- Windows
       - name: "Windows: install, launch, open a .embl, uninstall"
         if: runner.os == 'Windows'
+        timeout-minutes: 8
         shell: pwsh
         run: |
           trap { Write-Output "::error title=Windows check failed::$($_.Exception.Message) (script line $($_.InvocationInfo.ScriptLineNumber))"; exit 1 }
@@ -161,6 +141,7 @@ jobs:
       # ---------------------------------------------------------------- Linux
       - name: "Linux: install, check menu entry, launch, open a .embl, uninstall"
         if: runner.os == 'Linux'
+        timeout-minutes: 8
         run: |
           trap 'echo "::error title=Linux check failed (line $LINENO)::$BASH_COMMAND"' ERR
           dpkg-deb -f "dist/${{ matrix.out }}" Package Version Depends | tee deb-info.txt
@@ -185,6 +166,7 @@ jobs:
       # ---------------------------------------------------------------- macOS
       - name: "macOS: check the .dmg, install to Applications, launch via LaunchServices, open a .embl, uninstall"
         if: runner.os == 'macOS'
+        timeout-minutes: 8
         run: |
           trap 'echo "::error title=macOS check failed (line $LINENO)::$BASH_COMMAND"' ERR
           dmg="dist/${{ matrix.out }}"
@@ -224,6 +206,7 @@ jobs:
 
       - name: Diagnostics (only when a check failed)
         if: failure()
+        timeout-minutes: 2
         run: |
           for f in target/home/.embedlab/logs/embedlab.log "$HOME/.embedlab/logs/embedlab.log" app-stdout.txt app-stderr.txt apt.log deb-info.txt; do
             if [ -s "$f" ]; then
@@ -250,8 +233,9 @@ jobs:
   release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, installers]
+    needs: [platform]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
