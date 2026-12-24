@@ -34,8 +34,9 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | 7 | **VHDL** simulator (IEEE 1164 nine-value logic, numeric_std, delta cycles, clear errors with line numbers), **testbench** (clocks + stimulus table), **waveform viewer** with cursors and VCD export, GHDL testbench export, and the **FPGA board** co-simulated with the microcontrollers | **done** |
 | 8 | **TinyML tools**: TFLite model inspector (FlatBuffer reader: tensors, shapes, int8 scale/zero point, ops) with `model_data.h` export, the **Mini quantizer** teaching tool (clearly not TensorFlow), the manual's Colab script with an "Open Google Colab" button; Exp 13–15 accuracy tests on the ESP32 | **done** |
 | 9 | **Lab Manual guides** for all 15 experiments (description, correction notes, redrawn reference circuit, components, Static/Dynamic code with "Copy into my practical", expected outcome, troubleshooting, 8–10 viva questions with model answers), **New practical for this experiment**, **Check my circuit**, the 25CS211 **course content** (Modules I–V, 18 topics) and progress per experiment | **done** |
-| 10 | OBCFC practicum record PDF/DOCX | next |
-| 11–12 | Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
+| 10 | **OBCFC practicum record**: Record tab with every section I–XIX, drafts from the guide, live page preview, **PDF** (PDFBox, Tinos, double border, header/footer, "Page X of N", optional watermark) and **Word (.docx)** export with the same structure | **done** |
+| 11 | Real-tool export (Wokwi, .s, .vhd + VCD, model_data.h) | next |
+| 12 | Accuracy tests, screenshot review and release 2.0.0 | planned |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the
 canvas code reads the same file, so the schematic, instruments and controls always match). One accent colour — signal
@@ -43,6 +44,20 @@ amber — plus semantic ok/warn/error/info colours. Wires are colour-blind safe:
 dashed, Hi-Z dotted, conflicts dash-dot. `ThemeContrastTest` checks WCAG AA contrast for both themes on every build.
 Settings → Appearance: Follow the system / Paper / Graphite, compact or comfortable density, UI scale 100–200 %,
 reduce motion. Focus rings appear for keyboard navigation (Ctrl/⌘+1…9 jump between views).
+
+**Phase 10 details.** The **Record** tab of every practical edits the practicum record in the OBCFC format of the
+reference document: Practicum No. and Date, the bold underlined title, sections I–XIX with Roman numerals and the italic
+hints, the key verbs of skills, ADOs, safety steps and procedure printed bold-italic-underlined, the student's own
+**schematic as Fig. 1** with an automatic **pin-connection table**, **Resources Required** from the parts and boards,
+the Static and Dynamic code as listings, the captured Serial output as Sample Output, the merged-header **Actual
+Resources Used** table, observations, results, interpretation and conclusions (dotted lines when empty), questions with
+the HOT note, references, the 18 + 12 = 30 mark assessment rubric and the student / faculty tables, ending with
+`********`. A practical started from a guide gets drafts for sections I–X, XVII and XVIII (CO mapping from the manual);
+everything stays editable and the preview updates as you type. **Export PDF** writes an A4 PDF with a double page border,
+Tinos (metric-compatible with Times New Roman), the header "OBCFC - Practicum Manual (2026-27)" / division and the footer
+institution / "Page X of N" (all editable in Settings, plus an optional watermark image — none is bundled); **Export
+Word** writes a .docx with the same structure. Files are named like `ES PR-01 <Register No>.pdf`. A golden-image test
+guards the layout.
 
 **Phase 9 details.** The Lab Manual (left rail) lists Modules I–V → Exp 1–15 with their CO tags. Every guide shows
 the OBCFC title, description, the manual's corrections as **Note** boxes (Exp 4 TMP36 vs LM35, Exp 5 level shifter and

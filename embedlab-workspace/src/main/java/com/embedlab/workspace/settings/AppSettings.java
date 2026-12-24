@@ -16,6 +16,14 @@ public class AppSettings {
     public String department = "";
     public String course = "Embedded Systems Engineering";
     public String institution = "";
+    /** Practicum record header/footer (OBCFC format), editable in Settings. */
+    public String recordHeaderLeft = "OBCFC - Practicum Manual (2026-27)";
+    public String recordHeaderRight = "Division of Computer Science and Engineering";
+    public String recordFooterLeft = "Karunya Institute of Technology and Sciences";
+    /** Optional watermark image (PNG/JPEG) printed centred at low opacity; nothing is bundled. */
+    public String recordWatermark = "";
+    /** Course code used in export file names: "ES PR-01 <RegisterNo>.pdf". */
+    public String recordFilePrefix = "ES PR";
     /** "system" (follow the OS), "light" (Paper) or "dark" (Graphite). */
     public String theme = "system";
     /** UI scale in percent, 100..200. */

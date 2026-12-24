@@ -41,6 +41,7 @@ public final class GuideActions {
         Practical p = NewPracticals.blank("Exp " + e.number + " — " + e.shortTitle, boards);
         p.experimentId = e.id;
         p.record.practicalTitle = e.title;
+        com.embedlab.app.record.RecordDrafts.fill(p.practicum, e);      // record sections I–X, XVII–XIX start as drafts
         return p;
     }
 

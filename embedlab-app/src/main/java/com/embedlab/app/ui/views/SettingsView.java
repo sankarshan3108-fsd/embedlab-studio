@@ -122,6 +122,7 @@ public final class SettingsView implements View {
 
         page.getChildren().addAll(title,
                 section("Your details (used in lab-record headers)"), who,
+                section("Practicum record (OBCFC format)"), recordSettings(s),
                 section("Appearance"), look,
                 section("Progress"), new HBox(10, export, imp, tour), data);
         scroll = new ScrollPane(page);
@@ -133,6 +134,37 @@ public final class SettingsView implements View {
         g.setHgap(12);
         g.setVgap(8);
         return g;
+    }
+
+    /** Header/footer texts, watermark and file-name prefix of the exported practicum record. */
+    private javafx.scene.Node recordSettings(com.embedlab.workspace.settings.AppSettings s) {
+        javafx.scene.layout.GridPane g = new javafx.scene.layout.GridPane();
+        g.setHgap(10);
+        g.setVgap(8);
+        g.addRow(0, new Label("Header (left)"), field(s.recordHeaderLeft, v -> s.recordHeaderLeft = v));
+        g.addRow(1, new Label("Header (right)"), field(s.recordHeaderRight, v -> s.recordHeaderRight = v));
+        g.addRow(2, new Label("Footer (left)"), field(s.recordFooterLeft, v -> s.recordFooterLeft = v));
+        g.addRow(3, new Label("File name prefix"), field(s.recordFilePrefix, v -> s.recordFilePrefix = v));
+        Label wm = new Label(s.recordWatermark.isBlank() ? "No watermark" : s.recordWatermark);
+        wm.getStyleClass().add("muted");
+        javafx.scene.control.Button choose = new javafx.scene.control.Button("Choose watermark image…");
+        javafx.scene.control.Button clear = new javafx.scene.control.Button("Remove");
+        choose.setOnAction(e -> {
+            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Images (PNG, JPEG)", "*.png", "*.jpg", "*.jpeg"));
+            java.io.File f = fc.showOpenDialog(scroll.getScene().getWindow());
+            if (f == null) return;
+            s.recordWatermark = f.getAbsolutePath();
+            s.save();
+            wm.setText(s.recordWatermark);
+        });
+        clear.setOnAction(e -> { s.recordWatermark = ""; s.save(); wm.setText("No watermark"); });
+        g.addRow(4, new Label("Watermark"), new HBox(8, choose, clear, wm));
+        Label note = new Label("The watermark is printed centred at low opacity on every PDF page. EmbedLab bundles no logo. Files are named like "
+                + "\"ES PR-01 <Register No>.pdf\"; the name and register number come from Your details above.");
+        note.setWrapText(true);
+        note.getStyleClass().add("muted");
+        return new VBox(8, g, note);
     }
 
     private TextField field(String value, java.util.function.Consumer<String> setter) {

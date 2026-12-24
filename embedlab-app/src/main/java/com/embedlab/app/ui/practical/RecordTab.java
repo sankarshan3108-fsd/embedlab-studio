@@ -1,402 +1,377 @@
 package com.embedlab.app.ui.practical;
 
-import com.embedlab.app.AppContext;
+import com.embedlab.app.record.RecordDrafts;
 import com.embedlab.app.ui.Dialogs;
-import com.embedlab.circuit.api.ComponentModel;
-import com.embedlab.circuit.render.SchematicRenderer;
-import com.embedlab.workspace.io.PracticalIO;
-import com.embedlab.workspace.model.LabRecord;
-import com.embedlab.workspace.model.LabRecord.Section;
-import com.embedlab.workspace.record.RecordContent;
-import com.embedlab.workspace.record.RecordPdf;
-import javafx.beans.property.SimpleStringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
+import com.embedlab.app.ui.Icons;
+import com.embedlab.app.ui.Toasts;
+import com.embedlab.assess.progress.ProgressStore;
+import com.embedlab.content.labmanual.Experiment;
+import com.embedlab.content.labmanual.LabManual;
+import com.embedlab.workspace.model.PracticumRecord;
+import com.embedlab.workspace.record.RecordDocument;
+import com.embedlab.workspace.record.RecordDocxWriter;
+import com.embedlab.workspace.record.RecordPdfWriter;
+import com.embedlab.workspace.settings.AppSettings;
+import javafx.animation.PauseTransition;
+import javafx.concurrent.Task;
+import javafx.embed.swing.SwingFXUtils;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.ContextMenu;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
-import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
-import javafx.scene.control.cell.TextFieldTableCell;
-import javafx.scene.layout.GridPane;
+import javafx.scene.control.TitledPane;
+import javafx.scene.control.ToolBar;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.util.Duration;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.rendering.PDFRenderer;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Lab-record builder: header, editable/reorderable sections with auto content, and PDF export. */
+/**
+ * Record tab: every section of the OBCFC practicum record as an editable form, with a live page preview of the PDF and
+ * PDF / Word export. Sections I–X and XVII–XIX start as drafts from the Lab Manual guide; XI–XVI are the student's.
+ */
 final class RecordTab implements PracticalTab {
 
     private final PracticalContext ctx;
-    private final SplitPane root = new SplitPane();
-    private final ObservableList<Section> sections = FXCollections.observableArrayList();
-    private final ListView<Section> list = new ListView<>(sections);
-    private final VBox editor = new VBox(8);
     private final Supplier<byte[]> schematicPng;
-    private TextField titleField;
+    private final BorderPane root = new BorderPane();
+    private final VBox form = new VBox(10);
+    private final ImageView page = new ImageView();
+    private final Label pageLabel = new Label();
+    private final PauseTransition debounce = new PauseTransition(Duration.millis(700));
+    private byte[] lastPdf;
+    private int pageIndex;
+    private int pages = 1;
+    private boolean building;
 
     RecordTab(PracticalContext ctx, Supplier<byte[]> schematicPng) {
         this.ctx = ctx;
         this.schematicPng = schematicPng;
-        VBox left = new VBox(8);
-        left.setPadding(new Insets(10));
-        Label h = new Label("Record");
-        h.getStyleClass().add("section-title");
-        left.getChildren().addAll(h, header(), new Label("Sections (tick to include; reorder with ↑ ↓)"), list, sectionButtons(), exportBar());
-        VBox.setVgrow(list, Priority.ALWAYS);
-        list.setCellFactory(lv -> new ListCell<>() {
-            @Override protected void updateItem(Section s, boolean empty) {
-                super.updateItem(s, empty);
-                if (empty || s == null) { setGraphic(null); setText(null); return; }
-                CheckBox cb = new CheckBox(s.title == null || s.title.isBlank() ? s.kind.defaultTitle : s.title);
-                cb.setSelected(s.enabled);
-                cb.selectedProperty().addListener((o, a, b) -> { s.enabled = b; ctx.changed(); });
-                Label auto = new Label(autoLabel(s));
-                auto.getStyleClass().add("muted");
-                setGraphic(new HBox(8, cb, auto));
-                setText(null);
-            }
-        });
-        list.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> showEditor(b));
-        editor.setPadding(new Insets(10));
-        ScrollPane sp = new ScrollPane(editor);
-        sp.setFitToWidth(true);
-        root.getItems().addAll(left, sp);
-        root.setDividerPositions(0.34);
-        reload();
+        debounce.setOnFinished(e -> refreshPreview());
+        root.setTop(toolbar());
+        ScrollPane fs = new ScrollPane(form);
+        fs.setFitToWidth(true);
+        form.setPadding(new Insets(10));
+        Button prev = Icons.iconOnly(new Button(), org.kordamp.ikonli.feather.Feather.CHEVRON_LEFT, "Previous page");
+        Button next = Icons.iconOnly(new Button(), Icons.CHEVRON_RIGHT, "Next page");
+        prev.setOnAction(e -> { if (pageIndex > 0) { pageIndex--; renderPage(); } });
+        next.setOnAction(e -> { if (pageIndex < pages - 1) { pageIndex++; renderPage(); } });
+        Button refresh = new Button("Refresh preview");
+        refresh.setOnAction(e -> refreshPreview());
+        HBox nav = new HBox(8, prev, pageLabel, next, refresh);
+        nav.setAlignment(Pos.CENTER_LEFT);
+        nav.setPadding(new Insets(6));
+        page.setPreserveRatio(true);
+        page.setSmooth(true);
+        ScrollPane ps = new ScrollPane(page);
+        ps.setFitToWidth(true);
+        ps.getStyleClass().add("record-preview");
+        page.fitWidthProperty().bind(ps.widthProperty().subtract(24));
+        BorderPane preview = new BorderPane(ps);
+        preview.setTop(nav);
+        SplitPane split = new SplitPane(fs, preview);
+        split.setDividerPositions(0.5);
+        root.setCenter(split);
+        buildForm();
     }
 
-    private static String autoLabel(Section s) {
-        return switch (s.kind) {
-            case COMPONENTS, CONNECTIONS -> "auto";
-            case CIRCUIT -> "auto image";
-            case PROGRAM -> "auto listing";
-            case OUTPUT -> "graphs";
-            case OBSERVATIONS -> "table";
-            default -> "";
-        };
-    }
+    private PracticumRecord rec() { return ctx.practical().practicum; }
 
-    private LabRecord rec() { return ctx.practical().record; }
-
-    private Node header() {
-        GridPane g = new GridPane();
-        g.setHgap(8);
-        g.setVgap(6);
-        titleField = new TextField(rec().practicalTitle == null || rec().practicalTitle.isBlank() ? ctx.practical().title : rec().practicalTitle);
-        titleField.textProperty().addListener((o, a, b) -> { rec().practicalTitle = b; ctx.session().titleProperty().set(b); });
-        TextField number = new TextField(rec().practicalNumber);
-        number.setPromptText("optional, e.g. 4 or Ex 2b");
-        number.setTooltip(new Tooltip("Type the number your lab manual uses. EmbedLab never numbers practicals itself."));
-        number.textProperty().addListener((o, a, b) -> { rec().practicalNumber = b; ctx.changed(); });
-        TextField date = new TextField(rec().date);
-        date.textProperty().addListener((o, a, b) -> { rec().date = b; ctx.changed(); });
-        g.addRow(0, new Label("Title"), titleField);
-        titleField.setPrefColumnCount(28);
-        javafx.scene.layout.GridPane.setHgrow(titleField, Priority.ALWAYS);
-        g.addRow(1, new Label("Practical no."), number);
-        g.addRow(2, new Label("Date"), date);
-        Label who = new Label("Name, register number, department and course come from Settings.");
-        who.getStyleClass().add("muted");
-        who.setWrapText(true);
-        return new VBox(6, g, who);
-    }
-
-    private Node sectionButtons() {
-        Button up = new Button("↑");
-        up.setOnAction(e -> move(-1));
-        Button down = new Button("↓");
-        down.setOnAction(e -> move(1));
-        Button add = new Button("＋ Section");
-        add.setOnAction(e -> {
-            Section s = new Section(LabRecord.Kind.CUSTOM);
-            s.title = "Notes";
-            rec().sections.add(s);
-            reload();
-            list.getSelectionModel().select(s);
-            ctx.changed();
-        });
-        Button del = new Button("Remove");
-        del.setOnAction(e -> {
-            Section s = list.getSelectionModel().getSelectedItem();
-            if (s != null && Dialogs.confirm("Remove section", "Remove the section \"" + s.title + "\" and its text?")) {
-                rec().sections.remove(s);
-                reload();
-                ctx.changed();
-            }
-        });
-        return new HBox(6, up, down, add, del);
-    }
-
-    private void move(int d) {
-        int i = list.getSelectionModel().getSelectedIndex();
-        int j = i + d;
-        if (i < 0 || j < 0 || j >= rec().sections.size()) return;
-        Section s = rec().sections.remove(i);
-        rec().sections.add(j, s);
-        reload();
-        list.getSelectionModel().select(j);
+    private void changed() {
         ctx.changed();
+        debounce.playFromStart();
     }
 
-    private Node exportBar() {
-        Button pdf = new Button("⤓ Export PDF…");
+    // ================================================================== toolbar
+
+    private Node toolbar() {
+        Button fill = Icons.on(new Button("Fill drafts from the Lab Manual"), Icons.LAB_MANUAL);
+        fill.setOnAction(e -> fillDrafts());
+        Button pdf = Icons.on(new Button("Export PDF…"), Icons.EXPORT);
         pdf.getStyleClass().add("accent");
-        pdf.setOnAction(e -> exportPdf());
-        return new HBox(8, pdf);
+        pdf.setOnAction(e -> export(false));
+        Button docx = Icons.on(new Button("Export Word…"), Icons.FILE);
+        docx.setOnAction(e -> export(true));
+        Label hint = new Label("Header, footer, name and register number: Settings → Practicum record");
+        hint.getStyleClass().add("muted");
+        Region sp = new Region();
+        HBox.setHgrow(sp, Priority.ALWAYS);
+        return new ToolBar(fill, sp, hint, docx, pdf);
     }
 
-    private void exportPdf() {
-        ctx.view().flushAll();
+    private void fillDrafts() {
+        String id = ctx.practical().experimentId;
+        Experiment e = id == null || id.isBlank() ? null : LabManual.get().experiment(id).orElse(null);
+        if (e == null) {
+            ComboBox<Experiment> pick = new ComboBox<>();
+            pick.getItems().setAll(LabManual.get().experiments());
+            pick.setValue(pick.getItems().get(0));
+            pick.setConverter(new javafx.util.StringConverter<>() {
+                @Override public String toString(Experiment x) { return x == null ? "" : "Exp " + x.number + " — " + x.shortTitle; }
+                @Override public Experiment fromString(String s) { return null; }
+            });
+            if (!Dialogs.confirm("Fill drafts", "This practical was not started from a guide. Use the drafts of the first experiment in the list? "
+                    + "(Start the practical from the guide's 'New practical for this experiment' to link it.)")) return;
+            e = pick.getValue();
+        }
+        if (!rec().isBlank() && !Dialogs.confirm("Fill drafts", "Replace sections I–X and XVII–XIX with the drafts of Exp " + e.number
+                + "? Your practicum number, date and sections XI–XVI are kept.")) return;
+        RecordDrafts.fill(rec(), e);
+        buildForm();
+        changed();
+        Toasts.ok("Drafts filled from the Exp " + e.number + " guide — edit them freely.");
+    }
+
+    private RecordDocument document() throws Exception {
+        AppSettings s = ctx.app().settings();
+        byte[] wm = null;
+        if (s.recordWatermark != null && !s.recordWatermark.isBlank()) {
+            try { wm = Files.readAllBytes(Path.of(s.recordWatermark)); } catch (Exception ignored) { wm = null; }
+        }
+        byte[] png = rec().includeSchematic ? schematicPng.get() : null;
+        return RecordDocument.build(ctx.practical(), ctx.registry(), new RecordDocument.Meta(s.studentName, s.registerNumber,
+                s.recordHeaderLeft, s.recordHeaderRight, s.recordFooterLeft, wm, png));
+    }
+
+    private void export(boolean word) {
+        AppSettings s = ctx.app().settings();
         FileChooser fc = new FileChooser();
-        fc.setTitle("Export lab record");
-        String base = PracticalIO.suggestedFileName(titleField.getText()).replace(PracticalIO.EXTENSION, "");
-        fc.setInitialFileName(base + "-record.pdf");
-        fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF document", "*.pdf"));
-        if (ctx.session().file() != null && ctx.session().file().getParent() != null)
-            fc.setInitialDirectory(ctx.session().file().getParent().toFile());
-        File f = fc.showSaveDialog(Dialogs.owner());
+        fc.setTitle(word ? "Export the practicum record (Word)" : "Export the practicum record (PDF)");
+        fc.setInitialFileName(RecordDrafts.fileBase(s.recordFilePrefix, rec().practicumNo, s.registerNumber) + (word ? ".docx" : ".pdf"));
+        fc.getExtensionFilters().add(word ? new FileChooser.ExtensionFilter("Word document (*.docx)", "*.docx")
+                : new FileChooser.ExtensionFilter("PDF document (*.pdf)", "*.pdf"));
+        File f = fc.showSaveDialog(root.getScene().getWindow());
         if (f == null) return;
         try {
-            RecordPdf.export(ctx.practical(), ctx.registry(), RecordPdf.Header.of(ctx.app().settings()), schematicPng.get(), f.toPath());
-            ctx.app().console(AppContext.ConsoleLevel.INFO, "Record", "Lab record exported to " + f, () ->
-                    ctx.app().hostServices().showDocument(f.toURI().toString()));
-            if (Dialogs.confirm("Record exported", "Saved to\n" + f + "\n\nOpen it now?")) ctx.app().hostServices().showDocument(f.toURI().toString());
+            RecordDocument d = document();
+            Files.write(f.toPath(), word ? RecordDocxWriter.write(d) : RecordPdfWriter.write(d));
+            String exp = ctx.practical().experimentId;
+            if (exp != null && !exp.isBlank()) ctx.app().progress().experimentStep(exp, ProgressStore.Step.RECORD_EXPORTED, "Exported the record of " + exp);
+            Toasts.ok("Saved " + f.getName());
         } catch (Exception ex) {
-            Dialogs.error("Export failed", "The PDF could not be written: " + ex.getMessage(), ex);
+            Dialogs.error("Export failed", ex.getMessage());
         }
     }
 
-    // ------------------------------------------------------------------ section editors
+    // ================================================================== preview
 
-    private void showEditor(Section s) {
-        editor.getChildren().clear();
-        if (s == null) {
-            Label l = new Label("Select a section on the left to edit it.");
-            l.getStyleClass().add("muted");
-            editor.getChildren().add(l);
-            return;
-        }
-        TextField title = new TextField(s.title);
-        title.textProperty().addListener((o, a, b) -> { s.title = b; ctx.changed(); list.refresh(); });
-        TextArea text = new TextArea(s.text);
-        text.setWrapText(true);
-        text.setPrefRowCount(s.kind == LabRecord.Kind.THEORY || s.kind == LabRecord.Kind.CUSTOM ? 14 : 6);
-        text.setPromptText(prompt(s.kind));
-        text.textProperty().addListener((o, a, b) -> { s.text = b; ctx.changed(); });
-        editor.getChildren().addAll(new Label("Heading"), title, new Label("Text (blank line = new paragraph, \"- \" = bullet)"), text);
-        switch (s.kind) {
-            case COMPONENTS -> editor.getChildren().add(preview("Bill of materials (generated from the circuit)",
-                    RecordContent.bom(ctx.practical().schematic, ctx.registry()).stream()
-                            .map(b -> b.quantity() + " × " + b.component() + " — " + b.value() + "  (" + b.references() + ")").toList()));
-            case CONNECTIONS -> editor.getChildren().add(preview("Connections (generated from the netlist)",
-                    RecordContent.connections(ctx.practical().schematic, ctx.registry()).stream().map(c -> c.net() + ": " + c.pins()).toList()));
-            case CIRCUIT -> editor.getChildren().add(preview("The current schematic is inserted as a figure.", List.of()));
-            case PROGRAM -> editor.getChildren().add(checklist("Files to list (none ticked = all files)",
-                    ctx.practical().sources.stream().map(x -> x.name).toList(), s.programFiles));
-            case OUTPUT -> editor.getChildren().add(checklist("Graphs to include (none ticked = all graphs)",
-                    ctx.practical().graphs.stream().map(g -> g.id + "|" + g.title).toList(), s.graphIds));
-            case OBSERVATIONS -> editor.getChildren().add(observationEditor(s));
-            default -> { }
-        }
-    }
-
-    private static String prompt(LabRecord.Kind k) {
-        return switch (k) {
-            case AIM -> "e.g. To blink an LED at 1 Hz using a timer interrupt.";
-            case THEORY -> "Explain the principle in your own words.";
-            case CALCULATIONS -> "e.g. R = (Vs − Vf) / If = (3.3 − 2.0) / 0.010 = 130 Ω";
-            case RESULT -> "State what you observed and whether the aim was achieved.";
-            case VIVA -> "Questions and answers you prepared.";
-            default -> "";
+    private void refreshPreview() {
+        if (building || root.getScene() == null) return;
+        building = true;
+        Task<byte[]> t = new Task<>() {
+            @Override protected byte[] call() throws Exception { return RecordPdfWriter.write(document()); }
         };
+        t.setOnSucceeded(e -> {
+            building = false;
+            lastPdf = t.getValue();
+            renderPage();
+        });
+        t.setOnFailed(e -> { building = false; pageLabel.setText("Preview failed: " + t.getException().getMessage()); });
+        Thread th = new Thread(t, "record-preview");
+        th.setDaemon(true);
+        th.start();
     }
 
-    private Node preview(String heading, List<String> lines) {
-        VBox v = new VBox(4, sub(heading));
-        if (lines.isEmpty() && !heading.startsWith("The current")) v.getChildren().add(muted("(nothing yet)"));
-        for (String l : lines) v.getChildren().add(new Label(l));
-        return v;
-    }
-
-    private Node checklist(String heading, List<String> items, List<String> selected) {
-        VBox v = new VBox(4, sub(heading));
-        if (items.isEmpty()) v.getChildren().add(muted("(none in this practical yet)"));
-        for (String item : items) {
-            String key = item.contains("|") ? item.substring(0, item.indexOf('|')) : item;
-            String label = item.contains("|") ? item.substring(item.indexOf('|') + 1) : item;
-            CheckBox cb = new CheckBox(label);
-            cb.setSelected(selected.contains(key));
-            cb.selectedProperty().addListener((o, a, b) -> {
-                if (b) { if (!selected.contains(key)) selected.add(key); } else selected.remove(key);
-                ctx.changed();
-            });
-            v.getChildren().add(cb);
-        }
-        return v;
-    }
-
-    @SuppressWarnings("unchecked")
-    private Node observationEditor(Section s) {
-        if (s.table == null) s.table = new LabRecord.ObservationTable();
-        LabRecord.ObservationTable t = s.table;
-        TableView<List<String>> tv = new TableView<>();
-        tv.setEditable(true);
-        tv.getSelectionModel().setCellSelectionEnabled(true);
-        Runnable rebuild = new Runnable() {
-            @Override public void run() {
-                tv.getColumns().clear();
-                for (int c = 0; c < t.columns.size(); c++) {
-                    int ci = c;
-                    TableColumn<List<String>, String> col = new TableColumn<>(t.columns.get(c));
-                    col.setCellValueFactory(x -> new SimpleStringProperty(ci < x.getValue().size() ? x.getValue().get(ci) : ""));
-                    col.setCellFactory(TextFieldTableCell.forTableColumn());
-                    col.setOnEditCommit(e -> { setCell(t, tv.getItems().indexOf(e.getRowValue()), ci, e.getNewValue()); ctx.changed(); });
-                    col.setPrefWidth(120);
-                    tv.getColumns().add(col);
+    private void renderPage() {
+        if (lastPdf == null) return;
+        byte[] pdf = lastPdf;
+        int want = pageIndex;
+        Task<javafx.scene.image.Image> t = new Task<>() {
+            @Override protected javafx.scene.image.Image call() throws Exception {
+                try (var d = Loader.loadPDF(pdf)) {
+                    pages = d.getNumberOfPages();
+                    int i = Math.min(want, pages - 1);
+                    return SwingFXUtils.toFXImage(new PDFRenderer(d).renderImageWithDPI(i, 96), null);
                 }
-                tv.getItems().setAll(t.rows);
             }
         };
-        rebuild.run();
-        tv.setPrefHeight(240);
-        tv.setPlaceholder(new Label("No rows. Click ＋ Row."));
-        Button addRow = new Button("＋ Row");
-        addRow.setOnAction(e -> {
-            List<String> row = new ArrayList<>();
-            for (int i = 0; i < t.columns.size(); i++) row.add(i == 0 ? String.valueOf(t.rows.size() + 1) : "");
-            t.rows.add(row);
-            rebuild.run();
-            ctx.changed();
+        t.setOnSucceeded(e -> {
+            page.setImage(t.getValue());
+            pageIndex = Math.min(pageIndex, pages - 1);
+            pageLabel.setText("Page " + (pageIndex + 1) + " of " + pages);
         });
-        Button delRow = new Button("Remove row");
-        delRow.setOnAction(e -> {
-            int i = tv.getSelectionModel().getSelectedIndex();
-            if (i >= 0) { t.rows.remove(i); rebuild.run(); ctx.changed(); }
-        });
-        Button addCol = new Button("＋ Column");
-        addCol.setOnAction(e -> Dialogs.prompt("Add column", "Column heading (with unit), e.g. Voltage (V)", "").ifPresent(n -> {
-            if (n.isBlank()) return;
-            t.columns = new ArrayList<>(t.columns);
-            t.columns.add(n);
-            for (List<String> r : t.rows) r.add("");
-            rebuild.run();
-            ctx.changed();
-        }));
-        Button renCol = new Button("Rename column");
-        renCol.setOnAction(e -> {
-            var pos = tv.getSelectionModel().getSelectedCells();
-            int c = pos.isEmpty() ? 0 : pos.get(0).getColumn();
-            if (c < 0 || c >= t.columns.size()) return;
-            Dialogs.prompt("Rename column", "New heading", t.columns.get(c)).ifPresent(n -> {
-                t.columns = new ArrayList<>(t.columns);
-                t.columns.set(c, n);
-                rebuild.run();
-                ctx.changed();
-            });
-        });
-        Button delCol = new Button("Remove column");
-        delCol.setOnAction(e -> {
-            var pos = tv.getSelectionModel().getSelectedCells();
-            if (pos.isEmpty() || t.columns.size() <= 1) return;
-            int c = pos.get(0).getColumn();
-            t.columns = new ArrayList<>(t.columns);
-            t.columns.remove(c);
-            for (List<String> r : t.rows) if (c < r.size()) r.remove(c);
-            rebuild.run();
-            ctx.changed();
-        });
-        Button capture = new Button("⊕ Capture reading");
-        capture.setTooltip(new Tooltip("Insert a live reading (probe, meter, LED current, board counters…) into the selected cell."));
+        Thread th = new Thread(t, "record-page");
+        th.setDaemon(true);
+        th.start();
+    }
+
+    // ================================================================== form
+
+    private static List<String> lines(String s) {
+        List<String> out = new ArrayList<>();
+        for (String l : s.split("\n")) if (!l.isBlank()) out.add(l.strip());
+        return out;
+    }
+
+    private TextField field(String value, Consumer<String> set) {
+        TextField f = new TextField(value);
+        f.textProperty().addListener((o, a, b) -> { set.accept(b); changed(); });
+        return f;
+    }
+
+    private TextArea area(String value, int rows, Consumer<String> set) {
+        TextArea a = new TextArea(value);
+        a.setWrapText(true);
+        a.setPrefRowCount(rows);
+        a.textProperty().addListener((o, x, b) -> { set.accept(b); changed(); });
+        return a;
+    }
+
+    private TextArea listArea(List<String> value, int rows, Consumer<List<String>> set) {
+        return area(String.join("\n", value), rows, s -> set.accept(lines(s)));
+    }
+
+    private void section(String title, String hint, boolean expanded, Node... content) {
+        VBox box = new VBox(6);
+        if (!hint.isBlank()) {
+            Label h = new Label(hint);
+            h.getStyleClass().add("muted");
+            h.setWrapText(true);
+            box.getChildren().add(h);
+        }
+        box.getChildren().addAll(content);
+        TitledPane tp = new TitledPane(title, box);
+        tp.setExpanded(expanded);
+        form.getChildren().add(tp);
+    }
+
+    private static Label label(String s) { Label l = new Label(s); l.getStyleClass().add("h3"); return l; }
+
+    private void buildForm() {
+        form.getChildren().clear();
+        PracticumRecord r = rec();
+        HBox top = new HBox(10, new Label("Practicum No."), field(r.practicumNo, v -> r.practicumNo = v), new Label("Date"), field(r.date, v -> r.date = v));
+        top.setAlignment(Pos.CENTER_LEFT);
+        Label source = new Label(r.draftFrom.isBlank() ? "No drafts yet — press 'Fill drafts from the Lab Manual'." : "Drafts from the " + r.draftFrom + " guide (edit freely).");
+        source.getStyleClass().add("muted");
+        form.getChildren().addAll(top, label("Title"), field(r.title, v -> r.title = v), source);
+
+        section("I. Practical Significance", "", true, area(r.significance, 5, v -> r.significance = v));
+        section("II. Competency and Industry-Specific Practical Skills", "Competency, then one skill per line ending with (PDO) or (CDO). The first word of each line prints bold-italic-underlined.",
+                false, field(r.competency, v -> r.competency = v), listArea(r.skills, 4, v -> r.skills = v));
+        section("III. Relevant CO(s)", "As stated in the Course Structure.", false, field(r.coText, v -> r.coText = v));
+        section("IV. Practical Outcome (PrO)", "", false, field(r.practicalOutcome, v -> r.practicalOutcome = v));
+        section("V. Related ADO(s)", "One per line.", false, listArea(r.ado, 3, v -> r.ado = v));
+        section("VI. Minimum Underpinning Theory", "Separate paragraphs with a blank line.", false, area(r.theory, 8, v -> r.theory = v));
+        CheckBox sch = new CheckBox("Include my schematic from the Workbench as Fig. 1");
+        sch.setSelected(r.includeSchematic);
+        sch.selectedProperty().addListener((o, a, b) -> { r.includeSchematic = b; changed(); });
+        CheckBox pins = new CheckBox("Include the pin-connection table");
+        pins.setSelected(r.includePinTable);
+        pins.selectedProperty().addListener((o, a, b) -> { r.includePinTable = b; changed(); });
+        section("VII. Practicum Set-up / Circuit Diagram", "", false, sch, new Label("Figure caption"), field(r.figureCaption, v -> r.figureCaption = v), pins);
+        section("VIII. Resources Required", "Filled automatically from the parts and boards of this practical.", false);
+        section("IX. Safety Precautions", "One per line.", false, listArea(r.safety, 4, v -> r.safety = v));
+        section("X. Procedure (Self-Instructional)", "One step per line.", false, listArea(r.procedure, 8, v -> r.procedure = v));
+        CheckBox st = new CheckBox("Static code listing");
+        st.setSelected(r.includeStatic);
+        st.selectedProperty().addListener((o, a, b) -> { r.includeStatic = b; changed(); });
+        CheckBox dy = new CheckBox("Dynamic code listing");
+        dy.setSelected(r.includeDynamic);
+        dy.selectedProperty().addListener((o, a, b) -> { r.includeDynamic = b; changed(); });
+        TextArea sample = area(r.sampleOutput, 6, v -> r.sampleOutput = v);
+        sample.getStyleClass().add("mono");
+        Button capture = new Button("Capture Serial Monitor output");
         capture.setOnAction(e -> {
-            var pos = tv.getSelectionModel().getSelectedCells();
-            if (pos.isEmpty()) { Dialogs.info("Capture", "Select a cell in the table first."); return; }
-            int row = pos.get(0).getRow(), col = pos.get(0).getColumn();
-            ContextMenu menu = captureMenu(v -> { setCell(t, row, col, v); rebuild.run(); ctx.changed(); });
-            menu.show(capture, javafx.geometry.Side.BOTTOM, 0, 0);
+            var run = ctx.sim().runner();
+            String txt = run == null ? "" : run.environment().serial().transcripts();
+            if (txt.isBlank()) { Toasts.info("Run the practical first — nothing has been printed yet."); return; }
+            String[] all = txt.split("\n");
+            sample.setText(String.join("\n", Arrays.copyOfRange(all, Math.max(0, all.length - 40), all.length)));
         });
-        VBox v = new VBox(6, sub("Observation table"), tv, new HBox(6, addRow, delRow, addCol, renCol, delCol), new HBox(6, capture),
-                muted("Run the simulation, select a cell, then click Capture to copy a live reading into it."));
-        return v;
+        section("Listings and Sample Input & Sample Output", "The board programs are printed in a monospace font; the sample output is your captured Serial output.",
+                false, new HBox(12, st, dy), capture, sample);
+
+        TextArea used = area(resourcesText(r), 4, v -> r.resourcesUsed = parseResources(v));
+        used.setPromptText("ESP32 DevKit V1 | Espressif | ESP32-WROOM-32, 30 pins | 1 | ");
+        section("XI. Actual Resources Used", "One per line: resource | make | details | quantity | remarks", false, used);
+        section("XII. Actual Procedure Followed", "", false, area(r.actualProcedure, 5, v -> r.actualProcedure = v));
+        TextField cols = field(String.join(" | ", r.observations.columns), v -> r.observations.columns = new ArrayList<>(splitBar(v)));
+        TextArea rows = area(rowsText(r.observations.rows), 5, v -> { List<List<String>> out = new ArrayList<>(); for (String l : lines(v)) out.add(splitBar(l)); r.observations.rows = out; });
+        section("XIII. Observations and Dimensional Measurement", "Columns separated by |, then one row per line.", false, new Label("Columns"), cols, new Label("Rows"), rows);
+        section("XIV. Results/Observations", "", false, area(r.results, 4, v -> r.results = v));
+        section("XV. Interpretation of Results", "", false, area(r.interpretation, 4, v -> r.interpretation = v));
+        section("XVI. Conclusions", "", false, area(r.conclusions, 4, v -> r.conclusions = v));
+        section("XVII. Suggested Practicum Related Questions", "One per line.", false, listArea(r.questions, 3, v -> r.questions = v));
+        section("XVIII. References / Suggestions for further reading", "One per line.", false, listArea(r.references, 3, v -> r.references = v));
+        section("XIX. Suggested Assessment Scheme", "One indicator per line: text | maximum marks (default 18 process + 12 product = 30).", false,
+                new Label("Process-related skills"), area(rubricText(r.process), 4, v -> r.process = parseRubric(v)),
+                new Label("Product-related skills"), area(rubricText(r.product), 6, v -> r.product = parseRubric(v)));
+        debounce.playFromStart();
     }
 
-    private static void setCell(LabRecord.ObservationTable t, int row, int col, String value) {
-        if (row < 0 || row >= t.rows.size()) return;
-        List<String> r = new ArrayList<>(t.rows.get(row));
-        while (r.size() <= col) r.add("");
-        r.set(col, value);
-        t.rows.set(row, r);
+    private static List<String> splitBar(String s) {
+        List<String> out = new ArrayList<>();
+        for (String p : s.split("\\|", -1)) out.add(p.strip());
+        return out;
     }
 
-    private ContextMenu captureMenu(java.util.function.Consumer<String> sink) {
-        ContextMenu m = new ContextMenu();
-        SchematicRenderer.Live live = ctx.sim().live();
-        if (live == null) {
-            MenuItem none = new MenuItem("Run the simulation first — readings come from the running circuit.");
-            none.setDisable(true);
-            m.getItems().add(none);
-            return m;
+    private static String rowsText(List<List<String>> rows) {
+        List<String> out = new ArrayList<>();
+        for (List<String> r : rows) out.add(String.join(" | ", r));
+        return String.join("\n", out);
+    }
+
+    private static String resourcesText(PracticumRecord r) {
+        List<String> out = new ArrayList<>();
+        for (PracticumRecord.ResourceUsed u : r.resourcesUsed) out.add(String.join(" | ", u.resource, u.make, u.details, u.quantity, u.remarks));
+        return String.join("\n", out);
+    }
+
+    private static List<PracticumRecord.ResourceUsed> parseResources(String s) {
+        List<PracticumRecord.ResourceUsed> out = new ArrayList<>();
+        for (String l : lines(s)) {
+            List<String> p = splitBar(l);
+            while (p.size() < 5) p.add("");
+            out.add(new PracticumRecord.ResourceUsed(p.get(0), p.get(1), p.get(2), p.get(3), p.get(4)));
         }
-        for (var c : ctx.practical().schematic.components) {
-            ComponentModel model = live.model(c.id);
-            if (model == null) continue;
-            for (ComponentModel.Readout r : model.readouts(live.now())) {
-                String label = c.id + (r.label().isBlank() ? "" : " " + r.label()) + " = " + r.value();
-                MenuItem mi = new MenuItem(label);
-                mi.setOnAction(e -> sink.accept(r.value()));
-                m.getItems().add(mi);
+        return out;
+    }
+
+    private static String rubricText(List<PracticumRecord.Rubric> rs) {
+        List<String> out = new ArrayList<>();
+        for (PracticumRecord.Rubric x : rs) out.add(x.text + " | " + x.marks);
+        return String.join("\n", out);
+    }
+
+    private static List<PracticumRecord.Rubric> parseRubric(String s) {
+        List<PracticumRecord.Rubric> out = new ArrayList<>();
+        for (String l : lines(s)) {
+            int bar = l.lastIndexOf('|');
+            int m = 0;
+            String text = l;
+            if (bar > 0) {
+                try { m = Integer.parseInt(l.substring(bar + 1).strip()); text = l.substring(0, bar).strip(); } catch (NumberFormatException ignored) { }
             }
+            out.add(new PracticumRecord.Rubric(text, m));
         }
-        if (m.getItems().isEmpty()) {
-            MenuItem none = new MenuItem("No readings available. Add a probe or meter to the circuit.");
-            none.setDisable(true);
-            m.getItems().add(none);
-        }
-        return m;
-    }
-
-    private static Label sub(String s) {
-        Label l = new Label(s);
-        l.setStyle("-fx-font-weight: bold;");
-        l.setWrapText(true);
-        return l;
-    }
-
-    private static Label muted(String s) {
-        Label l = new Label(s);
-        l.getStyleClass().add("muted");
-        l.setWrapText(true);
-        return l;
+        return out;
     }
 
     @Override public String name() { return PracticalView.RECORD; }
     @Override public Node node() { return root; }
-
-    @Override public void onSelected() {
-        if (titleField != null && (rec().practicalTitle == null || rec().practicalTitle.isBlank())) titleField.setText(ctx.practical().title);
-        showEditor(list.getSelectionModel().getSelectedItem());
-    }
-
-    @Override public void reload() {
-        Section sel = list.getSelectionModel().getSelectedItem();
-        sections.setAll(rec().sections);
-        if (sel != null && sections.contains(sel)) list.getSelectionModel().select(sel);
-        else if (!sections.isEmpty()) list.getSelectionModel().select(0);
-    }
+    @Override public void onSelected() { refreshPreview(); }
+    @Override public void reload() { buildForm(); }
 }

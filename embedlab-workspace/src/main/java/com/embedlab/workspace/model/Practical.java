@@ -33,6 +33,9 @@ public class Practical {
     public LabRecord record = new LabRecord();
     /** Non-volatile storage (ESP32 NVS / Preferences) of each board, by component id: survives resets and is saved here. */
     public Map<String, com.embedlab.mcu.Nvs> nvs = new LinkedHashMap<>();
+    /** The OBCFC practicum record (Record tab, PDF/DOCX export). */
+    public PracticumRecord practicum = new PracticumRecord();
+
     /** Simulated Wi-Fi access point settings. */
     public NetworkSettings network = new NetworkSettings();
 

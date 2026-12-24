@@ -20,8 +20,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | done |
 | 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | done |
 | 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | done |
-| 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | next |
-| 11 | Real-tool export (Wokwi sketch.ino + diagram.json, .s, .vhd + VCD, model_data.h) | |
+| 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | done |
+| 11 | Real-tool export (Wokwi sketch.ino + diagram.json, .s, .vhd + VCD, model_data.h) | next |
 | 12 | Accuracy tests for all 30 programs, screenshot review in both themes, release 2.0.0 (tag, CI installers, local .msi) | |
 
 ## v2.0 decisions (made without asking)
@@ -211,6 +211,26 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 - Tests: LabManualContentTest (15 complete guides, pins and part types exist, course topics resolve, correction notes,
   every program builds for its board: Arduino C++, LPC2148 C, ARM asm, VHDL), CircuitCheckerTest, GuideActionsTest.
 - Logs: build logs now go to target/logs/ (*.log gitignored).
+
+### Phase 10 — done
+- workspace: model/PracticumRecord (Practical.practicum; I–XIX fields, resources used, observation table, rubrics),
+  record/RecordDocument (blocks: Title, Heading, Para, ListBlock, Table with spans/section rows, Image, Listing, Dotted,
+  Note, SubHeading, EndMarker; build() from Practical + Meta), RecordPdfWriter (PDFBox; Tinos ×4 + Plex Mono embedded;
+  A4, borders at 22/25.5 pt, header/footer 9.5 pt, body 11.5/14.6 justified, hints 7.5 pt italic, header shading
+  #DCE6F2, per-column alignment, repeated table headers, glyph fallback, watermark alpha 0.12, 2nd pass "Page X of N"),
+  RecordDocxWriter (hand-written OOXML: pgBorders double, header/footer with PAGE/NUMPAGES fields, gridSpan/vMerge,
+  tblHeader rows, inline PNG, Courier New listings, dot-leader lines; watermark PDF-only). SerialHub transcripts (16 KB).
+  AppSettings recordHeaderLeft/Right, recordFooterLeft, recordWatermark, recordFilePrefix.
+- Decision: DOCX written as plain WordprocessingML instead of Apache POI (no 15 MB dependency, same structure).
+- Decision: the manual lists only CO numbers; CO statements, competency per module and ADOs are drafts in
+  app/record/RecordDrafts (editable; students paste the course structure wording).
+- content: record drafts (significance, 3 skills with PDO/CDO, PrO, theory, safety, procedure, 2 HOT questions,
+  references) for all 15 guides; rubric defaults 6/5/4/3 + 3/2/3/2/1/1.
+- app: RecordTab rewritten (form for every section, live preview via PDFRenderer, Export PDF/Word, capture Serial,
+  RECORD_EXPORTED progress), RecordDrafts.fill on "New practical for this experiment", Settings → Practicum record.
+- Tests: RecordPdfTest (structure strings, Page 1/N of N, DOCX parts well-formed + content, golden page-1 image
+  src/test/resources/golden/record-page1.png, 40 dpi grey, < 3 % mean difference; regenerate with
+  -Dgolden.update=true), RecordDraftsTest (all 15 experiments draft and export; file names).
 
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without
