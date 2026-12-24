@@ -234,7 +234,7 @@ final class ArmTools {
     // ================================================================== export
 
     /** The source as a stand-alone file for arm-none-eabi-as: with the vector table written out when the aid is on. */
-    static String exportSource(String file, String source, ArmAssembler.Result asm, boolean autoVectors) {
+    public static String exportSource(String file, String source, ArmAssembler.Result asm, boolean autoVectors) {
         StringBuilder sb = new StringBuilder();
         sb.append("@ ").append(file).append(" — exported from EmbedLab Studio for the GNU ARM toolchain\n");
         sb.append("@ Build: arm-none-eabi-as -mcpu=arm7tdmi -g -o prog.o ").append(file).append("\n");

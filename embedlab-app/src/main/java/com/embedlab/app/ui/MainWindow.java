@@ -239,6 +239,8 @@ public final class MainWindow {
         fillRecent();
         MenuItem exportFolder = item("Export…", null, () -> Extensions.exportPracticalFolder(ctx, this));
         exportFolder.disableProperty().bind(ctx.sessionProperty().isNull());
+        MenuItem realTools = item("Export for Real Tools (Wokwi, GNU ARM, GHDL)…", null, () -> com.embedlab.app.ui.code.RealToolExport.show(ctx, this));
+        realTools.disableProperty().bind(ctx.sessionProperty().isNull());
         MenuItem save = item("Save", "Shortcut+S", fileActions::save);
         MenuItem saveAs = item("Save As…", "Shortcut+Shift+S", fileActions::saveAs);
         MenuItem dup = item("Duplicate…", null, fileActions::duplicate);
@@ -249,7 +251,7 @@ public final class MainWindow {
         file.getItems().addAll(
                 item("New Practical…", "Shortcut+N", fileActions::newPractical),
                 item("Open…", "Shortcut+O", fileActions::open),
-                recentMenu, new SeparatorMenuItem(), save, saveAs, dup, exportFolder, new SeparatorMenuItem(), close);
+                recentMenu, new SeparatorMenuItem(), save, saveAs, dup, exportFolder, realTools, new SeparatorMenuItem(), close);
         if (!Platform.isMac()) {
             file.getItems().addAll(new SeparatorMenuItem(), item("Exit", null, () -> {
                 if (fileActions.closeCurrent()) javafx.application.Platform.exit();

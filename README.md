@@ -35,8 +35,8 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | 8 | **TinyML tools**: TFLite model inspector (FlatBuffer reader: tensors, shapes, int8 scale/zero point, ops) with `model_data.h` export, the **Mini quantizer** teaching tool (clearly not TensorFlow), the manual's Colab script with an "Open Google Colab" button; Exp 13–15 accuracy tests on the ESP32 | **done** |
 | 9 | **Lab Manual guides** for all 15 experiments (description, correction notes, redrawn reference circuit, components, Static/Dynamic code with "Copy into my practical", expected outcome, troubleshooting, 8–10 viva questions with model answers), **New practical for this experiment**, **Check my circuit**, the 25CS211 **course content** (Modules I–V, 18 topics) and progress per experiment | **done** |
 | 10 | **OBCFC practicum record**: Record tab with every section I–XIX, drafts from the guide, live page preview, **PDF** (PDFBox, Tinos, double border, header/footer, "Page X of N", optional watermark) and **Word (.docx)** export with the same structure | **done** |
-| 11 | Real-tool export (Wokwi, .s, .vhd + VCD, model_data.h) | next |
-| 12 | Accuracy tests, screenshot review and release 2.0.0 | planned |
+| 11 | **Export for real tools**: Wokwi project (sketch.ino + diagram.json, supported parts mapped, the rest listed), `.s` for arm-none-eabi-as / QEMU, `.vhd` + GHDL testbench + VCD, `model_data.h` | **done** |
+| 12 | Accuracy tests, screenshot review and release 2.0.0 | next |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the
 canvas code reads the same file, so the schematic, instruments and controls always match). One accent colour — signal
@@ -44,6 +44,14 @@ amber — plus semantic ok/warn/error/info colours. Wires are colour-blind safe:
 dashed, Hi-Z dotted, conflicts dash-dot. `ThemeContrastTest` checks WCAG AA contrast for both themes on every build.
 Settings → Appearance: Follow the system / Paper / Graphite, compact or comfortable density, UI scale 100–200 %,
 reduce motion. Focus rings appear for keyboard navigation (Ctrl/⌘+1…9 jump between views).
+
+**Phase 11 details.** File → **Export for Real Tools…** writes the practical for the tools the manual recommends:
+a **Wokwi** project for ESP32/Uno practicals (`sketch.ino` = the active program, `diagram.json` with Wokwi part types,
+pin names and wiring, `libraries.txt`, and a README listing parts substituted by potentiometers — soil, TMP36, vibration —
+and parts Wokwi does not have, such as the MOSFET, pump and BMP280), `.s` files for **arm-none-eabi-as / QEMU** with
+the vector table written out when the Auto vector table is on, and `.vhd` files with a generated **GHDL** testbench and
+a **VCD** for GTKWave or EDA Playground. `model_data.h` comes from Tools → TinyML Tools; single files can also be
+exported from the Code tab's ARM and VHDL menus.
 
 **Phase 10 details.** The **Record** tab of every practical edits the practicum record in the OBCFC format of the
 reference document: Practicum No. and Date, the bold underlined title, sections I–XIX with Roman numerals and the italic

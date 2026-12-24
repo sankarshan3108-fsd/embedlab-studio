@@ -21,8 +21,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | done |
 | 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | done |
 | 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | done |
-| 11 | Real-tool export (Wokwi sketch.ino + diagram.json, .s, .vhd + VCD, model_data.h) | next |
-| 12 | Accuracy tests for all 30 programs, screenshot review in both themes, release 2.0.0 (tag, CI installers, local .msi) | |
+| 11 | Real-tool export (Wokwi sketch.ino + diagram.json, .s, .vhd + VCD, model_data.h) | done |
+| 12 | Accuracy tests for all 30 programs, screenshot review in both themes, release 2.0.0 (tag, CI installers, local .msi) | next |
 
 ## v2.0 decisions (made without asking)
 - Reference files: renamed to the names the spec expects. Only a PDF of the practicum reference exists (no .docx);
@@ -231,6 +231,17 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 - Tests: RecordPdfTest (structure strings, Page 1/N of N, DOCX parts well-formed + content, golden page-1 image
   src/test/resources/golden/record-page1.png, 40 dpi grey, < 3 % mean difference; regenerate with
   -Dgolden.update=true), RecordDraftsTest (all 15 experiments draft and export; file names).
+
+### Phase 11 — done
+- workspace: export/WokwiExport (ESP32 → wokwi-esp32-devkit-v1 with D/VP/VN/TX0/RX0/GND.1 pin names, Uno →
+  wokwi-arduino-uno, LED/resistor/pushbutton/potentiometer/buzzer/DIP switch mapped; SOIL_MOISTURE/TMP36/LM35/VIBRATION
+  → potentiometer; others listed with advice; nets → chained connections, GROUND/VCC symbols → board GND.1/3V3/5V;
+  Serial Monitor wiring; libraries.txt for PubSubClient; README with Wokwi-GUEST hint and other boards' programs).
+- app: code/RealToolExport (bundle() + File menu "Export for Real Tools (Wokwi, GNU ARM, GHDL)…": wokwi/, arm/*.s via
+  ArmTools.exportSource (+ .c for LPC2148 C), vhdl/<entity>.vhd + tb_<entity>.vhd + <entity>.vcd from a default
+  testbench), summary dialog.
+- Tests: WokwiExportTest (Exp 2 mapping and wiring, substitutions/unsupported/libraries/README),
+  RealToolExportTest (ESP32, ARM .s re-assembles without the aid, FPGA .vhd/tb/VCD).
 
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without
