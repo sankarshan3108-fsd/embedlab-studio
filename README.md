@@ -31,8 +31,8 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | 4 | Lab components: capacitive soil sensor, TMP36 (LM35 kept), IRLZ44N/2N7000 MOSFET, BC547/2N2222 NPN, 1N4007, DC pump with flow readout, 4-switch array, 4-LED bank, Li-ion battery, analog vibration sensor (click to shake), pulse generator, **BMP280** and **SHT31** on I2C (real registers, CRC, addresses). New ERC rules. **Stop**, **Reset (EN)** and **Power cycle** controls, and ESP32 **NVS / Preferences** with an NVS inspector | **done** |
 | 5 | Simulated **Wi-Fi** access point and **MQTT broker** (`WiFi.begin/status`, `PubSubClient` `setServer/connect/connected/loop/publish/subscribe/setCallback`), **MQTT panel** with topic tree, live log, publish box and **Drop link** | **done** |
 | 6 | **ARM7TDMI** core (ARMv4T ARM state, banked registers, CPSR/SPSR, all exceptions, datasheet cycle counts), GNU-syntax **assembler**, listing, call harness, `.s` export, and the **LPC2148** board running register-level C (`lpc214x.h`, GPIO, PINSEL, EXTINT, VIC, EINT0 button, inline ARM assembly, printf → UART0) | **done** |
-| 7 | VHDL subset simulator, testbench, waveforms/VCD and FPGA board co-simulation | next |
-| 8 | TinyML tools | planned |
+| 7 | **VHDL** simulator (IEEE 1164 nine-value logic, numeric_std, delta cycles, clear errors with line numbers), **testbench** (clocks + stimulus table), **waveform viewer** with cursors and VCD export, GHDL testbench export, and the **FPGA board** co-simulated with the microcontrollers | **done** |
+| 8 | TinyML tools | next |
 | 9–12 | Lab Manual guides + Check my circuit, OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the
@@ -41,6 +41,18 @@ amber — plus semantic ok/warn/error/info colours. Wires are colour-blind safe:
 dashed, Hi-Z dotted, conflicts dash-dot. `ThemeContrastTest` checks WCAG AA contrast for both themes on every build.
 Settings → Appearance: Follow the system / Paper / Graphite, compact or comfortable density, UI scale 100–200 %,
 reduce motion. Focus rings appear for keyboard navigation (Ctrl/⌘+1…9 jump between views).
+
+**Phase 7 details.** VHDL designs (`.vhd`) run on a new **FPGA board**: a clock source (1 Hz … 50 MHz), switches
+SW0–SW3, LEDs LED0–LED7 (green, yellow, red for the traffic light) and a 3.3 V header IO0–IO15 that is wired to an ESP32
+or LPC2148 like any other part — Exp 12's FPGA counter drives the ESP32's GPIO16–19 and 23 live. The simulator covers
+the course subset (entity/port, architecture, signals with initial values, std_logic / std_logic_vector / unsigned /
+signed / integer / enumeration types, concurrent, `when … else` and `with … select` assignments, processes with
+sensitivity lists, if/case/for, `rising_edge`, numeric_std arithmetic and conversions) with exact delta-cycle
+semantics, and reports mistakes the way GHDL would: reading an `out` port, a signal driven by two processes, width or
+type mismatches, a missing `when others`, a combinational loop. **VHDL → Testbench & waveforms…** in the Code tab drives
+the inputs with clock generators and a stimulus table, shows a GTKWave-style waveform view (zoom, two cursors, buses in
+binary/hex/decimal), exports **VCD** and writes the design plus an equivalent **GHDL testbench**. **VHDL → Waveforms of
+the running FPGA board** records the board's signals during a circuit simulation.
 
 **Phase 6 details.** Two new boards: the **ARM7TDMI core** (for the assembly of Exp 7–9) and the **LPC2148** board
 (Exp 9 dynamic, Exp 11). Either runs a `.s` file on the ARM7TDMI core model or a `.c` file as register-level C, against

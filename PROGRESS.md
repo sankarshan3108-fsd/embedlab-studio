@@ -17,8 +17,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | 4 | Components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration, pulse gen…) + Reset/Power cycle + NVS | done |
 | 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | done |
 | 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | done |
-| 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | next |
-| 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | |
+| 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | done |
+| 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | next |
 | 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | |
 | 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | |
 | 11 | Real-tool export (Wokwi sketch.ino + diagram.json, .s, .vhd + VCD, model_data.h) | |
@@ -164,7 +164,7 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   inline MLA → "Filtered MAC Output: 125", call label on the board, Exp 8 with input memory, Exp 9 static on the
   board, Exp 9 dynamic IRQ count with the EINT0 button, Exp 11 chaser order + switch→LED map), ArmExportTest.
 
-### Phase 7 — in progress (groundwork committed with Phase 6)
+### Phase 7 — done (groundwork was committed with Phase 6)
 - New module `embedlab-hdl`: VhdlLexer/VhdlParser/VhdlAst (subset of §8), VType/Value/Logic (IEEE 1164 9-value
   tables), VhdlSim (elaboration with teaching errors: out-port read, two drivers, width/type mismatch, unknown
   packages; delta-cycle kernel, 1000-delta loop guard), Waveform (+ VCD), VhdlTestbench (clocks + stimulus table, VHDL
@@ -172,7 +172,11 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 - workspace: FpgaBoard (FPGA_BOARD: CLK 1 Hz…50 MHz, SW0–SW3, LED0–LED7, IO0–IO15; automatic or explicit pin map),
   FpgaBoardModel. FpgaBoardsTest: Exp 10 lamps on the board, Exp 12 ESP32 reads the FPGA count (5; 15 + ovf; wrap 0),
   VHDL errors reach the Problems list.
-- Next: app (VHDL menu: testbench & waveform window, VCD / .vhd + testbench export), help/README, UI check, commit.
+- app: Code tab VHDL menu — VhdlTools.testbench (inputs with start values / clock generators, stimulus table, run
+  until, waveform view, VCD export, ".vhd + testbench" export to a folder), VhdlTools.boardWaveforms (live, follows the
+  running FPGA board); WaveformCanvas (rows, bus boxes, time axis, Ctrl+wheel zoom, cursors A/B with Δt and values).
+- VhdlTestbenchTest (FSM driven by a 20 ns clock + table; generated GHDL testbench). FpgaBoardsTest writes
+  target/test-practicals/exp12-fpga.embl for the UI check.
 
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without

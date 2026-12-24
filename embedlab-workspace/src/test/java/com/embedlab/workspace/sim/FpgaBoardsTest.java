@@ -149,8 +149,11 @@ class FpgaBoardsTest {
         return l.isEmpty() ? "" : l.get(l.size() - 1);
     }
 
-    @Test void exp12McuReadsTheFpgaCount() {
-        b = exp12(5).start().runMs(600);
+    @Test void exp12McuReadsTheFpgaCount() throws Exception {
+        b = exp12(5);
+        b.p.title = "Exp 12 - FPGA-to-MCU bridge";
+        com.embedlab.workspace.io.PracticalIO.save(b.p, java.nio.file.Path.of("target", "test-practicals", "exp12-fpga.embl"), null);
+        b.start().runMs(600);
         assertTrue(b.reports.stream().noneMatch(SimEnvironment.Report::error), b.reports.toString());
         assertEquals("0101", fpga().sim().text("count_out"));
         assertEquals("FPGA Hardware Count: 5 | Overflow Flag: 0", lastLine());

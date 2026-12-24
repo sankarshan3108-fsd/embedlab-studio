@@ -189,10 +189,19 @@ public final class CodeTab implements PracticalTab, EditTarget {
         call.setOnAction(e -> withAsm(ArmTools::callHarness));
         export.setOnAction(e -> withAsm(ArmTools::export));
         arm.getItems().addAll(listing, call, export);
+        javafx.scene.control.MenuButton vhdl = new javafx.scene.control.MenuButton("VHDL");
+        Icons.on(vhdl, Icons.WAVE);
+        vhdl.setTooltip(new Tooltip("VHDL tools: testbench & waveforms, FPGA board waveforms, export for GHDL"));
+        javafx.scene.control.MenuItem tb = new javafx.scene.control.MenuItem("Testbench & waveforms… (open .vhd file)");
+        javafx.scene.control.MenuItem live = new javafx.scene.control.MenuItem("Waveforms of the running FPGA board");
+        tb.setOnAction(e -> withVhdl());
+        live.setOnAction(e -> VhdlTools.boardWaveforms(ctx));
+        vhdl.getItems().addAll(tb, live);
+        com.embedlab.app.DebugScript.register("vhdltb", x -> withVhdl());
         com.embedlab.app.DebugScript.register("armlisting", x -> withAsm(ArmTools::listing));
         com.embedlab.app.DebugScript.register("armcall", x -> withAsm(ArmTools::callHarness));
         return new ToolBar(new Label("Board"), boardBox, seg, compare, new Separator(), build, new Separator(), cont, pause, into, over, out,
-                new Separator(), hal, arm);
+                new Separator(), hal, arm, vhdl);
     }
 
     private interface AsmAction { void run(PracticalContext ctx, String file, String source); }
@@ -205,6 +214,15 @@ public final class CodeTab implements PracticalTab, EditTarget {
         }
         CodeArea a = editors.get(current);
         action.run(ctx, current, a == null ? p().source(current).map(x -> x.text).orElse("") : a.getText());
+    }
+
+    private void withVhdl() {
+        if (current == null || !VhdlTools.isVhdl(current)) {
+            Dialogs.info("VHDL tools", "Open a VHDL file (.vhd) first — e.g. the FPGA board's Static design.");
+            return;
+        }
+        CodeArea a = editors.get(current);
+        VhdlTools.testbench(ctx, current, a == null ? p().source(current).map(x -> x.text).orElse("") : a.getText());
     }
 
     private Node debuggerPanel() {
