@@ -2,7 +2,7 @@
   "id": "adc-types",
   "title": "ADC architectures",
   "caption": "Typical ranges; one architecture rarely gives both the highest speed and the highest resolution.",
-  "topic": "adc-dac-principles",
+  "topic": "m2-timers-adc",
   "columns": ["Type", "Resolution", "Speed", "How it converts", "Cost / power", "Typical use"],
   "rows": [
     ["Flash (parallel)", "6–8 bit", "very fast (GS/s)", "2ⁿ − 1 comparators decide at once", "high", "oscilloscopes, radar"],

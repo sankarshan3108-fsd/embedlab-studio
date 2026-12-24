@@ -1,0 +1,120 @@
+{
+  "description": "This experiment investigates ARM load/store architecture and addressing modes—specifically immediate offset, pre-indexed, and post-indexed auto-increment addressing (LDR, STR). Students traverse and transform a memory buffer using different addressing modes and compare instruction counts, pointer updates, and GPIO cycle-timing pulses.",
+  "figureCaption": "Figure 8: ARM post-indexed memory buffer traversal between SRAM arrays with GPIO execution timing.",
+  "components": [
+    {
+      "name": "ARM7TDMI core board",
+      "spec": "SRAM input buffer 0x40000100, output buffer 0x40000200",
+      "type": "ARM7_CORE"
+    },
+    {
+      "name": "GPIO benchmark pin",
+      "spec": "P0.10 (optional, for timing on the oscilloscope)",
+      "type": null
+    },
+    {
+      "name": "Memory view",
+      "spec": "Memory tab, starts at 0x40000100",
+      "type": null
+    }
+  ],
+  "connections": [],
+  "staticCode": {
+    "title": "Static Code (ARM Assembly Fixed-Offset Load/Store Transformation)",
+    "language": "asm",
+    "fileName": "exp08_static.s"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Post-Indexed Loop for Variable-Length Buffer Lookup)",
+    "language": "asm",
+    "fileName": "exp08_dynamic.s"
+  },
+  "expectedStatic": "Copies two 32-bit words from source to destination with +10 offset using fixed immediate displacements without altering base registers R0 and R1.",
+  "expectedDynamic": "Processes an arbitrary-length array (R2 elements) using post-indexed auto-increment addressing, advancing both R0 and R1 by 4 * R2 bytes upon completion.",
+  "troubleshooting": [
+    "Set the inputs before running: board properties Call label (static_offset_copy or dynamic_buffer_scale), R0–R3 (e.g. 0x40000100, 0x40000200, 4, 2) and Input memory (e.g. 0x40000100: 10 20 30 40).",
+    "With R0 = R1 = 0 the routine reads code at address 0 and tries to write flash: EmbedLab stops with a data-abort message.",
+    "Compare R0/R1 before and after with ARM → Call routine…: the static version leaves them unchanged, the dynamic one advances them by 4 × N.",
+    "MUL R4, R4, R3 has Rd = Rm, which ARMv4 forbids; the assembler encodes it as MUL R4, R3, R4 (same product) and notes it in the listing.",
+    "Count instructions and cycles in the Pins / Registers tab to compare the addressing modes."
+  ],
+  "viva": [
+    {
+      "q": "What is a load/store architecture?",
+      "a": "Only LDR/STR (and LDM/STM) access memory; arithmetic works on registers only. Data is loaded into registers, processed, and stored back."
+    },
+    {
+      "q": "What does LDR R2, [R0, #4] do?",
+      "a": "Loads the word at address R0 + 4 into R2 (immediate-offset addressing); R0 is not changed."
+    },
+    {
+      "q": "What does LDR R4, [R0], #4 do?",
+      "a": "Post-indexed: loads the word at address R0, then adds 4 to R0, so R0 points to the next element."
+    },
+    {
+      "q": "What is the difference between [R0, #4]! and [R0], #4?",
+      "a": "Both write back R0 + 4. Pre-indexed ([R0, #4]!) uses R0 + 4 as the address; post-indexed ([R0], #4) uses the old R0 and then updates it."
+    },
+    {
+      "q": "Why do R0 and R1 advance by 4 × R2 in the dynamic routine?",
+      "a": "Each of the R2 iterations post-increments both pointers by 4 bytes, one 32-bit word."
+    },
+    {
+      "q": "Why is the loop counted down with SUBS and BNE?",
+      "a": "SUBS updates the Z flag, so the loop needs no separate compare: BNE branches back until the counter reaches 0."
+    },
+    {
+      "q": "What happens if R2 is 0 on entry?",
+      "a": "CMP R2, #0 sets Z, BEQ done skips the loop and the routine returns immediately without touching memory."
+    },
+    {
+      "q": "How many cycles do LDR and STR take on the ARM7TDMI?",
+      "a": "LDR takes 3 cycles (1S + 1N + 1I), STR takes 2 cycles (2N); a taken branch takes 3."
+    },
+    {
+      "q": "Why must word addresses be multiples of 4?",
+      "a": "LDR/STR of words require aligned addresses on ARMv4; an unaligned LDR rotates the loaded word, which is rarely what is wanted."
+    },
+    {
+      "q": "Where are the buffers in the LPC2148 memory map?",
+      "a": "In on-chip SRAM, which starts at 0x40000000 (32 KB); the experiment uses 0x40000100 and 0x40000200."
+    }
+  ],
+  "notes": [],
+  "topics": [
+    "m3-addressing"
+  ],
+  "record": {
+    "significance": "Image and sensor buffers are processed element by element, and the choice of addressing mode determines code size and speed. This experiment compares immediate offsets with post-indexed auto-increment on the ARM7TDMI and measures how the pointers advance.",
+    "skills": [
+      "Use LDR/STR with immediate, pre-indexed and post-indexed addressing. (PDO)",
+      "Trace pointer registers and memory before and after a routine. (PDO)",
+      "Compare instruction counts of two addressing strategies. (CDO)"
+    ],
+    "practicalOutcome": "Copy and scale a word buffer in SRAM using immediate-offset and post-indexed ARM addressing modes.",
+    "theory": "ARM is a load/store architecture. LDR Rd, [Rn, #off] uses Rn + off and leaves Rn unchanged; [Rn, #off]! writes the address back; LDR Rd, [Rn], #4 uses Rn and then adds 4 (post-indexed). Walking an array of words with post-indexed loads and stores advances both pointers by 4 bytes per element, so after N elements R0 and R1 have moved by 4 × N. LDR takes 3 cycles and STR 2 cycles on the ARM7TDMI. The buffers live in on-chip SRAM at 0x40000100 and 0x40000200.",
+    "safety": [
+      "Initialise R0 and R1 to SRAM addresses before running — address 0 is flash and is read-only.",
+      "Check that the element count in R2 matches the buffer size.",
+      "Save the practical before experimenting.",
+      "Use the call harness to set inputs instead of editing memory by hand."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 8 (ARM7TDMI core).",
+      "Copy the Static code; set Call label static_offset_copy, R0–R1 = 0x40000100, 0x40000200 and input memory 0x40000100: 100 200.",
+      "Run and record the output words and R0/R1.",
+      "Copy the Dynamic code; set Call label dynamic_buffer_scale, R0–R3 = 0x40000100, 0x40000200, 4, 2 and input memory 0x40000100: 10 20 30 40.",
+      "Run and record R0, R1, R2 and the output buffer in the Memory tab.",
+      "Compare the instruction and cycle counts of both routines."
+    ],
+    "questions": [
+      "Rewrite dynamic_buffer_scale with LDMIA/STMIA to process four words per iteration and compare the cycles.",
+      "Explain what happens if R2 is negative (e.g. −1) and propose a fix."
+    ],
+    "references": [
+      "ARM Limited, ARM7TDMI Technical Reference Manual — load and store instructions.",
+      "NXP, UM10139 LPC214x user manual — memory map.",
+      "Furber, ARM System-on-Chip Architecture."
+    ]
+  }
+}

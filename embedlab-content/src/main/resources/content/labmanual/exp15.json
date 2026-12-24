@@ -1,0 +1,187 @@
+{
+  "description": "This capstone experiment integrates live sensor windowing, on-device ML classification, and post-processing hysteresis/debouncing to trigger local physical alarms without cloud dependency. Students verify how confidence thresholds and consecutive-frame filtering suppress false-positive alerts during transient noise spikes.",
+  "figureCaption": "Figure 15: Complete autonomous TinyML anomaly detection circuit with latched LED/buzzer alarm and operator reset.",
+  "components": [
+    {
+      "name": "ESP32 DevKit V1",
+      "spec": "",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Motor vibration sensor",
+      "spec": "analog, GPIO 34",
+      "type": "VIBRATION"
+    },
+    {
+      "name": "Latched fault LED",
+      "spec": "with 220 Ω, GPIO 18",
+      "type": "LED"
+    },
+    {
+      "name": "Resistor",
+      "spec": "220 Ω",
+      "type": "RESISTOR"
+    },
+    {
+      "name": "Piezo alarm buzzer",
+      "spec": "GPIO 19",
+      "type": "BUZZER"
+    },
+    {
+      "name": "Operator reset (ACK) switch",
+      "spec": "GPIO 4 to GND, INPUT_PULLUP",
+      "type": "PUSH_BUTTON"
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "VIBRATION.AO",
+      "to": "ESP32.GPIO34",
+      "note": "Vibration sensor AO → GPIO 34"
+    },
+    {
+      "from": "VIBRATION.VCC",
+      "to": "3V3",
+      "note": "Sensor VCC → 3.3 V"
+    },
+    {
+      "from": "VIBRATION.GND",
+      "to": "GND",
+      "note": "Sensor GND → GND"
+    },
+    {
+      "from": "ESP32.GPIO18",
+      "to": "LED.A",
+      "via": "R",
+      "note": "GPIO 18 → fault LED through 220 Ω"
+    },
+    {
+      "from": "LED.K",
+      "to": "GND",
+      "note": "LED cathode → GND"
+    },
+    {
+      "from": "ESP32.GPIO19",
+      "to": "BUZZER.+",
+      "note": "GPIO 19 → buzzer +"
+    },
+    {
+      "from": "BUZZER.-",
+      "to": "GND",
+      "note": "Buzzer − → GND"
+    },
+    {
+      "from": "ESP32.GPIO4",
+      "to": "PUSH_BUTTON.1",
+      "note": "ACK switch → GPIO 4"
+    },
+    {
+      "from": "PUSH_BUTTON.2",
+      "to": "GND",
+      "note": "ACK switch other side → GND"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Confidence Threshold & Debounce Logic Test)",
+    "language": "cpp",
+    "fileName": "exp15_static.ino"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Complete Live Edge AI Predictive Maintenance Loop)",
+    "language": "cpp",
+    "fileName": "exp15_dynamic.ino"
+  },
+  "expectedStatic": "Ignores the isolated single-frame spike (0.85 at Frame 1) and triggers the alarm only at Frame 5 after three consecutive frames exceed 0.80.",
+  "expectedDynamic": "Continuously monitors live sensor windows on-device; sustained high vibration drives fault confidence above 0.80 for 3 cycles, latching the LED and buzzer until the operator presses the acknowledge button.",
+  "troubleshooting": [
+    "The alarm never latches: confidence ≥ 0.80 needs 4.5 × RMS + 2.2 × peak ≥ 4.19 — raise the vibration sensor's amplitude near 100 % (a single click gives only a short burst).",
+    "It latches and stays on even after the vibration stops: that is the design — press the ACK button (GPIO 4) to reset.",
+    "Holding ACK while the machine still vibrates re-arms the streak; the alarm returns after three more windows.",
+    "Each window takes about 160 ms (32 × 5 ms) plus the Serial line.",
+    "The buzzer is an active piezo: a HIGH level on GPIO 19 makes it sound."
+  ],
+  "viva": [
+    {
+      "q": "Why does a single high-confidence frame not trigger the alarm?",
+      "a": "The streak counter requires three consecutive frames ≥ 0.80; an isolated spike resets to 0 at the next low frame, suppressing false positives."
+    },
+    {
+      "q": "Trace the static program's frames.",
+      "a": "Scores 0.20, 0.85, 0.30, 0.82, 0.88, 0.91 give streaks 0, 1, 0, 1, 2, 3, so only frame 5 reports TRIGGERED."
+    },
+    {
+      "q": "What does runEmbeddedInference() compute?",
+      "a": "A logistic-regression score: sigmoid(4.5·rms + 2.2·peak − 2.8), a probability between 0 and 1 that the machine is faulty."
+    },
+    {
+      "q": "What is the purpose of latching the alarm?",
+      "a": "A fault must stay visible until a person acknowledges it, even if the vibration drops later; latching prevents missed alarms."
+    },
+    {
+      "q": "Why is inference done on the device instead of in the cloud?",
+      "a": "Low latency, no dependence on connectivity, lower power and bandwidth, and privacy — the alarm works even when the network is down."
+    },
+    {
+      "q": "What is hysteresis and how does the streak counter relate to it?",
+      "a": "Hysteresis uses different conditions to enter and leave a state so noise near a threshold does not cause chattering; the 3-frame requirement plus manual reset gives the same robustness."
+    },
+    {
+      "q": "Why does the code use abs() on the normalised samples?",
+      "a": "The vibration swings around zero; the absolute value lets peak capture the largest deviation in either direction."
+    },
+    {
+      "q": "How would a false-negative risk arise from requiring three frames?",
+      "a": "A real fault that lasts less than three windows (≈ 0.5 s) would not be reported — the threshold and streak length trade false alarms against missed detections."
+    },
+    {
+      "q": "What would change if the threshold were 0.95?",
+      "a": "Fewer false alarms but faults would need stronger vibration to be detected (lower sensitivity)."
+    },
+    {
+      "q": "Why is the ACK button read with INPUT_PULLUP?",
+      "a": "The button connects GPIO 4 to GND; the internal pull-up keeps it HIGH when released, so pressed = LOW."
+    }
+  ],
+  "notes": [],
+  "topics": [
+    "m5-edge-inference"
+  ],
+  "record": {
+    "significance": "Predictive maintenance systems must detect machine faults on the device and raise alarms that operators cannot miss, without false alarms from noise. This capstone combines windowed features, an embedded classifier, confidence thresholds, consecutive-frame filtering and a latched alarm with operator acknowledgement.",
+    "skills": [
+      "Implement threshold and consecutive-frame logic for alarm decisions. (PDO)",
+      "Build a latched LED/buzzer alarm with an acknowledge input. (PDO)",
+      "Evaluate false alarms and missed detections for the chosen parameters. (CDO)"
+    ],
+    "practicalOutcome": "Run on-device inference on vibration windows and latch an alarm after three consecutive high-confidence frames until acknowledged.",
+    "theory": "The embedded model computes a confidence with a logistic function sigmoid(4.5·RMS + 2.2·peak − 2.8). A single threshold (0.80) would react to every spike, so the program requires three consecutive frames above it before latching the alarm. The latch keeps the LED and buzzer on until the operator presses ACK (GPIO 4, INPUT_PULLUP), even if vibration stops. In the static test, scores 0.20, 0.85, 0.30, 0.82, 0.88, 0.91 give streaks 0, 1, 0, 1, 2, 3, so only frame 5 triggers. Raising the threshold or K reduces false alarms but increases missed or delayed detections.",
+    "safety": [
+      "Treat alarms as safety-relevant: test the ACK path before relying on it.",
+      "Use a current-limiting resistor with the LED and check the buzzer current.",
+      "Never silence a real machine alarm without investigating the cause.",
+      "Disconnect power before rewiring."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 15 (ESP32 DevKit).",
+      "Run the Static code and verify that only frame 5 triggers.",
+      "Wire the vibration sensor to GPIO 34, the fault LED to GPIO 18 through 220 Ω, the buzzer to GPIO 19 and the ACK switch from GPIO 4 to GND.",
+      "Run the Dynamic code; raise the vibration amplitude to about 100 % and record when the alarm latches.",
+      "Reduce the vibration and confirm the alarm stays latched; press ACK and confirm it clears.",
+      "Record RMS, peak and confidence for several amplitudes."
+    ],
+    "questions": [
+      "Choose a threshold and K that detect a fault within 0.5 s while ignoring 0.2 s bursts, and justify them with your measurements.",
+      "Replace the logistic model by an int8 TFLite model and explain the code changes."
+    ],
+    "references": [
+      "Warden and Situnayake, TinyML.",
+      "ISO 10816 (vibration severity of machines) — overview.",
+      "TensorFlow Lite Micro documentation — running inference."
+    ]
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "description": "This experiment covers internal peripheral interfacing using hardware timers, ADC channels, and digital sensor buses (I2C) to sample environmental parameters deterministically. Instead of blocking delay() loops, a hardware timer interrupt flags exact sampling intervals. Students format sensor readings into structured JSON telemetry frames transmitted over UART.",
+  "figureCaption": "Figure 4: Dual analog/I2C sensor acquisition node with hardware-timer sampling and over-temperature indicator.",
+  "components": [
+    {
+      "name": "ESP32 DevKit V1",
+      "spec": "hardware timer, 12-bit ADC, I2C",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Analog temperature sensor",
+      "spec": "TMP36 (the code's formula) — or LM35, see the note",
+      "type": "TMP36"
+    },
+    {
+      "name": "I2C sensor",
+      "spec": "BMP280 or SHT31 (SDA 21, SCL 22)",
+      "type": "BMP280"
+    },
+    {
+      "name": "Pull-up resistors",
+      "spec": "4.7 kΩ × 2 on SDA/SCL",
+      "type": "RESISTOR",
+      "quantity": "2"
+    },
+    {
+      "name": "Over-temperature LED",
+      "spec": "with 220 Ω",
+      "type": "LED"
+    },
+    {
+      "name": "Resistor",
+      "spec": "220 Ω",
+      "type": "RESISTOR"
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "TMP36.VOUT",
+      "to": "ESP32.GPIO34",
+      "note": "TMP36 Vout → GPIO 34 (ADC)"
+    },
+    {
+      "from": "TMP36.+VS",
+      "to": "3V3",
+      "note": "TMP36 +Vs → 3.3 V"
+    },
+    {
+      "from": "TMP36.GND",
+      "to": "GND",
+      "note": "TMP36 GND → GND"
+    },
+    {
+      "from": "BMP280.SDA",
+      "to": "ESP32.GPIO21",
+      "note": "Sensor SDA → GPIO 21"
+    },
+    {
+      "from": "BMP280.SCL",
+      "to": "ESP32.GPIO22",
+      "note": "Sensor SCL → GPIO 22"
+    },
+    {
+      "from": "BMP280.VCC",
+      "to": "3V3",
+      "note": "Sensor VCC → 3.3 V"
+    },
+    {
+      "from": "BMP280.GND",
+      "to": "GND",
+      "note": "Sensor GND → GND"
+    },
+    {
+      "from": "ESP32.GPIO21",
+      "to": "3V3",
+      "via": "R",
+      "note": "SDA pull-up 4.7 kΩ to 3.3 V"
+    },
+    {
+      "from": "ESP32.GPIO22",
+      "to": "3V3",
+      "via": "R",
+      "note": "SCL pull-up 4.7 kΩ to 3.3 V"
+    },
+    {
+      "from": "ESP32.GPIO13",
+      "to": "LED.A",
+      "via": "R",
+      "note": "GPIO 13 → over-temperature LED through 220 Ω"
+    },
+    {
+      "from": "LED.K",
+      "to": "GND",
+      "note": "LED cathode → GND"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Simulated Sensor Frame Generator)",
+    "language": "cpp",
+    "fileName": "exp04_static.ino"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Hardware-Timer Triggered Live Sensor Acquisition)",
+    "language": "cpp",
+    "fileName": "exp04_dynamic.ino"
+  },
+  "expectedStatic": "Outputs well-formed JSON telemetry strings at 1-second intervals for serial parser testing.",
+  "expectedDynamic": "Hardware timer interrupts trigger exact 1 Hz ADC conversions; raising the sensor temperature above 8.0 °C illuminates the alert LED and flags \"alert\":true in the UART stream.",
+  "troubleshooting": [
+    "No frames: the ESP32 Arduino core 3.x timer API is timerBegin(frequency), timerAttachInterrupt(timer, &isr), timerAlarm(timer, ticks, autoreload, 0); the 2.x API with prescalers does not compile.",
+    "Temperature reads about −50 °C: the sensor output is not reaching GPIO 34, or the sensor has no supply.",
+    "With an LM35 the readings are 50 °C too low: the code's (V − 0.5) × 100 is the TMP36 formula.",
+    "The I2C sensor is wired but unused: the dynamic code only calls Wire.begin(); reading the BMP280/SHT31 is an extension (see the datasheet card for registers).",
+    "ERC: 'I2C line without pull-up' — fit 4.7 kΩ from SDA and SCL to 3.3 V."
+  ],
+  "viva": [
+    {
+      "q": "Why use a hardware timer instead of delay(1000) for sampling?",
+      "a": "The timer interrupt fires at exact intervals independent of how long the rest of loop() takes, so samples are evenly spaced (no drift) and the CPU is free between samples."
+    },
+    {
+      "q": "What do timerBegin(1000000) and timerAlarm(sampleTimer, 1000000, true, 0) configure?",
+      "a": "A timer counting at 1 MHz (1 µs per tick) and an alarm after 1 000 000 ticks = 1 s that reloads automatically, so the ISR runs every second."
+    },
+    {
+      "q": "How is the ADC value converted to a voltage?",
+      "a": "voltage = raw / 4095 × 3.3 V for the ESP32's 12-bit ADC with a 3.3 V full-scale range (EmbedLab models it as linear)."
+    },
+    {
+      "q": "Why is the TMP36 formula (V − 0.5) × 100?",
+      "a": "The TMP36 outputs 10 mV/°C with a 500 mV offset at 0 °C (750 mV at 25 °C), so subtracting 0.5 V and multiplying by 100 gives °C."
+    },
+    {
+      "q": "What formula is correct for an LM35?",
+      "a": "T = V × 100: the LM35 outputs 10 mV/°C with 0 V at 0 °C and no offset."
+    },
+    {
+      "q": "Why is the ISR only setting sampleFlag?",
+      "a": "Reading the ADC and printing are slow; doing them in loop() keeps the ISR short and avoids calling non-ISR-safe functions."
+    },
+    {
+      "q": "What does the I2C bus need besides SDA and SCL wires?",
+      "a": "Pull-up resistors (typically 4.7 kΩ to 3.3 V) because the lines are open-drain, and a common ground."
+    },
+    {
+      "q": "Why format the telemetry as JSON?",
+      "a": "It is self-describing and easy to parse on a gateway or dashboard, and keys like \"temp_c\" and \"alert\" make the frame readable."
+    },
+    {
+      "q": "What is the default I2C address of a BMP280 and how can it change?",
+      "a": "0x76 with SDO to GND, 0x77 with SDO to VCC."
+    },
+    {
+      "q": "Why is GPIO 34 chosen for the analog sensor?",
+      "a": "It is an ADC1 input (usable together with Wi-Fi) and input-only, which is fine for a sensor."
+    }
+  ],
+  "notes": [
+    {
+      "title": "TMP36 vs LM35",
+      "text": "The code's formula tempC = (voltage − 0.5) × 100 is for the TMP36 (500 mV offset). For an LM35 use tempC = voltage × 100. EmbedLab provides both parts; with the formula unchanged an LM35 reads 50 °C too low."
+    }
+  ],
+  "topics": [
+    "m2-timers-adc",
+    "m2-sensors"
+  ],
+  "record": {
+    "significance": "Cold-chain monitoring needs temperature samples at exact intervals and alarms when limits are exceeded. Hardware timers give deterministic sampling independent of the rest of the program, and structured telemetry (JSON) makes the data easy to parse on a gateway. This experiment combines a timer interrupt, the ADC, sensor transfer functions and a threshold alarm.",
+    "skills": [
+      "Configure an ESP32 hardware timer to trigger 1 Hz sampling. (PDO)",
+      "Convert ADC readings to temperature with the correct sensor formula. (PDO)",
+      "Format and verify JSON telemetry with an over-temperature flag. (CDO)"
+    ],
+    "practicalOutcome": "Sample an analog temperature sensor at exactly 1 Hz with a hardware timer and raise an alert above 8 °C.",
+    "theory": "A hardware timer counts at a set frequency and raises an interrupt at an alarm value: timerBegin(1000000) gives 1 µs ticks and timerAlarm(timer, 1000000, true, 0) an auto-reloading 1 s alarm. The ISR only sets a flag; loop() reads the ADC, converts raw/4095 × 3.3 V to volts and then to °C. For the TMP36, T = (V − 0.5) × 100 because of its 500 mV offset; for the LM35, T = V × 100. I2C sensors such as the BMP280 (0x76/0x77) and SHT31 (0x44/0x45) can be added on SDA 21 / SCL 22 with 4.7 kΩ pull-ups. Each frame is printed as JSON with a boolean alert.",
+    "safety": [
+      "Check the sensor pin-out (TMP36: +Vs, Vout, GND) before powering — reversed supply destroys it.",
+      "Use 4.7 kΩ pull-ups on SDA/SCL to 3.3 V, never to 5 V.",
+      "Limit the LED current with 220 Ω.",
+      "Do not exceed 3.3 V on any ESP32 input."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 4 (ESP32 DevKit).",
+      "Wire the TMP36 (Vout → GPIO 34, +Vs → 3.3 V, GND) and the alert LED on GPIO 13 through 220 Ω.",
+      "Optionally add a BMP280 on GPIO 21/22 with 4.7 kΩ pull-ups.",
+      "Run the Static code and check that well-formed JSON appears every second.",
+      "Run the Dynamic code; change the sensor temperature in its properties above and below 8 °C.",
+      "Record temp_c and alert values and the LED state; measure the frame interval with the Serial Monitor time stamps."
+    ],
+    "questions": [
+      "Modify the code for an LM35 and for a 10-bit ADC with a 5 V reference, and show the new formulas.",
+      "Explain how you would read the BMP280 temperature over I2C and compare it with the analog sensor reading."
+    ],
+    "references": [
+      "Analog Devices, TMP35/TMP36/TMP37 datasheet.",
+      "Texas Instruments, LM35 datasheet.",
+      "Arduino-ESP32 documentation: Timer API (core 3.x)."
+    ]
+  }
+}

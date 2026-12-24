@@ -19,8 +19,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | done |
 | 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | done |
 | 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | done |
-| 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | next |
-| 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | |
+| 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | done |
+| 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | next |
 | 11 | Real-tool export (Wokwi sketch.ino + diagram.json, .s, .vhd + VCD, model_data.h) | |
 | 12 | Accuracy tests for all 30 programs, screenshot review in both themes, release 2.0.0 (tag, CI installers, local .msi) | |
 
@@ -192,6 +192,25 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   files, header format, quantizer bytes 32 + 40 = 72, int8 agreement ≥ 90 %, softmax 1/256 −128, quantize ±1.0),
   ModuleVTest (Exp 13 static corrected vector, Exp 13 RMS rises with shaking, Exp 14 [127, −128], Exp 15 static alarm
   at frame 5 only, Exp 15 dynamic latch after 3 windows, stays latched, ACK resets).
+
+### Phase 9 — done
+- content: labmanual/expNN.json × 15 (description = manual text, figureCaption, components with part types,
+  connections with via "R", staticCode/dynamicCode {title, language, fileName, board}, expected outcomes = manual text,
+  troubleshooting, 10 viva each, notes, topics); labmanual/code/*.{ino,c,s,vhd,py} = the manual's code (PDF line wraps
+  rejoined: Exp 4 "CS-01", Exp 6 "millis() / 1000"; Exp 5 slave split into exp05_slave.ino); LabManual loads code by
+  fileName; Experiment.Connection.via, Code.board. Course: modules m1-foundations … m5-ai-integration (module.json +
+  topics.md bundles, 18 topics). Exp 13 expectedStatic shows the corrected vector.
+- workspace: check/CircuitChecker (parts by type/count; endpoints BOARD.pin, TYPE.pin, GND/3V3/5V/VSUPPLY; any
+  instance of a type; via-R through any resistor/potentiometer; rails must be reached through another part; plain-words
+  findings).
+- app: GuidePage (full guide, progress chips, viva TitledPanes, theory links), ReferenceDiagram (canvas redraw),
+  GuideActions (blankFor/newPractical with experimentId, copyIntoPractical → put() renames the file when the language
+  changes and replaces untouched templates, flushes editors first, rebuilds the practical view; checkCircuit window;
+  progress PRACTICAL_BUILT / CIRCUIT_CHECKED), SimulationController records STATIC_RUN / DYNAMIC_RUN, MainWindow
+  refreshPractical / WorkspaceView.reload, script hooks guide/guidescroll/guidenew/guidecheck.
+- Tests: LabManualContentTest (15 complete guides, pins and part types exist, course topics resolve, correction notes,
+  every program builds for its board: Arduino C++, LPC2148 C, ARM asm, VHDL), CircuitCheckerTest, GuideActionsTest.
+- Logs: build logs now go to target/logs/ (*.log gitignored).
 
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without

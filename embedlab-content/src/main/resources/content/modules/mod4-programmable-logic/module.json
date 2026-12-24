@@ -1,0 +1,2 @@
+{"id": "mod4-programmable-logic", "number": 4, "title": "Module IV — Programmable Logic Design for Embedded Systems", "summary": "VHDL design, LPC2148 register-level GPIO and FPGA–MCU co-design (CO4). Supports Exp 10–12.",
+ "topicIds": ["m4-vhdl", "m4-lpc-gpio", "m4-codesign"]}

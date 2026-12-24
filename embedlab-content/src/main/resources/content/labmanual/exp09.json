@@ -1,0 +1,128 @@
+{
+  "description": "This experiment examines ARM7 processor operating modes (User, Supervisor/SVC, IRQ), banked stack pointers (SP_svc, SP_irq), and state preservation via CPSR and SPSR. Students trigger a Software Interrupt (SWI) and a hardware IRQ to observe automatic mode switching, link register saving (LR), and clean exception return.",
+  "figureCaption": "Figure 9: External interrupt assertion routing through VIC to trigger ARM7 mode transition and SPSR state backup.",
+  "components": [
+    {
+      "name": "LPC2148 board",
+      "spec": "on-board EINT0 button on P0.16 (active low)",
+      "type": "LPC2148"
+    },
+    {
+      "name": "ARM7TDMI core board (static SWI program)",
+      "spec": "optional — the static program also runs on the LPC2148",
+      "type": null
+    },
+    {
+      "name": "External IRQ switch",
+      "spec": "optional push-button P0.16 → GND",
+      "type": null
+    }
+  ],
+  "connections": [],
+  "staticCode": {
+    "title": "Static Code (ARM7 Software Interrupt SWI Mode Transition Demo)",
+    "language": "asm",
+    "fileName": "exp09_static.s",
+    "board": "ARM7"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Hardware IRQ Handler with Context Save/Restore)",
+    "language": "c",
+    "fileName": "exp09_dynamic.c",
+    "board": "LPC2148"
+  },
+  "expectedStatic": "Executing SWI #0x01 switches the mode bits from 0x10 (User) to 0x13 (Supervisor), copies 0x10 into SPSR_svc, and restores User mode cleanly on MOVS PC, LR.",
+  "expectedDynamic": "Triggering the hardware interrupt pin invokes EINT0_IRQHandler, increments irq_event_count safely without corrupting background registers, and resumes main execution.",
+  "troubleshooting": [
+    "The program has no vector table: keep the board's 'Auto vector table' ON (teaching aid) so SWI at 0x08 branches to swi_handler; switch it off only when you write your own table.",
+    "MSR CPSR_c, #0x10 must run in a privileged mode (the core resets in SVC); in User mode MSR CPSR_c is ignored and only SWI can leave User mode.",
+    "The C handler runs only if the VIC knows it: with the aid ON, EINT0_IRQHandler is installed for EINT0 (P0.16); without it set PINSEL1, VICVectAddr0, VICVectCntl0 = 0x20 | 14 and VICIntEnable = 1 << 14.",
+    "The count keeps rising while the button is held: EINT0 is level-sensitive after reset (EXTMODE = 0). Set EXTMODE = 1 for edge triggering.",
+    "Forgetting VICVectAddr = 0 at the end of the handler blocks all further IRQs (EmbedLab warns)."
+  ],
+  "viva": [
+    {
+      "q": "Name the ARM7 processor modes and their mode-bit values.",
+      "a": "User 0x10, FIQ 0x11, IRQ 0x12, Supervisor 0x13, Abort 0x17, Undefined 0x1B, System 0x1F."
+    },
+    {
+      "q": "What happens in hardware when SWI executes?",
+      "a": "The CPSR is copied to SPSR_svc, the mode changes to SVC with IRQs disabled (I = 1), LR_svc receives the return address and the PC jumps to the SWI vector 0x08."
+    },
+    {
+      "q": "Why does MRS R1, SPSR give 0x00000010 in the handler?",
+      "a": "SPSR_svc holds the CPSR of the interrupted code: User mode (0x10) with all flags and interrupt-disable bits clear."
+    },
+    {
+      "q": "Why does the handler return with MOVS PC, LR?",
+      "a": "MOVS with the PC as destination copies LR into the PC and also restores the CPSR from the SPSR — returning to User mode in one instruction."
+    },
+    {
+      "q": "What is a banked register?",
+      "a": "A register that has a separate physical copy per mode: R13 (SP) and R14 (LR) for SVC, IRQ, Abort and Undef, plus R8–R12 for FIQ, so a handler gets its own stack without saving the user's."
+    },
+    {
+      "q": "How does an IRQ return differ from an SWI return?",
+      "a": "For an IRQ the LR points one instruction too far, so the handler returns with SUBS PC, LR, #4 (the compiler generates this for interrupt(\"IRQ\") functions)."
+    },
+    {
+      "q": "What does the VIC do on the LPC2148?",
+      "a": "It prioritises up to 32 interrupt sources, provides the address of the active handler in VICVectAddr (read by the IRQ vector's LDR PC, [PC, #-0xFF0]) and must be acknowledged by writing VICVectAddr."
+    },
+    {
+      "q": "Why must the handler write 1 to EXTINT?",
+      "a": "EXTINT is write-1-to-clear: clearing the EINT0 flag stops the request; otherwise the IRQ fires again immediately."
+    },
+    {
+      "q": "Why does the program need a vector table?",
+      "a": "Exceptions jump to fixed addresses 0x00–0x1C; at 0x08 (SWI) and 0x18 (IRQ) there must be a branch to the handler. The manual's code has none, so EmbedLab offers the Auto vector table."
+    },
+    {
+      "q": "Why is irq_event_count declared volatile?",
+      "a": "It is changed by the interrupt handler; volatile makes main() read it from memory every time."
+    }
+  ],
+  "notes": [
+    {
+      "title": "A vector table is required",
+      "text": "The manual's Exp 9 code has no vector table, so SWI (vector 0x08) and IRQ (vector 0x18) would jump to whatever is at those addresses. EmbedLab's 'Auto vector table' (board property, ON by default, clearly a teaching aid) places a table at 0x00–0x1C that branches SWI to swi_handler and IRQ to your handler (or LDR PC, [PC, #-0xFF0] through the VIC). For C it installs EINT0_IRQHandler in the VIC. Switch it off to write your own table."
+    }
+  ],
+  "topics": [
+    "m3-arm-arch",
+    "m3-exceptions"
+  ],
+  "record": {
+    "significance": "Operating systems and fault-tolerant controllers rely on processor modes and exceptions to separate privileged code from user code and to respond to hardware events. This experiment shows how an SWI switches the ARM7 core to Supervisor mode and back, and how an external interrupt reaches a C handler through the LPC2148 VIC.",
+    "skills": [
+      "Trigger an SWI and trace CPSR, SPSR and LR through mode changes. (PDO)",
+      "Configure an IRQ handler for EINT0 through the VIC. (PDO)",
+      "Explain clean exception return and the role of the vector table. (CDO)"
+    ],
+    "practicalOutcome": "Switch between User and Supervisor modes with SWI and service an EINT0 interrupt through the VIC with a C handler.",
+    "theory": "The ARM7TDMI has seven modes; privileged modes bank SP and LR and have an SPSR. On SWI the core copies CPSR to SPSR_svc, enters SVC mode (0x13) with IRQs disabled, stores the return address in LR_svc and jumps to vector 0x08; MOVS PC, LR returns and restores the CPSR. An IRQ enters IRQ mode at vector 0x18; on the LPC2148 the instruction there (LDR PC, [PC, #-0xFF0]) jumps to the handler address supplied by the VIC in VICVectAddr. The handler clears its source by writing 1 to EXTINT and ends with VICVectAddr = 0. The manual's code has no vector table, so EmbedLab's Auto vector table (a teaching aid) provides one.",
+    "safety": [
+      "Keep the Auto vector table on until you write your own vector table.",
+      "Always clear EXTINT and write VICVectAddr in the handler, or interrupts stop.",
+      "Declare variables shared with the handler volatile.",
+      "Save the practical before changing exception code."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 9 (ARM7TDMI core and LPC2148).",
+      "Copy the Static code to the ARM7 core board and run it with the Auto vector table on.",
+      "Step through MSR, SWI, the handler and MOVS PC, LR; record CPSR, SPSR_svc, LR and R0 at each step.",
+      "Copy the Dynamic code to the LPC2148 board and run it.",
+      "Click the on-board EINT0 button several times and record irq_event_count in the Memory tab.",
+      "Switch the Auto vector table off and explain what happens."
+    ],
+    "questions": [
+      "Write a vector table and VIC initialisation (PINSEL1, VICVectAddr0, VICVectCntl0, VICIntEnable) so the program runs with the Auto vector table off.",
+      "Set EXTMODE = 1 for edge-sensitive EINT0 and compare irq_event_count for a long button press."
+    ],
+    "references": [
+      "ARM Limited, ARM7TDMI Technical Reference Manual — exceptions and modes.",
+      "NXP, UM10139 LPC214x user manual — VIC and external interrupts.",
+      "Sloss, Symes and Wright, ARM System Developer's Guide."
+    ]
+  }
+}

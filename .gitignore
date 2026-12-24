@@ -9,6 +9,9 @@ target/
 .DS_Store
 Thumbs.db
 
+# Build and test logs (kept in target/logs/)
+*.log
+
 # Temporary save files
 *.embl.saving
 *.tmp

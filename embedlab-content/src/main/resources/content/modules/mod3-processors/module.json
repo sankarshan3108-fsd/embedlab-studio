@@ -1,0 +1,2 @@
+{"id": "mod3-processors", "number": 3, "title": "Module III — Embedded Processors", "summary": "The ARM7TDMI: registers, CPSR, instruction set, addressing modes, modes and exceptions (CO3). Supports Exp 7–9.",
+ "topicIds": ["m3-arm-arch", "m3-arm-isa", "m3-addressing", "m3-exceptions"]}

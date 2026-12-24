@@ -1,0 +1,172 @@
+{
+  "description": "This experiment illustrates hard versus soft real-time scheduling using hardware interrupts and non-blocking task execution. A low-priority background routine logs periodic telemetry, while a high-priority external interrupt handles critical fault triggers with deterministic latency. Students observe how blocking delays degrade real-time responsiveness compared to interrupt-driven preemption.",
+  "figureCaption": "Figure 2: Hardware interrupt switch on GPIO 4 with hard real-time Alarm LED and soft real-time Status LED.",
+  "components": [
+    {
+      "name": "ESP32 DevKit V1",
+      "spec": "",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Push-button (fault switch)",
+      "spec": "active-low to GND",
+      "type": "PUSH_BUTTON"
+    },
+    {
+      "name": "Resistor",
+      "spec": "10 kΩ pull-up (optional — the code also enables INPUT_PULLUP)",
+      "type": "RESISTOR"
+    },
+    {
+      "name": "LEDs (red alarm, green status)",
+      "spec": "with 220 Ω each",
+      "type": "LED",
+      "quantity": "2"
+    },
+    {
+      "name": "Resistors",
+      "spec": "220 Ω × 2",
+      "type": "RESISTOR",
+      "quantity": "2"
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "ESP32.GPIO4",
+      "to": "PUSH_BUTTON.1",
+      "note": "Fault switch → GPIO 4 (interrupt input)"
+    },
+    {
+      "from": "PUSH_BUTTON.2",
+      "to": "GND",
+      "note": "Fault switch other side → GND (pressed = LOW)"
+    },
+    {
+      "from": "ESP32.GPIO18",
+      "to": "LED.A",
+      "via": "R",
+      "note": "GPIO 18 → red alarm LED through 220 Ω"
+    },
+    {
+      "from": "ESP32.GPIO19",
+      "to": "LED.A",
+      "via": "R",
+      "note": "GPIO 19 → green status LED through 220 Ω"
+    },
+    {
+      "from": "LED.K",
+      "to": "GND",
+      "note": "LED cathodes → GND"
+    },
+    {
+      "from": "ESP32.GND",
+      "to": "GND",
+      "note": "ESP32 GND → GND"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Sequential Cooperative Polling Loop)",
+    "language": "cpp",
+    "fileName": "exp02_static.ino"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Hardware Interrupt Preemption for Hard Real-Time Alarm)",
+    "language": "cpp",
+    "fileName": "exp02_dynamic.ino"
+  },
+  "expectedStatic": "Tasks execute strictly sequentially in a fixed timeline; external events cannot interrupt active delays.",
+  "expectedDynamic": "Pressing the fault button immediately preempts the background telemetry cycle via the ISR, lighting the Red Alarm LED within microseconds and reporting exact interrupt latency over Serial.",
+  "troubleshooting": [
+    "Nothing happens on a press: the button must connect GPIO 4 to GND; the input uses INPUT_PULLUP, so pressed = LOW and the ISR triggers on FALLING.",
+    "The reported latency is a whole second: the ISR only stores the time; loop() notices the flag after its current delay(1000) — that delay is exactly the soft real-time part.",
+    "Several triggers per press: a real switch bounces. EmbedLab's push-button is clean; on hardware add a debounce check of the time since the last trigger.",
+    "Variables shared with the ISR must be volatile (faultTriggered, triggerTimeMicros) or the compiler may cache them.",
+    "Keep the ISR short: no Serial.print or delay() inside it (IRAM_ATTR places it in fast internal RAM on the ESP32)."
+  ],
+  "viva": [
+    {
+      "q": "What is the difference between hard and soft real-time?",
+      "a": "In a hard real-time task a missed deadline is a failure (an alarm must react within a bound). In a soft real-time task late results only reduce quality (a telemetry log that arrives a little late)."
+    },
+    {
+      "q": "Why can the static program not react to a fault during delay()?",
+      "a": "delay() blocks the single loop; the program only checks inputs between delays, so the worst-case response time equals the longest delay plus the rest of the loop."
+    },
+    {
+      "q": "What does attachInterrupt(digitalPinToInterrupt(4), handleFaultISR, FALLING) do?",
+      "a": "It configures GPIO 4 so that a HIGH-to-LOW edge raises an interrupt, and registers handleFaultISR as the routine the CPU runs immediately, suspending loop()."
+    },
+    {
+      "q": "Why are faultTriggered and triggerTimeMicros declared volatile?",
+      "a": "They change inside the ISR, outside the normal program flow. volatile forces every access to read memory, so loop() sees the new value instead of a copy held in a register."
+    },
+    {
+      "q": "What does IRAM_ATTR do on the ESP32?",
+      "a": "It places the ISR in internal instruction RAM so it can run even while the flash cache is busy (for example during a flash write), giving short, predictable latency."
+    },
+    {
+      "q": "What does the printed latency actually measure?",
+      "a": "The time between the ISR running (the edge) and loop() handling the flag. It mostly shows how long the soft task (delay(1000)) delays the response, not the hardware interrupt latency itself, which is a few microseconds."
+    },
+    {
+      "q": "Why should an ISR not call Serial.printf or delay()?",
+      "a": "They are slow and may block or use interrupts themselves; an ISR must finish quickly so other interrupts and the main program are not delayed."
+    },
+    {
+      "q": "What is interrupt latency?",
+      "a": "The time from the hardware event to the first instruction of the ISR: finishing the current instruction, saving context and dispatching to the handler (about 2 µs with the Arduino-ESP32 core)."
+    },
+    {
+      "q": "How would you remove the 1-second worst case in loop()?",
+      "a": "Replace delay(1000) by a non-blocking check with millis() so loop() runs continuously and handles the flag within microseconds."
+    },
+    {
+      "q": "What would happen without INPUT_PULLUP and without an external pull-up?",
+      "a": "The input would float when the button is open; noise could create false FALLING edges and spurious alarms."
+    }
+  ],
+  "notes": [],
+  "topics": [
+    "m1-realtime",
+    "m1-interrupts"
+  ],
+  "record": {
+    "significance": "Industrial controllers must react to faults within a guaranteed time while still doing routine work such as logging. A program that only polls in a loop with delays cannot meet such deadlines. This experiment contrasts a cooperative polling loop with an interrupt-driven design, so students can measure and explain the difference between hard and soft real-time behaviour.",
+    "skills": [
+      "Configure an external interrupt on a GPIO with an ISR that records the event time. (PDO)",
+      "Separate hard real-time work (alarm) from soft real-time work (telemetry). (PDO)",
+      "Measure and interpret the response latency reported over Serial. (CDO)"
+    ],
+    "practicalOutcome": "Implement an interrupt-driven fault alarm that preempts a background telemetry task and report its latency.",
+    "theory": "A hard real-time task fails if it misses its deadline; a soft real-time task only degrades. In a polling loop the response time is bounded by the longest delay in the loop. An interrupt makes the CPU suspend the current code, save its context and run an interrupt service routine (ISR) within microseconds. attachInterrupt(digitalPinToInterrupt(4), handleFaultISR, FALLING) runs the ISR on a HIGH-to-LOW edge of the button input (INPUT_PULLUP, pressed = LOW). Variables shared with the ISR are declared volatile, and the ISR is kept short (IRAM_ATTR keeps it in internal RAM on the ESP32). loop() handles the flag, lights the alarm LED and prints the latency between the ISR timestamp and the handling time.",
+    "safety": [
+      "Use current-limiting resistors (220 Ω) for both LEDs.",
+      "Do not connect the button between 3.3 V and GND directly — one side goes to the GPIO.",
+      "Keep ISRs short; never call delay() or Serial inside them.",
+      "Disconnect power before rewiring."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 2 (ESP32 DevKit).",
+      "Wire the fault button between GPIO 4 and GND.",
+      "Connect the red alarm LED to GPIO 18 and the green status LED to GPIO 19, each through 220 Ω to GND.",
+      "Run the Static code and note that tasks run strictly in sequence.",
+      "Run the Dynamic code; press the fault button at different moments.",
+      "Record the latencies printed in the Serial Monitor and the LED behaviour.",
+      "Use the Logic Analyzer to measure the time from the button edge to the alarm LED."
+    ],
+    "questions": [
+      "Rewrite loop() without delay() using millis() and explain how the reported latency changes.",
+      "Explain what happens if two faults occur within one second and propose a design that counts every fault."
+    ],
+    "references": [
+      "Arduino reference: attachInterrupt().",
+      "Espressif, ESP-IDF Programming Guide — Interrupt allocation (IRAM ISRs).",
+      "Kopetz, Real-Time Systems: Design Principles for Distributed Embedded Applications."
+    ]
+  }
+}

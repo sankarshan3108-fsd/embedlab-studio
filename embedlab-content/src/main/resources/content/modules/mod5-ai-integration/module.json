@@ -1,0 +1,2 @@
+{"id": "mod5-ai-integration", "number": 5, "title": "Module V — AI Integration in Embedded Systems", "summary": "Sensor preprocessing, int8 quantization and edge inference with TinyML (CO5). Supports Exp 13–15.",
+ "topicIds": ["m5-preprocessing", "m5-quantization", "m5-edge-inference"]}

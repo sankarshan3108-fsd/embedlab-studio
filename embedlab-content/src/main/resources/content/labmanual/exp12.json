@@ -1,0 +1,169 @@
+{
+  "description": "This experiment demonstrates hardware-software co-design by pairing an FPGA high-speed pulse counter with a microcontroller host. The FPGA counts fast incoming pulses in hardware and outputs a 4-bit count plus an overflow flag, while the microcontroller reads the parallel lines and formats human-readable telemetry over UART.",
+  "figureCaption": "Figure 12: Hardware-software co-design bus bridging FPGA 4-bit counter outputs to MCU GPIO inputs.",
+  "components": [
+    {
+      "name": "FPGA board",
+      "spec": "Static program = the pulse counter (VHDL); pin map pulse_in=IO8",
+      "type": "FPGA_BOARD"
+    },
+    {
+      "name": "ESP32 DevKit V1",
+      "spec": "Dynamic program = the host (reads GPIO 16–19, 23)",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Pulse generator",
+      "spec": "3.3 V square wave (encoder)",
+      "type": "PULSE_GEN"
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "PULSE_GEN.OUT",
+      "to": "FPGA.IO8",
+      "note": "Pulse generator → FPGA pulse_in (IO8)"
+    },
+    {
+      "from": "FPGA.IO0",
+      "to": "ESP32.GPIO16",
+      "note": "count_out(0) → GPIO 16"
+    },
+    {
+      "from": "FPGA.IO1",
+      "to": "ESP32.GPIO17",
+      "note": "count_out(1) → GPIO 17"
+    },
+    {
+      "from": "FPGA.IO2",
+      "to": "ESP32.GPIO18",
+      "note": "count_out(2) → GPIO 18"
+    },
+    {
+      "from": "FPGA.IO3",
+      "to": "ESP32.GPIO19",
+      "note": "count_out(3) → GPIO 19"
+    },
+    {
+      "from": "FPGA.IO4",
+      "to": "ESP32.GPIO23",
+      "note": "ovf_flag → GPIO 23"
+    },
+    {
+      "from": "FPGA.GND",
+      "to": "ESP32.GND",
+      "note": "Common ground between FPGA and MCU"
+    },
+    {
+      "from": "PULSE_GEN.GND",
+      "to": "GND",
+      "note": "Pulse generator GND → GND"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (FPGA VHDL Pulse Counter Core)",
+    "language": "vhdl",
+    "fileName": "exp12_static.vhd",
+    "board": "FPGA"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (MCU Host Reading Parallel FPGA Bus & Reporting Rate)",
+    "language": "cpp",
+    "fileName": "exp12_dynamic.ino",
+    "board": "ESP32"
+  },
+  "expectedStatic": "In VHDL simulation and on the FPGA board, each rising edge on pulse_in increments the 4-bit binary output and asserts ovf_flag at 15 (1111).",
+  "expectedDynamic": "The microcontroller reads the 4-bit parallel bus accurately in real time and prints the synchronized hardware count and overflow status over UART.",
+  "troubleshooting": [
+    "In this practical the two programs run on two boards: the VHDL counter on the FPGA board (its Static program) and the C++ host on the ESP32 (its Dynamic program).",
+    "Set the FPGA's Pin map to pulse_in=IO8 (or wire the pulse generator to whichever IO pin you map); outputs go to IO0–IO3 and IO4 by default.",
+    "rst is on SW0 by default: with SW0 on the count stays 0.",
+    "The ESP32 samples every 250 ms, so it may skip counts when pulses are faster — that is why the counter is in the FPGA.",
+    "Both boards are 3.3 V, so no level shifting is needed; they must share GND."
+  ],
+  "viva": [
+    {
+      "q": "What is hardware–software co-design?",
+      "a": "Partitioning a system so time-critical, parallel work runs in hardware (the FPGA counter) and flexible, high-level work runs in software (the MCU formats and reports)."
+    },
+    {
+      "q": "Why count pulses in the FPGA instead of with MCU interrupts?",
+      "a": "The FPGA counts every edge at hardware speed regardless of software load; MCU interrupts at very high rates would consume all CPU time or miss pulses."
+    },
+    {
+      "q": "Why is cnt declared unsigned(3 downto 0) instead of std_logic_vector?",
+      "a": "numeric_std defines + on unsigned, so cnt + 1 is legal; std_logic_vector has no arithmetic. It is converted back with std_logic_vector(cnt) for the port."
+    },
+    {
+      "q": "What happens when cnt is 15 and another pulse arrives?",
+      "a": "4-bit unsigned arithmetic wraps: 1111 + 1 = 0000, so the count returns to 0 and ovf_flag drops."
+    },
+    {
+      "q": "When is ovf_flag '1'?",
+      "a": "Only while cnt = \"1111\" (15): it is a combinational comparison, not a latched overflow."
+    },
+    {
+      "q": "How does the MCU assemble the 4-bit value?",
+      "a": "It reads GPIO 16–19 and ORs each bit into fpgaCount shifted by its position: fpgaCount |= digitalRead(BUS_PINS[i]) << i."
+    },
+    {
+      "q": "What problem can occur when the MCU reads the bus while the count changes?",
+      "a": "It may read some bits before and some after the change (a torn read). Handshaking, a latch signal or Gray code avoids this."
+    },
+    {
+      "q": "Why must the FPGA and MCU share a ground?",
+      "a": "Logic levels are voltages relative to ground; without a common reference the MCU cannot interpret the FPGA's outputs."
+    },
+    {
+      "q": "What is the role of the asynchronous rst input?",
+      "a": "It clears the counter to 0 immediately, independent of pulse_in edges."
+    },
+    {
+      "q": "How could the design report a rate instead of a count?",
+      "a": "Count pulses for a fixed gate time (e.g. 1 s from a clock divider), latch the result and reset the counter — a frequency counter."
+    }
+  ],
+  "notes": [],
+  "topics": [
+    "m4-vhdl",
+    "m4-codesign"
+  ],
+  "record": {
+    "significance": "High-speed sensors such as encoders produce pulses faster than software can count reliably. Pairing an FPGA counter with a microcontroller host is a classic hardware–software co-design. This experiment counts pulses in VHDL on the FPGA board and reads the 4-bit result and overflow flag with the ESP32.",
+    "skills": [
+      "Implement a pulse counter with overflow flag in VHDL. (PDO)",
+      "Wire a parallel bus between FPGA outputs and MCU inputs. (PDO)",
+      "Verify that the MCU reads the same value as the FPGA. (CDO)"
+    ],
+    "practicalOutcome": "Count pulses in an FPGA and read the 4-bit count and overflow flag over a parallel bus with a microcontroller.",
+    "theory": "The counter is a clocked process sensitive to pulse_in and rst: rst = '1' clears it asynchronously and every rising edge adds 1. Using unsigned(3 downto 0) from numeric_std makes cnt + 1 legal and wraps from 15 to 0. ovf_flag is a combinational comparison cnt = \"1111\". The ESP32 reads GPIO 16–19 and 23 and assembles the count with shifts and ORs. Both boards use 3.3 V logic and share a ground. The MCU may read the bus while it changes (a torn read), which a latch, handshake or Gray code avoids.",
+    "safety": [
+      "Connect the FPGA and MCU grounds before the signal lines.",
+      "Check that both boards use 3.3 V logic.",
+      "Keep rst (SW0) on while wiring the pulse source.",
+      "Never connect FPGA outputs to MCU outputs."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 12 (FPGA board and ESP32).",
+      "Copy the Static VHDL to the FPGA board and set its pin map to pulse_in=IO8.",
+      "Wire the pulse generator to IO8 and IO0–IO4 to GPIO 16, 17, 18, 19 and 23; connect the grounds.",
+      "Copy the Dynamic code to the ESP32 and run the practical.",
+      "Set the pulse generator to send 5, 15 and 16 pulses and record the count and overflow flag printed by the ESP32.",
+      "Compare with the FPGA waveforms (VHDL → Waveforms of the running FPGA board)."
+    ],
+    "questions": [
+      "Add a latch input to the VHDL so the MCU can freeze the count before reading it, and modify the host code.",
+      "Extend the counter to 8 bits and explain how many MCU pins you need and how to reduce them with a serial interface."
+    ],
+    "references": [
+      "IEEE Std 1076, VHDL — numeric_std package.",
+      "Wolf, Computers as Components — hardware/software co-design.",
+      "Espressif, ESP32 GPIO documentation."
+    ]
+  }
+}

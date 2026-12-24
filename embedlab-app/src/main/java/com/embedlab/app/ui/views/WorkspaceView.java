@@ -58,6 +58,11 @@ public final class WorkspaceView implements View {
 
     public PracticalView practicalView() { return practicalView; }
 
+    /** The practical was changed from outside (a guide copied a program into it): rebuild its views. */
+    public void reload() {
+        sessionChanged(ctx.session());                     // dispose() of the old view stops its simulation
+    }
+
     /** Workbench / Code / Instruments / Compare sidebar entries select a tab of the open practical. */
     public void showTab(MainWindow.Nav nav) {
         pendingTab = nav;

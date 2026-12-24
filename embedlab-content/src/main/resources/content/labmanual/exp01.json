@@ -1,0 +1,200 @@
+{
+  "description": "This experiment demonstrates pulse-width modulation (PWM) speed and flow control alongside real-time threshold actuation in an embedded microcontroller. Students interface an analog soil moisture sensor and drive a DC pump through a logic-level N-channel MOSFET stage with a flyback protection diode. It contrasts fixed duty-cycle actuation (static) against closed-loop sensor-driven PWM modulation (dynamic) to satisfy real-time response constraints.",
+  "figureCaption": "Figure 1: MOSFET low-side PWM switching circuit with flyback protection diode and analog moisture input.",
+  "components": [
+    {
+      "name": "ESP32 DevKit V1",
+      "spec": "3.3 V logic, 12-bit ADC, LEDC PWM",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Capacitive soil moisture sensor",
+      "spec": "VCC 3.3 V, analog output AO",
+      "type": "SOIL_MOISTURE"
+    },
+    {
+      "name": "N-channel logic-level MOSFET",
+      "spec": "IRLZ44N",
+      "type": "MOSFET_N"
+    },
+    {
+      "name": "Resistor",
+      "spec": "220 Ω (gate)",
+      "type": "RESISTOR"
+    },
+    {
+      "name": "Flyback diode",
+      "spec": "1N4007",
+      "type": "DIODE"
+    },
+    {
+      "name": "DC water pump",
+      "spec": "5 V / 12 V submersible",
+      "type": "DC_PUMP"
+    },
+    {
+      "name": "Bench DC supply",
+      "spec": "+5 V (or +12 V) for the pump",
+      "type": "DC_SUPPLY"
+    },
+    {
+      "name": "Ground symbol / common ground bus",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "SOIL_MOISTURE.AO",
+      "to": "ESP32.GPIO34",
+      "note": "Sensor AO → GPIO 34 (ADC1)"
+    },
+    {
+      "from": "SOIL_MOISTURE.VCC",
+      "to": "3V3",
+      "note": "Sensor VCC → 3.3 V"
+    },
+    {
+      "from": "SOIL_MOISTURE.GND",
+      "to": "GND",
+      "note": "Sensor GND → GND"
+    },
+    {
+      "from": "ESP32.GPIO25",
+      "to": "MOSFET_N.G",
+      "via": "R",
+      "note": "GPIO 25 (PWM) → MOSFET gate through 220 Ω"
+    },
+    {
+      "from": "MOSFET_N.S",
+      "to": "GND",
+      "note": "MOSFET source → GND (low-side switch)"
+    },
+    {
+      "from": "MOSFET_N.D",
+      "to": "DC_PUMP.-",
+      "note": "MOSFET drain → pump −"
+    },
+    {
+      "from": "DC_PUMP.+",
+      "to": "VSUPPLY",
+      "note": "Pump + → supply +"
+    },
+    {
+      "from": "DIODE.K",
+      "to": "DC_PUMP.+",
+      "note": "1N4007 cathode (band) → pump +"
+    },
+    {
+      "from": "DIODE.A",
+      "to": "DC_PUMP.-",
+      "note": "1N4007 anode → pump −"
+    },
+    {
+      "from": "ESP32.GND",
+      "to": "GND",
+      "note": "ESP32 GND → common ground with the pump supply"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Fixed 75% Duty Cycle Verification)",
+    "language": "cpp",
+    "fileName": "exp01_static.ino"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Sensor-Driven Proportional PWM Control)",
+    "language": "cpp",
+    "fileName": "exp01_dynamic.ino"
+  },
+  "expectedStatic": "The pump runs at a constant 75% speed for 5 seconds and stops for 5 seconds regardless of sensor input.",
+  "expectedDynamic": "When soil moisture drops below the threshold (ADC > 2600), the pump activates smoothly and increases flow rate proportionally as dryness increases, stopping immediately once moisture recovers.",
+  "troubleshooting": [
+    "Pump never runs: the MOSFET source must go to the same ground as the ESP32 and the pump supply (common ground).",
+    "Pump runs flat out even at duty 0: check that the gate is driven by GPIO 25 and not tied to 3.3 V; an IRLZ44N is fully on at V_GS = 3.3 V.",
+    "ADC always reads 4095 or 0: the sensor AO must go to GPIO 34 and the sensor needs 3.3 V and GND.",
+    "ERC warns about a missing flyback diode: fit the 1N4007 across the pump, band (cathode) to pump +.",
+    "On the oscilloscope the PWM is 1 kHz: analogWrite() on the ESP32 uses LEDC at 1 kHz with 8-bit resolution (191/255 ≈ 75 %)."
+  ],
+  "viva": [
+    {
+      "q": "What does a duty cycle of 191/255 mean?",
+      "a": "The output is HIGH for 191 of every 255 PWM steps, i.e. about 74.9 % of each period. The average voltage on the pump is about 0.75 × the supply."
+    },
+    {
+      "q": "Why is the pump switched on the low side by an N-channel MOSFET?",
+      "a": "An N-channel MOSFET with its source at ground is turned on by a gate voltage relative to ground, which a 3.3 V GPIO can provide. It also isolates the GPIO from the pump current."
+    },
+    {
+      "q": "Why must the MOSFET be a logic-level type such as the IRLZ44N?",
+      "a": "Its on-resistance is specified at V_GS ≈ 4–5 V and it is already well on at 3.3 V. A standard MOSFET such as the IRFZ44N needs about 10 V on the gate and would heat up when driven from 3.3 V."
+    },
+    {
+      "q": "What is the purpose of the 1N4007 across the pump?",
+      "a": "The pump motor is inductive. When the MOSFET switches off, the inductance produces a high reverse voltage spike; the flyback diode gives the current a path and clamps the spike, protecting the MOSFET."
+    },
+    {
+      "q": "What is the role of the 220 Ω gate resistor?",
+      "a": "It limits the peak current that charges the MOSFET gate capacitance when the GPIO switches and damps ringing; it also protects the pin if the MOSFET fails."
+    },
+    {
+      "q": "Why does the code use map(moistureRaw, 2600, 4095, 120, 255)?",
+      "a": "It converts the dryness range above the threshold linearly into a duty-cycle range. The pump starts at 120/255 (enough to overcome friction) and reaches full speed at the driest reading."
+    },
+    {
+      "q": "What does constrain() add after map()?",
+      "a": "map() does not limit its result; constrain() keeps the duty cycle within 0–255 even if the ADC value is outside the expected range."
+    },
+    {
+      "q": "What is the difference between the static and dynamic programs in real-time terms?",
+      "a": "The static program is open-loop with a fixed timeline. The dynamic program closes the loop: every 200 ms it measures moisture and adjusts the actuator, so the response time is bounded by the loop period."
+    },
+    {
+      "q": "What PWM frequency does analogWrite() use on the ESP32 and on the Arduino Uno?",
+      "a": "On the ESP32 (Arduino core 3.x) analogWrite() uses an LEDC channel at 1 kHz, 8-bit. On the Uno it is 490 Hz (980 Hz on pins 5 and 6)."
+    },
+    {
+      "q": "Why is GPIO 34 suitable for the sensor but not for the MOSFET gate?",
+      "a": "GPIO 34–39 on the ESP32 are input-only and are on ADC1, which works while Wi-Fi is on. They have no output driver, so they cannot drive the gate."
+    }
+  ],
+  "notes": [],
+  "topics": [
+    "m1-realtime",
+    "m1-pwm"
+  ],
+  "record": {
+    "significance": "Automatic irrigation, fans, pumps and dimmers all need a microcontroller to control the power delivered to a load. Pulse-width modulation does this efficiently by switching the load fully on and off, and a logic-level MOSFET lets a 3.3 V GPIO switch a pump that draws far more current than a pin can supply. This experiment builds a soil-moisture-driven pump controller, first with a fixed duty cycle and then with closed-loop proportional control, so students learn to size the driver stage, protect it with a flyback diode and relate sensor readings to actuator commands.",
+    "skills": [
+      "Interface an analog soil moisture sensor to the ESP32 ADC and convert the reading to a dryness level. (PDO)",
+      "Build a low-side MOSFET driver with gate resistor and flyback diode for a DC pump. (PDO)",
+      "Verify fixed and sensor-proportional PWM duty cycles on the pin and on the pump. (CDO)"
+    ],
+    "practicalOutcome": "Control the speed of a DC pump with PWM from a soil moisture threshold using a logic-level MOSFET driver.",
+    "theory": "PWM switches an output between 0 and V at a fixed frequency; the duty cycle D = t_on / T sets the average voltage V_avg = D × V. On the ESP32, analogWrite() uses an LEDC channel at 1 kHz with 8-bit resolution, so a value of 191 gives D ≈ 75 %. A GPIO can only source a few milliamps, so the pump is switched on the low side by an N-channel MOSFET: the IRLZ44N is a logic-level device that is fully on with V_GS = 3.3 V. A 220 Ω gate resistor limits the gate charging current. The pump motor is inductive; when the MOSFET turns off the stored energy produces a voltage spike, which the 1N4007 flyback diode (cathode to the supply side) clamps. The capacitive soil sensor outputs a higher voltage when the soil is dry; with a 12-bit ADC (0–4095), readings above 2600 are treated as dry and mapped to duty values from 120 to 255.",
+    "safety": [
+      "Keep the pump supply and the ESP32 grounds connected, but never connect the pump supply to the 3.3 V pin.",
+      "Fit the flyback diode with the correct polarity before powering the pump.",
+      "Keep water away from the electronics; run the pump only when it is submerged.",
+      "Disconnect the supply before changing the wiring."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 1 (ESP32 DevKit) in EmbedLab.",
+      "Place the soil moisture sensor, IRLZ44N MOSFET, 220 Ω resistor, 1N4007 diode, DC pump and a 5 V bench supply.",
+      "Wire the sensor AO to GPIO 34 and power it from 3.3 V and GND.",
+      "Connect GPIO 25 to the MOSFET gate through 220 Ω, the source to GND and the drain to the pump −; connect the pump + to the supply +.",
+      "Fit the diode across the pump (cathode to pump +) and press Check my circuit in the guide.",
+      "Copy the Static code into the board, run it and observe 5 s at 75 % and 5 s off on the oscilloscope.",
+      "Copy the Dynamic code, run it and vary the sensor's moisture; record ADC values and duty cycles from the Serial Monitor.",
+      "Export the waveform and observations to this record."
+    ],
+    "questions": [
+      "Calculate the gate resistor value that limits the GPIO current to 15 mA when charging the gate, and explain why the MOSFET still switches fully on.",
+      "Modify the dynamic program to add hysteresis (start below 2600, stop above 2400) and explain how it prevents the pump from chattering."
+    ],
+    "references": [
+      "Espressif, ESP32 Technical Reference Manual — LED PWM Controller (LEDC).",
+      "Infineon, IRLZ44N logic-level MOSFET datasheet.",
+      "Arduino-ESP32 documentation: analogWrite() and LEDC API."
+    ]
+  }
+}

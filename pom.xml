@@ -91,6 +91,20 @@
     <build>
         <pluginManagement>
             <plugins>
+                <!-- `mvn clean` keeps target/logs/ so a build can write its own log there (mvn clean verify > target/logs/verify.log) -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-clean-plugin</artifactId>
+                    <configuration>
+                        <excludeDefaultDirectories>true</excludeDefaultDirectories>
+                        <filesets>
+                            <fileset>
+                                <directory>${project.build.directory}</directory>
+                                <excludes><exclude>logs/**</exclude></excludes>
+                            </fileset>
+                        </filesets>
+                    </configuration>
+                </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>

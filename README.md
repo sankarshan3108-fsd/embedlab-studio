@@ -33,8 +33,9 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | 6 | **ARM7TDMI** core (ARMv4T ARM state, banked registers, CPSR/SPSR, all exceptions, datasheet cycle counts), GNU-syntax **assembler**, listing, call harness, `.s` export, and the **LPC2148** board running register-level C (`lpc214x.h`, GPIO, PINSEL, EXTINT, VIC, EINT0 button, inline ARM assembly, printf → UART0) | **done** |
 | 7 | **VHDL** simulator (IEEE 1164 nine-value logic, numeric_std, delta cycles, clear errors with line numbers), **testbench** (clocks + stimulus table), **waveform viewer** with cursors and VCD export, GHDL testbench export, and the **FPGA board** co-simulated with the microcontrollers | **done** |
 | 8 | **TinyML tools**: TFLite model inspector (FlatBuffer reader: tensors, shapes, int8 scale/zero point, ops) with `model_data.h` export, the **Mini quantizer** teaching tool (clearly not TensorFlow), the manual's Colab script with an "Open Google Colab" button; Exp 13–15 accuracy tests on the ESP32 | **done** |
-| 9 | Lab Manual guides, Check my circuit, course content | next |
-| 10–12 | OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
+| 9 | **Lab Manual guides** for all 15 experiments (description, correction notes, redrawn reference circuit, components, Static/Dynamic code with "Copy into my practical", expected outcome, troubleshooting, 8–10 viva questions with model answers), **New practical for this experiment**, **Check my circuit**, the 25CS211 **course content** (Modules I–V, 18 topics) and progress per experiment | **done** |
+| 10 | OBCFC practicum record PDF/DOCX | next |
+| 11–12 | Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the
 canvas code reads the same file, so the schematic, instruments and controls always match). One accent colour — signal
@@ -42,6 +43,18 @@ amber — plus semantic ok/warn/error/info colours. Wires are colour-blind safe:
 dashed, Hi-Z dotted, conflicts dash-dot. `ThemeContrastTest` checks WCAG AA contrast for both themes on every build.
 Settings → Appearance: Follow the system / Paper / Graphite, compact or comfortable density, UI scale 100–200 %,
 reduce motion. Focus rings appear for keyboard navigation (Ctrl/⌘+1…9 jump between views).
+
+**Phase 9 details.** The Lab Manual (left rail) lists Modules I–V → Exp 1–15 with their CO tags. Every guide shows
+the OBCFC title, description, the manual's corrections as **Note** boxes (Exp 4 TMP36 vs LM35, Exp 5 level shifter and
+"No line ending", Exp 7 all four flags, Exp 9 vector table, Exp 13 corrected vector), a **reference circuit redrawn**
+from the reference connections, the component list, the manual's exact **Static** and **Dynamic** code (each with
+**Copy into my practical**, which puts it on the right board — e.g. Exp 12's VHDL on the FPGA board and its C++ on the
+ESP32, Exp 5's slave on the Uno), expected outcomes, troubleshooting and viva questions with model answers. **New
+practical for this experiment** creates a blank practical with only the right board(s) — students build the circuit
+themselves — and **Check my circuit** compares their netlist with the reference connections, tolerant of layout, part
+names, net labels and resistor position, and lists what is missing or wrong in plain words. The Course view now holds
+the 25CS211 theory (Modules I–V, 18 short topics linked from the guides). Progress records, per experiment: guide
+viewed, practical built, circuit checked, Static run, Dynamic run and (Phase 10) record exported.
 
 **Phase 8 details.** Java cannot honestly run TensorFlow, so Exp 14 gets three tools (Tools → TinyML Tools): a
 **model inspector** that reads a `.tflite` file made in Google Colab (FlatBuffer, schema v3 field layout) and lists the

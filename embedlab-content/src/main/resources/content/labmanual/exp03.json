@@ -1,0 +1,172 @@
+{
+  "description": "This experiment examines embedded memory organization by contrasting volatile SRAM variables against non-volatile Flash/EEPROM storage. Students store calibration offsets and cumulative energy counts in non-volatile memory so configuration state survives power cycles and hardware resets. It highlights write-cycle endurance considerations and data integrity verification upon boot.",
+  "figureCaption": "Figure 3: Analog load simulation input with non-volatile Flash save button and write indicator LED.",
+  "components": [
+    {
+      "name": "ESP32 DevKit V1",
+      "spec": "NVS partition (Preferences)",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Potentiometer (simulated load)",
+      "spec": "10 kΩ",
+      "type": "POTENTIOMETER"
+    },
+    {
+      "name": "Push-button (save to flash)",
+      "spec": "active-low",
+      "type": "PUSH_BUTTON"
+    },
+    {
+      "name": "LED (NVM write indicator)",
+      "spec": "with 220 Ω",
+      "type": "LED"
+    },
+    {
+      "name": "Resistor",
+      "spec": "220 Ω",
+      "type": "RESISTOR"
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "POTENTIOMETER.W",
+      "to": "ESP32.GPIO35",
+      "note": "Potentiometer wiper → GPIO 35 (ADC)"
+    },
+    {
+      "from": "POTENTIOMETER.B",
+      "to": "3V3",
+      "note": "Potentiometer end → 3.3 V"
+    },
+    {
+      "from": "POTENTIOMETER.A",
+      "to": "GND",
+      "note": "Potentiometer other end → GND"
+    },
+    {
+      "from": "ESP32.GPIO5",
+      "to": "PUSH_BUTTON.1",
+      "note": "Save button → GPIO 5"
+    },
+    {
+      "from": "PUSH_BUTTON.2",
+      "to": "GND",
+      "note": "Save button other side → GND"
+    },
+    {
+      "from": "ESP32.GPIO2",
+      "to": "LED.A",
+      "via": "R",
+      "note": "GPIO 2 → write LED through 220 Ω"
+    },
+    {
+      "from": "LED.K",
+      "to": "GND",
+      "note": "LED cathode → GND"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Volatile RAM Counter Resetting on Reboot)",
+    "language": "cpp",
+    "fileName": "exp03_static.ino"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Non-Volatile Flash/Preferences Persistence Across Power Cycles)",
+    "language": "cpp",
+    "fileName": "exp03_dynamic.ino"
+  },
+  "expectedStatic": "Every hardware reset reinitializes volatileEnergyUnits back to 100, demonstrating volatile SRAM behavior.",
+  "expectedDynamic": "Pressing the Save button commits the accumulated energy reading to Flash; after unplugging and re-powering the board, the exact saved value is restored on boot.",
+  "troubleshooting": [
+    "Use the top-bar Reset (EN button) and Power cycle while the simulation runs; Stop ends the run but also keeps NVS.",
+    "Nothing is restored: the value is only saved while the button is held during a loop pass (once per second) — watch for \"[NVM] Saved state to Flash!\".",
+    "Open the NVS tab of the instrument dock to see namespace meter_cfg, key energy_kwh, its value and the number of flash writes.",
+    "Reading the wrong type returns the default: getFloat() on a key stored with putInt() gives 0.0 (EmbedLab warns).",
+    "Keys and namespaces are at most 15 characters."
+  ],
+  "viva": [
+    {
+      "q": "Why does volatileEnergyUnits restart at 100 after every reset?",
+      "a": "It is a global in SRAM. SRAM loses its contents without power and the C startup code re-initialises globals from their initial values at every reset."
+    },
+    {
+      "q": "Where does Preferences store data on the ESP32?",
+      "a": "In the NVS (non-volatile storage) partition of the external SPI flash, as key–value pairs grouped by namespace."
+    },
+    {
+      "q": "What does nvm.begin(\"meter_cfg\", false) do?",
+      "a": "It opens (or creates) the namespace meter_cfg in read/write mode; true would open it read-only."
+    },
+    {
+      "q": "Why does getFloat(\"energy_kwh\", 0.0) take a second argument?",
+      "a": "It is the default returned when the key does not exist yet — on the very first boot."
+    },
+    {
+      "q": "What is flash write endurance and why does it matter here?",
+      "a": "A flash sector survives roughly 10⁴–10⁵ erase cycles. Saving every second would wear it out; the program therefore saves only when the operator presses the button."
+    },
+    {
+      "q": "How does NVS reduce wear compared with rewriting one fixed address?",
+      "a": "It appends new entries across pages (wear levelling) and skips writes of an unchanged value, so a single key does not hammer one sector."
+    },
+    {
+      "q": "What is the difference between a reset and a power cycle for RAM?",
+      "a": "Both restart the program; a power cycle definitely clears SRAM, a reset also re-initialises globals. In both cases NVS keeps its contents."
+    },
+    {
+      "q": "How is the energy computed from the potentiometer?",
+      "a": "The ADC value 0–4095 is scaled to 0–5 kW. Each loop is about one second, so instantPower/3600 adds the energy of that second in kWh."
+    },
+    {
+      "q": "Why should a value read at boot be checked?",
+      "a": "Flash can be blank or corrupted (power lost during a write). Validating ranges or using a checksum avoids starting with nonsense calibration data."
+    },
+    {
+      "q": "Name two non-volatile memories besides flash.",
+      "a": "EEPROM (byte-erasable, e.g. on the ATmega328P) and FRAM; battery-backed RTC RAM is another option."
+    }
+  ],
+  "notes": [],
+  "topics": [
+    "m1-memory"
+  ],
+  "record": {
+    "significance": "Meters, controllers and IoT nodes must remember calibration data and accumulated values after a reset or power failure. This experiment contrasts variables in volatile SRAM with key–value storage in the ESP32's non-volatile flash, and introduces write endurance and data integrity, which decide how often a product may save its state.",
+    "skills": [
+      "Store and restore a value with the ESP32 Preferences (NVS) library. (PDO)",
+      "Demonstrate the difference between SRAM and flash with resets and power cycles. (PDO)",
+      "Justify a saving strategy that respects flash endurance. (CDO)"
+    ],
+    "practicalOutcome": "Persist an accumulated energy value in non-volatile memory so it survives resets and power loss.",
+    "theory": "SRAM holds variables only while powered, and the C startup code re-initialises globals at every reset. Flash memory keeps data without power but must be erased in sectors and survives only about 10⁴–10⁵ erase cycles. The ESP32 Preferences library stores key–value pairs in the NVS partition: begin(\"meter_cfg\") opens a namespace, putFloat(\"energy_kwh\", x) writes and getFloat(\"energy_kwh\", 0.0) reads with a default. NVS writes entries sequentially across pages and skips unchanged values, which spreads wear. The program integrates power from a potentiometer (0–5 kW) every second and saves the total only when the operator presses the save button.",
+    "safety": [
+      "Avoid saving to flash in a tight loop — it wears the memory out.",
+      "Use a 220 Ω resistor with the write LED.",
+      "Do not apply more than 3.3 V to GPIO 35.",
+      "Power down before changing connections."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 3 (ESP32 DevKit).",
+      "Wire the potentiometer wiper to GPIO 35 (ends to 3.3 V and GND), the save button from GPIO 5 to GND, and the LED on GPIO 2 through 220 Ω.",
+      "Run the Static code; press Reset in the top bar and observe the value return to 100.",
+      "Run the Dynamic code; let energy accumulate and press the save button.",
+      "Use Power cycle in the top bar and confirm the restored value in the Serial Monitor.",
+      "Open the NVS tab and record the key, value and number of writes."
+    ],
+    "questions": [
+      "Estimate how many years the flash would last if the program saved every second, assuming 100 000 erase cycles per sector and NVS wear levelling over 5 pages.",
+      "Propose a scheme that saves automatically but rarely (e.g. on a change of 0.01 kWh or on brown-out detection) and justify it."
+    ],
+    "references": [
+      "Arduino-ESP32 documentation: Preferences library.",
+      "Espressif, ESP-IDF Programming Guide — Non-Volatile Storage (NVS).",
+      "Microchip, ATmega328P datasheet — EEPROM endurance."
+    ]
+  }
+}

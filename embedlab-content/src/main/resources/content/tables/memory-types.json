@@ -2,7 +2,7 @@
   "id": "memory-types",
   "title": "Memory technologies",
   "caption": "Typical characteristics; endurance is the number of erase/write cycles a cell survives.",
-  "topic": "memory-architecture",
+  "topic": "m1-memory",
   "columns": ["Type", "Volatile", "Read", "Write", "Endurance", "Cell", "Typical use"],
   "rows": [
     ["SRAM", "yes", "very fast (ns)", "fast, any byte", "unlimited", "6 transistors", "MCU RAM, caches, registers"],

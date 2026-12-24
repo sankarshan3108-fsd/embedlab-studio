@@ -1,0 +1,115 @@
+{
+  "description": "This experiment introduces hardware description in VHDL using ENTITY, ARCHITECTURE, STD_LOGIC types, combinational signal assignments, and synchronous PROCESS blocks. Students design a finite-state traffic controller that transitions through Red, Green, and Yellow states on rising clock edges with an asynchronous reset.",
+  "figureCaption": "Figure 10: FPGA synthesis block diagram for VHDL synchronous Traffic Light State Machine.",
+  "components": [
+    {
+      "name": "FPGA board",
+      "spec": "CLK (set to 1 Hz to watch it), SW0 = rst, SW1 = car_sensor",
+      "type": "FPGA_BOARD"
+    },
+    {
+      "name": "Lamps",
+      "spec": "on-board LED2 red, LED1 yellow, LED0 green = lights(2), lights(1), lights(0)",
+      "type": null
+    }
+  ],
+  "connections": [],
+  "staticCode": {
+    "title": "Static Code (Combinational Light Decoder Entity & Architecture)",
+    "language": "vhdl",
+    "fileName": "exp10_static.vhd"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Clocked Synchronous Traffic State Machine)",
+    "language": "vhdl",
+    "fileName": "exp10_dynamic.vhd"
+  },
+  "expectedStatic": "Waveform simulation confirms instantaneous combinational updates to lights (100, 010, 001) whenever state_code changes.",
+  "expectedDynamic": "Asserting rst = '1' forces S_RED (100); when car_sensor = '1', rising edges of clk advance the output sequentially from Green (001) to Yellow (010) and back to Red (100).",
+  "troubleshooting": [
+    "Use VHDL → Testbench & waveforms… in the Code tab: drive state_code with the stimulus table (e.g. 0 state_code=00, 40 state_code=01 …) and watch lights change at once.",
+    "On the FPGA board the default pin map puts clk on CLK, rst on SW0 and car_sensor on SW1; lights(0..2) light LED0 (green), LED1 (yellow), LED2 (red).",
+    "Nothing moves: SW0 (rst) is on, or the clock is set very slow — check the board's Clock property.",
+    "Reading an out port (lights) inside the architecture is an error in VHDL-93; the design keeps the state in current_state and derives lights from it.",
+    "A missing 'when others' in a selected assignment leaves values unassigned — EmbedLab warns."
+  ],
+  "viva": [
+    {
+      "q": "What is the difference between an entity and an architecture?",
+      "a": "The entity declares the interface (ports and their modes and types); the architecture describes the behaviour or structure behind it. One entity can have several architectures."
+    },
+    {
+      "q": "Why is the decoder combinational and the FSM sequential?",
+      "a": "The decoder's outputs depend only on the current inputs (with … select). The FSM stores a state that changes only on clock edges, so its outputs depend on history."
+    },
+    {
+      "q": "What does rising_edge(clk) detect?",
+      "a": "An event on clk where the new value is '1' and the previous value was '0' — a 0-to-1 transition."
+    },
+    {
+      "q": "Why is the reset asynchronous in this design?",
+      "a": "rst is checked before rising_edge(clk) and is in the sensitivity list, so the state goes to S_RED immediately when rst = '1', without waiting for a clock edge."
+    },
+    {
+      "q": "What are the nine std_logic values?",
+      "a": "'U' uninitialised, 'X' unknown, '0', '1', 'Z' high impedance, 'W' weak unknown, 'L' weak 0, 'H' weak 1, '-' don't care."
+    },
+    {
+      "q": "Why does a signal assignment inside a process not take effect immediately?",
+      "a": "Signals are updated one delta cycle later, after the process suspends; only variables change immediately."
+    },
+    {
+      "q": "What is a delta cycle?",
+      "a": "A simulation step at the same simulated time: signal updates cause processes to run, which schedule more updates, until nothing changes. It orders events without advancing time."
+    },
+    {
+      "q": "Why is type state_type is (S_RED, S_GREEN, S_YELLOW) useful?",
+      "a": "It makes the FSM readable and lets the synthesiser choose the state encoding (binary, one-hot …)."
+    },
+    {
+      "q": "What happens in S_RED when car_sensor = '0'?",
+      "a": "No assignment is made, so current_state keeps its value (the register holds) — the light stays red."
+    },
+    {
+      "q": "What is the difference between a Moore and a Mealy machine? Which is this?",
+      "a": "Moore outputs depend only on the state; Mealy outputs also depend on inputs. lights depends only on current_state, so it is a Moore machine."
+    }
+  ],
+  "notes": [],
+  "topics": [
+    "m4-vhdl"
+  ],
+  "record": {
+    "significance": "Traffic controllers, protocol engines and safety interlocks are implemented as hardware state machines in FPGAs. VHDL describes such hardware precisely, and simulation checks its behaviour before synthesis. This experiment develops a combinational light decoder and a clocked traffic-light FSM with asynchronous reset.",
+    "skills": [
+      "Describe combinational logic with a selected signal assignment in VHDL. (PDO)",
+      "Design a clocked finite-state machine with asynchronous reset. (PDO)",
+      "Verify the designs with a testbench and waveforms. (CDO)"
+    ],
+    "practicalOutcome": "Design and simulate a VHDL traffic-light decoder and a clocked Red–Green–Yellow state machine with reset.",
+    "theory": "A VHDL entity declares the ports and an architecture describes the behaviour. Concurrent statements such as with … select model combinational logic, which updates whenever an input changes. A process with sensitivity list (clk, rst) models registers: if rst = '1' the state goes to S_RED immediately (asynchronous reset); elsif rising_edge(clk) the next state is taken. An enumerated type (S_RED, S_GREEN, S_YELLOW) names the states. Signal assignments take effect after a delta cycle, which lets the simulator evaluate parallel hardware deterministically. lights depends only on the state, so the FSM is a Moore machine.",
+    "safety": [
+      "Simulate before programming real hardware.",
+      "Keep reset asserted while changing the clock speed on the board.",
+      "Do not drive the same signal from two processes.",
+      "Save the design file before running the testbench."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 10 (FPGA board).",
+      "Copy the Static code and open VHDL → Testbench & waveforms; apply state_code 00, 01, 10, 11 in the stimulus table.",
+      "Record lights for each code from the waveform.",
+      "Copy the Dynamic code; in the testbench add a 20 ns clock and the table 0 rst=1, 25 rst=0, 45 car_sensor=1.",
+      "Record the state sequence and export the VCD.",
+      "Run the design on the FPGA board at 1 Hz; use SW0 (rst) and SW1 (car_sensor) and observe LED2/LED1/LED0."
+    ],
+    "questions": [
+      "Add a pedestrian request input that forces S_RED after S_YELLOW, and draw the new state diagram.",
+      "Modify the FSM so the green phase lasts three clock cycles using a counter, and verify it in the waveform."
+    ],
+    "references": [
+      "IEEE Std 1076, VHDL Language Reference Manual.",
+      "Pedroni, Circuit Design and Simulation with VHDL.",
+      "GHDL documentation and GTKWave user guide."
+    ]
+  }
+}

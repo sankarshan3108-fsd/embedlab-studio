@@ -49,6 +49,8 @@ public final class LabManual {
                 try (InputStream g = cl.getResourceAsStream(ROOT + e.id + ".json")) {
                     if (g != null) full = json.readerForUpdating(e).readValue(g);
                 }
+                loadCode(cl, full.staticCode);
+                loadCode(cl, full.dynamicCode);
                 byId.put(full.id, full);
             }
         } catch (IOException ex) {
@@ -61,6 +63,20 @@ public final class LabManual {
                 modules.add(m);
             }
             m.experiments().add(e);
+        }
+    }
+
+    /** Program text lives in content/labmanual/code/<fileName> (exactly the manual's code, one file per program). */
+    private static void loadCode(ClassLoader cl, Experiment.Code c) throws IOException {
+        if (c == null) return;
+        if (c.text == null && c.fileName != null) c.text = resource(cl, c.fileName);
+        if (c.secondaryText == null && c.secondaryFileName != null) c.secondaryText = resource(cl, c.secondaryFileName);
+    }
+
+    private static String resource(ClassLoader cl, String name) throws IOException {
+        try (InputStream in = cl.getResourceAsStream(ROOT + "code/" + name)) {
+            if (in == null) throw new IOException("content/labmanual/code/" + name + " missing");
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");
         }
     }
 

@@ -1,0 +1,165 @@
+{
+  "description": "This experiment implements application-layer IoT messaging using MQTT over TCP/IP with connection state monitoring and fault recovery. The microcontroller connects to a broker, publishes live asset telemetry to structured topics, and detects offline states when connectivity drops. Students also practice serial and broker-side packet debugging.",
+  "figureCaption": "Figure 6: ESP32 MQTT client publishing battery telemetry over TCP/IP with link-state indicator.",
+  "components": [
+    {
+      "name": "ESP32 DevKit V1",
+      "spec": "Wi-Fi (simulated access point and broker)",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Battery or bench supply",
+      "spec": "3.7 V Li-ion cell",
+      "type": "BATTERY"
+    },
+    {
+      "name": "Voltage divider",
+      "spec": "100 kΩ + 100 kΩ (battery ÷ 2 → GPIO 34)",
+      "type": "RESISTOR",
+      "quantity": "2"
+    },
+    {
+      "name": "Broker link LED",
+      "spec": "with 220 Ω",
+      "type": "LED"
+    },
+    {
+      "name": "Resistor",
+      "spec": "220 Ω",
+      "type": "RESISTOR"
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "BATTERY.+",
+      "to": "ESP32.GPIO34",
+      "via": "R",
+      "note": "Battery + → divider → GPIO 34 (ADC)"
+    },
+    {
+      "from": "ESP32.GPIO34",
+      "to": "GND",
+      "via": "R",
+      "note": "Divider lower resistor GPIO 34 → GND"
+    },
+    {
+      "from": "ESP32.GPIO2",
+      "to": "LED.A",
+      "via": "R",
+      "note": "GPIO 2 → broker link LED through 220 Ω"
+    },
+    {
+      "from": "LED.K",
+      "to": "GND",
+      "note": "LED cathode → GND"
+    },
+    {
+      "from": "BATTERY.-",
+      "to": "GND",
+      "note": "Battery − → GND"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Offline MQTT Packet Formatter & Loopback Test)",
+    "language": "cpp",
+    "fileName": "exp06_static.ino"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Live Wi-Fi + MQTT Client with Reconnect Recovery)",
+    "language": "cpp",
+    "fileName": "exp06_dynamic.ino"
+  },
+  "expectedStatic": "Generates valid MQTT topic-payload pairs over Serial for verifying message schema before network deployment.",
+  "expectedDynamic": "The status LED illuminates once connected to the broker, publishing live ADC and uptime JSON payloads every 3 seconds and automatically reconnecting if the link drops.",
+  "troubleshooting": [
+    "Stuck before the first publish: WiFi.status() stays WL_CONNECT_FAILED if 'Access point rejects the password' is ticked in the MQTT tab.",
+    "Every host name (broker.hivemq.com …) reaches EmbedLab's built-in broker on port 1883 — nothing leaves your computer.",
+    "Test recovery with 'Drop link' in the MQTT tab: the LED turns off, connect() times out after 3 s, delay(2000), and the client reconnects when the link returns.",
+    "Messages to fleet/asset_01/cmd are subscribed but the sketch has no callback — add mqtt.setCallback(...) to act on them.",
+    "A publish of more than about 250 bytes fails: PubSubClient's default packet buffer is 256 bytes (setBufferSize())."
+  ],
+  "viva": [
+    {
+      "q": "What is MQTT and which transport does it use?",
+      "a": "A lightweight publish/subscribe messaging protocol for IoT; it runs over TCP/IP, usually port 1883 (8883 with TLS)."
+    },
+    {
+      "q": "What is the role of the broker?",
+      "a": "Clients never talk to each other directly; they publish messages to the broker, which forwards each message to every client subscribed to a matching topic."
+    },
+    {
+      "q": "What is a topic and what do + and # mean in a subscription?",
+      "a": "A UTF-8 path such as fleet/asset_01/telemetry. + matches one level (fleet/+/cmd), # matches all remaining levels (fleet/#)."
+    },
+    {
+      "q": "Why does the code call mqtt.loop() often?",
+      "a": "It processes incoming packets, delivers subscribed messages to the callback and sends keep-alive pings; without it the broker drops the connection."
+    },
+    {
+      "q": "How does the sketch recover from a lost connection?",
+      "a": "Each loop checks mqtt.connected(); if false, reconnectMQTT() turns the LED off and retries connect() every 2 s until it succeeds, then resubscribes."
+    },
+    {
+      "q": "Why must the client re-subscribe after reconnecting?",
+      "a": "With a clean session the broker forgets the client's subscriptions when it disconnects."
+    },
+    {
+      "q": "What is the client ID used for?",
+      "a": "It identifies the session at the broker; two clients with the same ID kick each other off, so it must be unique."
+    },
+    {
+      "q": "What are the MQTT QoS levels?",
+      "a": "0 at most once (no acknowledgement), 1 at least once (PUBACK, may duplicate), 2 exactly once (four-step handshake). PubSubClient publishes with QoS 0."
+    },
+    {
+      "q": "Why is a voltage divider used for the battery?",
+      "a": "A Li-ion cell reaches 4.2 V, above the ESP32's 3.3 V ADC range; dividing by two keeps the input below 2.1 V."
+    },
+    {
+      "q": "What does the static program verify before deployment?",
+      "a": "The topic structure and the JSON payload format, using Serial only, so schema errors are found without a network."
+    }
+  ],
+  "notes": [],
+  "topics": [
+    "m2-iot-mqtt"
+  ],
+  "record": {
+    "significance": "Remote asset tracking depends on devices that publish telemetry reliably and recover by themselves when the network fails. MQTT is the standard lightweight protocol for this. This experiment builds an ESP32 MQTT client that publishes battery data every three seconds and reconnects automatically, using EmbedLab's simulated access point and broker.",
+    "skills": [
+      "Connect the ESP32 to Wi-Fi and an MQTT broker and publish JSON telemetry. (PDO)",
+      "Design topic names and a link-state indicator. (PDO)",
+      "Verify reconnection behaviour after a broken link. (CDO)"
+    ],
+    "practicalOutcome": "Publish battery telemetry to an MQTT broker every 3 s and recover automatically from a dropped link.",
+    "theory": "In station mode the ESP32 joins an access point (WiFi.begin) and waits for WL_CONNECTED. MQTT runs over TCP port 1883: clients connect to a broker and publish messages to topics such as fleet/asset_01/telemetry or subscribe to filters (+ one level, # the rest). PubSubClient needs mqtt.loop() to be called often to process packets and keep-alive. When the link fails, connected() becomes false; the program turns the link LED off, retries connect() every 2 s and resubscribes after success. The battery voltage is halved by a divider so it stays within the 3.3 V ADC range.",
+    "safety": [
+      "Use a divider so the battery voltage at GPIO 34 stays below 3.3 V.",
+      "Do not hard-code real Wi-Fi passwords in shared code.",
+      "Use a 220 Ω resistor with the link LED.",
+      "Disconnect the battery before rewiring."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 6 (ESP32 DevKit).",
+      "Wire the battery through a 100 kΩ / 100 kΩ divider to GPIO 34 and the link LED on GPIO 2 through 220 Ω.",
+      "Run the Static code and check the topic and payload format.",
+      "Run the Dynamic code and open the MQTT tab; confirm publishes every 3 s.",
+      "Publish a message to fleet/asset_01/cmd from the MQTT tab.",
+      "Toggle Drop link; record the LED behaviour and the time to reconnect after restoring the link."
+    ],
+    "questions": [
+      "Add mqtt.setCallback() so that a message \"LED_OFF\" on fleet/asset_01/cmd switches the link LED off, and test it from the MQTT panel.",
+      "Compare QoS 0 and QoS 1 for this telemetry and justify your choice for a battery-powered tracker."
+    ],
+    "references": [
+      "OASIS, MQTT Version 3.1.1 standard.",
+      "Nick O'Leary, PubSubClient library documentation.",
+      "Arduino-ESP32 documentation: WiFi library."
+    ]
+  }
+}

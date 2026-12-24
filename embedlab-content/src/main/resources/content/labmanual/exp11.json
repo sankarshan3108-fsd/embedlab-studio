@@ -1,0 +1,199 @@
+{
+  "description": "This experiment focuses on memory-mapped register programming for the LPC2148 ARM7TDMI-S microcontroller (PINSEL0, IODIR0, IOSET0, IOCLR0, IOPIN0). Students configure Port 0 pins as digital inputs and outputs to scan tactile switch inputs and drive indicator LEDs without relying on high-level abstraction libraries.",
+  "figureCaption": "Figure 11: LPC2148 Port 0 memory-mapped GPIO interfacing between 4-bit switch inputs and LED outputs.",
+  "components": [
+    {
+      "name": "LPC2148 board",
+      "spec": "P0.0–P0.3 inputs, P0.8–P0.11 outputs",
+      "type": "LPC2148"
+    },
+    {
+      "name": "4-key switch array",
+      "spec": "active-low to GND",
+      "type": "SWITCH_ARRAY4"
+    },
+    {
+      "name": "Pull-up resistors",
+      "spec": "10 kΩ × 4 to 3.3 V",
+      "type": "RESISTOR",
+      "quantity": "4"
+    },
+    {
+      "name": "Status LEDs",
+      "spec": "4, cathodes to GND",
+      "type": "LED",
+      "quantity": "4"
+    },
+    {
+      "name": "Series resistors",
+      "spec": "220 Ω × 4",
+      "type": "RESISTOR",
+      "quantity": "4"
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "LPC2148.P0.0",
+      "to": "SWITCH_ARRAY4.K1",
+      "note": "Switch 1 → P0.0"
+    },
+    {
+      "from": "LPC2148.P0.1",
+      "to": "SWITCH_ARRAY4.K2",
+      "note": "Switch 2 → P0.1"
+    },
+    {
+      "from": "LPC2148.P0.2",
+      "to": "SWITCH_ARRAY4.K3",
+      "note": "Switch 3 → P0.2"
+    },
+    {
+      "from": "LPC2148.P0.3",
+      "to": "SWITCH_ARRAY4.K4",
+      "note": "Switch 4 → P0.3"
+    },
+    {
+      "from": "SWITCH_ARRAY4.COM",
+      "to": "GND",
+      "note": "Switch common → GND (active low)"
+    },
+    {
+      "from": "LPC2148.P0.0",
+      "to": "3V3",
+      "via": "R",
+      "note": "P0.0 pull-up 10 kΩ to 3.3 V"
+    },
+    {
+      "from": "LPC2148.P0.8",
+      "to": "LED.A",
+      "via": "R",
+      "note": "P0.8 → LED through 220 Ω"
+    },
+    {
+      "from": "LPC2148.P0.9",
+      "to": "LED.A",
+      "via": "R",
+      "note": "P0.9 → LED through 220 Ω"
+    },
+    {
+      "from": "LPC2148.P0.10",
+      "to": "LED.A",
+      "via": "R",
+      "note": "P0.10 → LED through 220 Ω"
+    },
+    {
+      "from": "LPC2148.P0.11",
+      "to": "LED.A",
+      "via": "R",
+      "note": "P0.11 → LED through 220 Ω"
+    },
+    {
+      "from": "LED.K",
+      "to": "GND",
+      "note": "LED cathodes → GND"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Register-Level LED Chaser Sequence on Port 0)",
+    "language": "c",
+    "fileName": "exp11_static.c"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Real-Time Switch Polling via IOPIN0 to Control Outputs)",
+    "language": "c",
+    "fileName": "exp11_dynamic.c"
+  },
+  "expectedStatic": "LEDs connected to P0.8 through P0.11 illuminate sequentially in a continuous chasing pattern.",
+  "expectedDynamic": "Pressing any switch on P0.0–P0.3 immediately illuminates the corresponding LED on P0.8–P0.11 via direct IOPIN0 register reads and IOSET0/IOCLR0 writes.",
+  "troubleshooting": [
+    "LEDs never light: IODIR0 bits 8–11 must be 1 (outputs) and PINSEL0 bits 16–23 must be 0 (GPIO function).",
+    "All LEDs light together in the dynamic program: the switch common must go to GND; open switches read 1, pressed switches read 0 — the code inverts with ~IOPIN0.",
+    "The chaser speed depends on the CPU: delay_ms() is a busy loop of count × 3000 iterations, so its timing is only approximate (EmbedLab shows the timing assumptions).",
+    "IOSET0 and IOCLR0 only act on bits written as 1 — writing 0 to IOSET0 does nothing (that is why both registers exist).",
+    "The board has weak internal pull-ups, but the manual's 10 kΩ external pull-ups make the inputs well defined."
+  ],
+  "viva": [
+    {
+      "q": "What is memory-mapped I/O?",
+      "a": "Peripheral registers have addresses in the processor's memory map; the CPU controls hardware with ordinary loads and stores to those addresses (e.g. IOSET0 at 0xE0028004)."
+    },
+    {
+      "q": "What does PINSEL0 control?",
+      "a": "The function of pins P0.0–P0.15, two bits per pin: 00 selects GPIO, other values select UART, I2C, PWM, EINT, etc."
+    },
+    {
+      "q": "What does IODIR0 |= (0x0F << 8) do?",
+      "a": "Sets bits 8–11 of IODIR0 to 1, making P0.8–P0.11 outputs while leaving the other pins unchanged (read-modify-write)."
+    },
+    {
+      "q": "Why does the LPC2148 have separate IOSET0 and IOCLR0 registers?",
+      "a": "Writing 1s to IOSET0 sets only those pins and writing 1s to IOCLR0 clears only those, so one pin can change without a read-modify-write that could race with other code."
+    },
+    {
+      "q": "What does IOPIN0 return?",
+      "a": "The current logic level of every Port 0 pin, whether input or output."
+    },
+    {
+      "q": "Explain unsigned int sw_state = (~IOPIN0) & 0x0F;",
+      "a": "The switches are active low, so pressed = 0. Inverting makes pressed = 1, and masking with 0x0F keeps only P0.0–P0.3."
+    },
+    {
+      "q": "Why is the dynamic loop able to react 'immediately'?",
+      "a": "It polls continuously with no delay: each pass reads the switches and updates the LEDs within a few microseconds."
+    },
+    {
+      "q": "What is the difference between register-level code and an Arduino-style HAL?",
+      "a": "Register-level code writes the hardware registers directly (fast, exact, chip-specific); a HAL like digitalWrite() hides them behind portable functions at some cost in speed."
+    },
+    {
+      "q": "Why is delay_ms() based on a counting loop a poor timer?",
+      "a": "Its duration depends on the clock, compiler optimisation and flash wait states, and the compiler may even remove an empty loop; a hardware timer is accurate."
+    },
+    {
+      "q": "What voltage do the LPC2148 pins use and are they 5 V tolerant?",
+      "a": "3.3 V logic; the GPIO pins are 5 V tolerant as inputs (when not used as ADC inputs)."
+    }
+  ],
+  "notes": [],
+  "topics": [
+    "m4-lpc-gpio"
+  ],
+  "record": {
+    "significance": "Industrial keypads and indicator panels are driven by register-level code on microcontrollers such as the LPC2148, where every pin's function and direction are set by writing memory-mapped registers. This experiment programs Port 0 directly to run an LED chaser and to mirror switch inputs on LEDs.",
+    "skills": [
+      "Configure pin functions and directions with PINSEL0 and IODIR0. (PDO)",
+      "Read inputs through IOPIN0 and drive outputs with IOSET0/IOCLR0. (PDO)",
+      "Explain the effect of each register write on the pins. (CDO)"
+    ],
+    "practicalOutcome": "Drive LEDs and read switches on LPC2148 Port 0 using register-level GPIO programming.",
+    "theory": "LPC2148 peripherals are memory-mapped. PINSEL0 selects the function of P0.0–P0.15 with two bits per pin (00 = GPIO). IODIR0 sets the direction (1 = output). Writing 1s to IOSET0 drives the corresponding pins HIGH and writing 1s to IOCLR0 drives them LOW, without affecting other pins. IOPIN0 returns the current levels of all Port 0 pins. Switches wired to GND with pull-ups read 0 when pressed, so (~IOPIN0) & 0x0F yields a 1 for each pressed switch, which is shifted to bits 8–11 for the LEDs.",
+    "safety": [
+      "Use 220 Ω series resistors with every LED.",
+      "Use pull-up resistors (10 kΩ) on the switch inputs.",
+      "Never configure a pin wired to a switch as an output.",
+      "Power down before changing connections."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 11 (LPC2148).",
+      "Wire four LEDs to P0.8–P0.11 through 220 Ω to GND.",
+      "Run the Static code and record the chaser order.",
+      "Wire the 4-key switch array to P0.0–P0.3 (common to GND) with 10 kΩ pull-ups to 3.3 V.",
+      "Run the Dynamic code; press each switch and record which LED lights.",
+      "Inspect PINSEL0, IODIR0 and IOPIN0 in the Pins / Registers tab."
+    ],
+    "questions": [
+      "Modify the static program to run the chaser in both directions (8→11→8) and explain the register writes.",
+      "Replace delay_ms() by Timer0 match interrupts and explain why the timing becomes exact."
+    ],
+    "references": [
+      "NXP, UM10139 LPC214x user manual — GPIO and pin connect block.",
+      "NXP, LPC2141/42/44/46/48 datasheet.",
+      "Keil/ARM, LPC2148 startup and register header documentation."
+    ]
+  }
+}

@@ -278,3 +278,12 @@
 .psr-bit { -fx-padding: 2 4; -fx-border-color: -el-border; -fx-border-radius: 3; -fx-background-radius: 3; -fx-font-family: "IBM Plex Mono"; -fx-font-size: 11px; }
 .psr-bit-set { -fx-background-color: -el-accent-subtle; -fx-text-fill: -el-accent-text; -fx-border-color: -el-accent; }
 .psr-bit-clear { -fx-background-color: -el-panel; -fx-text-fill: -el-text-muted; }
+
+/* ---- Lab Manual guides */
+.tag.tag-ok { -fx-background-color: -el-ok-subtle; -fx-text-fill: -el-text; -fx-border-color: -el-ok; }
+.tag.tag-muted { -fx-text-fill: -el-text-muted; }
+.check-ok { -fx-text-fill: -el-text; }
+.check-bad { -fx-text-fill: -el-error; -fx-font-weight: bold; }
+.guide-code { -fx-font-family: "IBM Plex Mono"; -fx-font-size: 12.5px; -fx-border-color: -el-border; -fx-border-radius: 4; }
+.diagram-frame { -fx-border-color: -el-border; -fx-border-radius: 4; -fx-background-color: -el-canvas; }
+.data-grid { -fx-padding: 4 0 4 0; }

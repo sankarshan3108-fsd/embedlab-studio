@@ -2,7 +2,7 @@
   "id": "serial-buses",
   "title": "Serial interfaces: UART vs SPI vs I2C vs CAN",
   "caption": "Typical values; real limits depend on the parts, cable length and bus capacitance.",
-  "topic": "uart-serial",
+  "topic": "m2-i2c",
   "columns": ["Property", "UART", "SPI", "I2C", "CAN"],
   "rows": [
     ["Signal wires (+ GND)", "2 (TX, RX)", "3 + one CS per slave", "2 (SCL, SDA)", "2 (CANH, CANL) via a transceiver"],

@@ -134,6 +134,11 @@ public final class MainWindow {
     public Stage stage() { return stage; }
     public Dock dock() { return dock; }
     public FileActions fileActions() { return fileActions; }
+
+    /** Rebuild the open practical's views after a change made from outside them (Lab Manual guides). */
+    public void refreshPractical() {
+        if (view(Nav.WORKSPACE) instanceof com.embedlab.app.ui.views.WorkspaceView w) w.reload();
+    }
     public SimControls simControls() { return simControls; }
     public StatusBar statusBar() { return statusBar; }
 
@@ -298,6 +303,7 @@ public final class MainWindow {
                 item("Calculator Toolbox…", "Shortcut+Shift+C", () -> Extensions.calculators(ctx, this)),
                 item("TinyML Tools (model inspector, Mini quantizer, Colab)…", null, () -> com.embedlab.app.ui.tools.TinyMlTools.show(ctx, stage)));
         com.embedlab.app.DebugScript.register("tinyml", x -> com.embedlab.app.ui.tools.TinyMlTools.show(ctx, stage));
+        com.embedlab.app.ui.views.LabManualView.registerScriptHooks(ctx, this);
 
         Menu help = new Menu("Help");
         help.getItems().addAll(

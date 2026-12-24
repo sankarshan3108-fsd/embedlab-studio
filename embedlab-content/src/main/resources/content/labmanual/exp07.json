@@ -1,0 +1,126 @@
+{
+  "description": "This experiment explores ARM processor data-processing and multiply-accumulate (MAC) instructions (ADD, SUB, MUL, MLA) alongside condition flag updates (S suffix modifying N, Z, C, V in CPSR). Students execute a weighted moving-average filter kernel in ARM assembly and inline C assembly while inspecting register and flag transitions.",
+  "figureCaption": "Figure 7: ARM ALU/MAC execution unit updating CPSR condition flags and streaming filter results via UART/SWD.",
+  "components": [
+    {
+      "name": "ARM7TDMI core board",
+      "spec": "ARM state, LPC2148 memory map",
+      "type": "ARM7_CORE"
+    },
+    {
+      "name": "Serial Monitor (UART)",
+      "spec": "printf output of the dynamic program",
+      "type": null
+    },
+    {
+      "name": "Register / CPSR inspector",
+      "spec": "Pins / Registers tab",
+      "type": null
+    }
+  ],
+  "connections": [],
+  "staticCode": {
+    "title": "Static Code (ARM Assembly Fixed-Coefficient MAC & Flag Inspection)",
+    "language": "asm",
+    "fileName": "exp07_static.s"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (C Driver Calling Inline ARM MAC Filter on Live Input Array)",
+    "language": "c",
+    "fileName": "exp07_dynamic.c"
+  },
+  "expectedStatic": "Register R4 evaluates to 76 (0x4C), R5 becomes 0, and the Z (Zero) flag in CPSR/APSR is set to 1.",
+  "expectedDynamic": "Changing input samples in dynamicSamples updates the accumulated dot-product (125 for {15,22,18,30}) directly through hardware MLA execution.",
+  "troubleshooting": [
+    "The static code is a routine that ends with BX LR: set the board's Call label to mac_static_test (or use ARM → Call routine…) so it returns cleanly.",
+    "Step one instruction at a time and watch the Pins / Registers tab: changed registers are highlighted; the CPSR strip shows N Z C V.",
+    "MUL Rd, Rm, Rs with Rd = Rm is unpredictable on ARMv4; EmbedLab's assembler swaps Rm and Rs when it can and says so in the listing notes.",
+    "The dynamic program is C: put it in the board's Dynamic program (a .c file) — printf appears in the Serial Monitor.",
+    "Use ARM → Listing to see each instruction's address and machine code (e.g. MLA R4, R2, R3, R4 = 0xE0244392)."
+  ],
+  "viva": [
+    {
+      "q": "What do MUL R4, R0, R1 and MLA R4, R2, R3, R4 compute here?",
+      "a": "MUL: R4 = 12 × 3 = 36. MLA (multiply-accumulate): R4 = R2 × R3 + R4 = 10 × 4 + 36 = 76 (0x4C)."
+    },
+    {
+      "q": "Why is the S suffix needed on SUBS R5, R4, #76?",
+      "a": "Without S, data-processing instructions do not change the CPSR flags. SUBS updates N, Z, C and V from the result."
+    },
+    {
+      "q": "Which flags are set after SUBS R5, R4, #76 and why?",
+      "a": "N = 0 (result not negative), Z = 1 (result zero), C = 1 (for subtraction C means 'no borrow': 76 − 76 does not borrow), V = 0 (no signed overflow)."
+    },
+    {
+      "q": "What is a MAC operation and why does it matter for DSP?",
+      "a": "Multiply-accumulate (acc += a × b) is the core of FIR filters and dot products; a single MLA instruction does it without a separate ADD."
+    },
+    {
+      "q": "What does BX LR do at the end of the routine?",
+      "a": "It branches to the address in the link register — the return address stored by the caller's BL — and can switch to Thumb state if bit 0 is set."
+    },
+    {
+      "q": "How many cycles does MLA take on the ARM7TDMI?",
+      "a": "1 S cycle + m I cycles for the multiply (1–4, depending on the significant bytes of Rs) + 1 extra I cycle for the accumulate; with small operands about 3 cycles."
+    },
+    {
+      "q": "Explain the inline assembly constraint \"+r\" (acc).",
+      "a": "+r means the operand is in a register, read and written by the asm; \"r\" (s) and \"r\" (w) are read-only register inputs. %0, %1, %2 refer to them in order."
+    },
+    {
+      "q": "Why does the dynamic code print 125?",
+      "a": "15×1 + 22×2 + 18×2 + 30×1 = 15 + 44 + 36 + 30 = 125."
+    },
+    {
+      "q": "What restriction does ARMv4 place on MUL operands?",
+      "a": "Rd must not be the same register as Rm (and R15 may not be used); later architectures removed the restriction."
+    },
+    {
+      "q": "What is the difference between the C and V flags?",
+      "a": "C reports carry/borrow of the unsigned interpretation; V reports overflow of the signed (two's complement) interpretation."
+    }
+  ],
+  "notes": [
+    {
+      "title": "All four flags after SUBS",
+      "text": "After SUBS R5, R4, #76 the flags are N=0 Z=1 C=1 V=0. The manual mentions only Z. C is set because the subtraction does not borrow (ARM's carry for SUB is NOT borrow)."
+    }
+  ],
+  "topics": [
+    "m3-arm-arch",
+    "m3-arm-isa"
+  ],
+  "record": {
+    "significance": "Digital filters and control loops are built from multiply-accumulate operations, and the condition flags decide program flow. Knowing exactly how ARM data-processing and MAC instructions update registers and the CPSR is essential for writing and debugging efficient embedded code. This experiment executes a fixed MAC kernel in assembly and a dot product through inline assembly in C.",
+    "skills": [
+      "Execute ARM data-processing and multiply instructions and trace register values. (PDO)",
+      "Predict and verify N, Z, C and V flags after an instruction with the S suffix. (PDO)",
+      "Embed an ARM MAC instruction in C with GCC inline assembly. (CDO)"
+    ],
+    "practicalOutcome": "Compute a multiply-accumulate result in ARM assembly and inline C assembly and verify the CPSR flags.",
+    "theory": "ARM data-processing instructions operate on registers; with the S suffix they update the CPSR flags N (negative), Z (zero), C (carry, for subtraction NOT borrow) and V (signed overflow). MUL Rd, Rm, Rs multiplies and MLA Rd, Rm, Rs, Rn computes Rd = Rm × Rs + Rn in one instruction, the basic step of FIR filters. In the static kernel R4 = 12 × 3 + 10 × 4 = 76, and SUBS R5, R4, #76 gives R5 = 0 with N=0 Z=1 C=1 V=0. GCC inline assembly binds C variables to registers: \"+r\" (acc) is read-write, \"r\" (s) and \"r\" (w) are inputs, so MLA %0, %1, %2, %0 accumulates s × w into acc.",
+    "safety": [
+      "Save your work before running untested assembly — a wrong branch can hang the simulated core.",
+      "Keep the original static code for comparison when experimenting.",
+      "Use the call harness instead of editing registers by hand.",
+      "Do not run code that writes to flash addresses."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 7 (ARM7TDMI core).",
+      "Copy the Static code; set the board's Call label to mac_static_test.",
+      "Step through each instruction and record R0–R5 and the CPSR flags in the Pins / Registers tab.",
+      "Open ARM → Listing and note the machine code of MUL, MLA and SUBS.",
+      "Copy the Dynamic code (C) and run it; read the result in the Serial Monitor.",
+      "Change dynamicSamples and verify the new dot product by hand."
+    ],
+    "questions": [
+      "Replace SUBS R5, R4, #76 by SUBS R5, R4, #77 and predict the four flags before running it.",
+      "Rewrite the dot product with a four-tap loop in pure assembly using post-indexed loads and compare the cycle count with the C version."
+    ],
+    "references": [
+      "ARM Limited, ARM7TDMI Technical Reference Manual (instruction set and cycle timings).",
+      "ARM Architecture Reference Manual, ARMv4T — data-processing and multiply instructions.",
+      "GCC documentation: Extended Asm."
+    ]
+  }
+}

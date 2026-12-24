@@ -59,6 +59,8 @@ public class Experiment {
         /** "BOARD.GPIO25" style endpoint; BOARD means the experiment's main board. */
         public String from;
         public String to;
+        /** "R" when the two ends are joined through a resistor (any position, either orientation), else empty. */
+        public String via = "";
         /** Plain-words description, e.g. "GPIO 25 drives the MOSFET gate through 220 Ω". */
         public String note;
     }
@@ -69,6 +71,8 @@ public class Experiment {
         /** "cpp" (Arduino/ESP32), "c" (LPC2148/ARM C), "asm" (ARM assembly), "vhdl", "python". */
         public String language = "cpp";
         public String fileName;
+        /** Board that runs this program ("ESP32", "UNO", "LPC2148", "ARM7", "FPGA"); empty = the experiment's first board. */
+        public String board = "";
         public String text;
         /** Optional second program (Exp 5 slave on the Uno). */
         public String secondaryFileName;

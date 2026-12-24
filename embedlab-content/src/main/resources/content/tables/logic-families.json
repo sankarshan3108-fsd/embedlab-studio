@@ -2,7 +2,7 @@
   "id": "logic-families",
   "title": "Logic families: input and output levels",
   "caption": "Guaranteed datasheet levels. Noise margins: NMH = VOH − VIH, NML = VIL − VOL. Rows marked * are the families EmbedLab's circuit models use.",
-  "topic": "logic-families",
+  "topic": "m4-vhdl",
   "columns": ["Family", "Supply (V)", "VIL max (V)", "VIH min (V)", "VOL max (V)", "VOH min (V)", "NML (V)", "NMH (V)"],
   "rows": [
     ["Standard TTL 74 *", "5", "0.8", "2.0", "0.4", "2.4", "0.4", "0.4"],

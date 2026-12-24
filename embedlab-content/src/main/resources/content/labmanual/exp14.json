@@ -1,0 +1,158 @@
+{
+  "kind": "tinyml",
+  "description": "This experiment covers post-training quantization and C-array model deployment for resource-constrained microcontrollers. Students convert a compact neural network into an int8-quantized TensorFlow Lite Micro flatbuffer (model_quant.tflite), inspect flash/RAM footprints, and benchmark inference latency on-device.",
+  "figureCaption": "Figure 14: End-to-end TinyML model quantization workflow from host training to on-device integer inference.",
+  "components": [
+    {
+      "name": "Google Colab (Python + TensorFlow)",
+      "spec": "static program — training and int8 conversion",
+      "type": null
+    },
+    {
+      "name": "TinyML tools",
+      "spec": "Tools → TinyML Tools: model inspector, model_data.h export, Mini quantizer",
+      "type": null
+    },
+    {
+      "name": "ESP32 DevKit V1",
+      "spec": "dynamic program — on-device quantization (GPIO 34, 35)",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Potentiometers (feature inputs)",
+      "spec": "10 kΩ × 2 on GPIO 34 and 35",
+      "type": "POTENTIOMETER",
+      "quantity": "2"
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "POTENTIOMETER.W",
+      "to": "ESP32.GPIO34",
+      "note": "Feature 1 potentiometer wiper → GPIO 34"
+    },
+    {
+      "from": "POTENTIOMETER.W",
+      "to": "ESP32.GPIO35",
+      "note": "Feature 2 potentiometer wiper → GPIO 35"
+    },
+    {
+      "from": "POTENTIOMETER.B",
+      "to": "3V3",
+      "note": "Potentiometer ends → 3.3 V"
+    },
+    {
+      "from": "POTENTIOMETER.A",
+      "to": "GND",
+      "note": "Potentiometer ends → GND"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Python Post-Training Int8 Quantization & Export)",
+    "language": "python",
+    "fileName": "exp14_static.py"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (On-Device Quantized Inference & Latency Profiler)",
+    "language": "cpp",
+    "fileName": "exp14_dynamic.ino"
+  },
+  "expectedStatic": "Python script compresses the trained neural network down to ~1.5–2.5 KB of int8 weights suitable for microcontroller flash memory.",
+  "expectedDynamic": "The microcontroller quantizes live float features into int8 tensors, executes inference in tens of microseconds, and outputs quantized confidence scores over Serial.",
+  "troubleshooting": [
+    "The static program is Python with TensorFlow: EmbedLab cannot run it honestly. Run it in Google Colab (Tools → TinyML Tools → Colab reference), download model_quant.tflite and open it in the Model inspector.",
+    "Export model_data.h from the inspector to include the model in an ESP32 sketch with TensorFlow Lite Micro.",
+    "The Mini quantizer (teaching tool, not TensorFlow) shows the same steps in Java and reports the raw weight bytes (72 B); a real .tflite is larger because of its FlatBuffer structure.",
+    "In the dynamic sketch quantizeFloat(1.0) = 127 and quantizeFloat(−1.0) = −128: round(±127.5) gives ±128 and constrain() clamps to the int8 range.",
+    "The 'inference' in the dynamic sketch is a stand-in rule (|q1| + |q2| > 90) — the real model would be invoked through TFLite Micro."
+  ],
+  "viva": [
+    {
+      "q": "What is post-training quantization?",
+      "a": "Converting a trained float32 model's weights and activations to low-precision integers (int8) after training, using a representative dataset to calibrate activation ranges."
+    },
+    {
+      "q": "Write the affine quantization formula.",
+      "a": "real = scale × (q − zero_point); q = round(real / scale) + zero_point, clamped to −128 … 127 for int8."
+    },
+    {
+      "q": "Why is INPUT_SCALE 0.007843?",
+      "a": "Inputs span −1 … +1 = 2.0, spread over 255 int8 steps: 2 / 255 = 1 / 127.5 ≈ 0.007843, with zero point 0."
+    },
+    {
+      "q": "Why does quantizeFloat(1.0) give 127 and not 128?",
+      "a": "1.0 / 0.007843 = 127.5 rounds to 128, which is outside int8, so constrain() clamps it to 127; −1.0 gives −128 which fits."
+    },
+    {
+      "q": "What is the representative dataset used for?",
+      "a": "The converter runs these samples through the model to record the min/max of every activation, from which it computes scales and zero points."
+    },
+    {
+      "q": "Why does int8 quantization help a microcontroller?",
+      "a": "Weights take 4× less flash than float32, integer arithmetic is faster and needs no FPU, and the tensor arena in RAM shrinks."
+    },
+    {
+      "q": "Why is the .tflite file bigger than the raw weights?",
+      "a": "The FlatBuffer also stores tensor names, shapes, types, quantization parameters, operator codes and metadata; for a tiny model this structure dominates."
+    },
+    {
+      "q": "What is model_data.h?",
+      "a": "The .tflite file converted to a C byte array (like xxd -i) so it is compiled into flash; TFLite Micro reads it in place, aligned to 16 bytes."
+    },
+    {
+      "q": "What is the tensor arena?",
+      "a": "A static RAM buffer TFLite Micro uses for all intermediate tensors during inference; its size must cover the largest set of live activations."
+    },
+    {
+      "q": "How large is the network in the script and how many parameters does it have?",
+      "a": "2 → 8 (ReLU) → 2 (softmax): 2×8 + 8 biases + 8×2 + 2 biases = 42 parameters (32 int8 weights + 10 int32 biases = 72 bytes)."
+    }
+  ],
+  "notes": [
+    {
+      "title": "Why Exp 14's static program is not simulated",
+      "text": "TensorFlow cannot run inside this Java application. EmbedLab instead offers a TFLite model inspector for the model you build in Google Colab (with model_data.h export), the Mini quantizer as a clearly labelled teaching tool, and the manual's script with an 'Open Google Colab' button."
+    }
+  ],
+  "topics": [
+    "m5-quantization"
+  ],
+  "record": {
+    "significance": "Neural networks trained in floating point are too large and slow for microcontrollers. Post-training int8 quantization shrinks them about four times and allows integer inference. This experiment converts a small classifier with TensorFlow Lite in Google Colab, inspects the model, exports it as a C array and quantizes inputs on the ESP32.",
+    "skills": [
+      "Train and convert a Keras model to an int8 TFLite model in Colab. (PDO)",
+      "Inspect tensors, scales and zero points and export model_data.h. (PDO)",
+      "Quantize live inputs on the ESP32 and verify the int8 values. (CDO)"
+    ],
+    "practicalOutcome": "Quantize a trained classifier to int8, export it as a C array and perform input quantization on the ESP32.",
+    "theory": "Affine quantization represents a real value as x = s × (q − z) with scale s and zero point z; q = clamp(round(x / s) + z, −128, 127). Inputs in −1…+1 use s = 2/255 ≈ 0.007843 and z = 0, so quantize(1.0) = 127 and quantize(−1.0) = −128. The TFLite converter quantizes weights symmetrically to int8, biases to int32 and calibrates activation ranges with a representative dataset. The resulting FlatBuffer is compiled into the firmware as a C array (model_data.h) and executed by TensorFlow Lite Micro using a fixed RAM tensor arena.",
+    "safety": [
+      "Use only your own or open datasets.",
+      "Keep a copy of the float model to compare accuracy after quantization.",
+      "Check that model_data.h is aligned to 16 bytes.",
+      "Do not share Colab notebooks containing personal tokens."
+    ],
+    "procedure": [
+      "Open Tools → TinyML Tools → Colab reference and run the manual's script in Google Colab.",
+      "Download model_quant.tflite and open it in the Model inspector; record its size, tensors, scales and operators.",
+      "Export model_data.h.",
+      "Run the Mini quantizer and compare its raw weight bytes with the .tflite size.",
+      "Create a new practical for Exp 14 (ESP32) with two potentiometers on GPIO 34 and 35.",
+      "Run the Dynamic code and record the quantized inputs for minimum, middle and maximum positions."
+    ],
+    "questions": [
+      "Explain why the .tflite file is much larger than the 72 bytes of raw weights.",
+      "Compute the int8 value of 0.3 with s = 0.007843, z = 0 and the dequantized error."
+    ],
+    "references": [
+      "TensorFlow Lite documentation — Post-training integer quantization.",
+      "Jacob et al., Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference (CVPR 2018).",
+      "TensorFlow Lite Micro documentation."
+    ]
+  }
+}

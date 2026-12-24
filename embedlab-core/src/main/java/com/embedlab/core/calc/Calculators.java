@@ -84,7 +84,7 @@ public final class Calculators {
 
         // ---------------------------------------------------------- circuits
         c.add(new Calculator("ohm", "Ohm's law & power", "Circuits",
-                "Current and power for a voltage across a resistance.", "ohm-kirchhoff",
+                "Current and power for a voltage across a resistance.", "m1-pwm",
                 List.of(Input.num("v", "Voltage V", "V", "5", ""), Input.num("r", "Resistance R", "Ω", "220", "")),
                 v -> {
                     double V = v.num("v"), R = v.num("r");
@@ -95,7 +95,7 @@ public final class Calculators {
                 }));
 
         c.add(new Calculator("led", "LED series resistor", "Circuits",
-                "Resistor that sets an LED's current, the next standard value and the resulting current.", "diodes-leds",
+                "Resistor that sets an LED's current, the next standard value and the resulting current.", "m1-interrupts",
                 List.of(Input.num("vs", "Supply / pin voltage", "V", "3.3", ""),
                         Input.num("vf", "LED forward voltage Vf", "V", "2.0", "red ≈ 2.0 V, green ≈ 2.1 V, blue/white ≈ 3.0 V"),
                         Input.num("if", "LED current If", "A", "10m", "5–20 mA for indicator LEDs"),
@@ -112,7 +112,7 @@ public final class Calculators {
                 }));
 
         c.add(new Calculator("divider", "Voltage divider", "Circuits",
-                "Unloaded output of R1 (top) and R2 (bottom).", "ohm-kirchhoff",
+                "Unloaded output of R1 (top) and R2 (bottom).", "m1-pwm",
                 List.of(Input.num("vin", "Input voltage", "V", "5", ""), Input.num("r1", "R1 (top)", "Ω", "10k", ""),
                         Input.num("r2", "R2 (bottom)", "Ω", "20k", "")),
                 v -> {
@@ -124,7 +124,7 @@ public final class Calculators {
                 }));
 
         c.add(new Calculator("divider-r2", "Divider: find R2 (e.g. 5 V → 3.3 V)", "Circuits",
-                "Bottom resistor for a wanted output, with the nearest standard value.", "interfacing-protection",
+                "Bottom resistor for a wanted output, with the nearest standard value.", "m2-i2c",
                 List.of(Input.num("vin", "Input voltage", "V", "5", ""), Input.num("vout", "Wanted output", "V", "3.3", ""),
                         Input.num("r1", "R1 (top)", "Ω", "10k", "")),
                 v -> {
@@ -137,7 +137,7 @@ public final class Calculators {
                 }));
 
         c.add(new Calculator("rc", "RC time constant", "Circuits",
-                "Charging time, time to a threshold and the corner frequency of an RC network.", "resistors-capacitors",
+                "Charging time, time to a threshold and the corner frequency of an RC network.", "m2-timers-adc",
                 List.of(Input.num("r", "R", "Ω", "10k", ""), Input.num("c", "C", "F", "100u", ""),
                         Input.num("vs", "Step voltage Vs", "V", "5", ""), Input.num("vth", "Threshold Vth", "V", "2.5", "")),
                 v -> {
@@ -152,7 +152,7 @@ public final class Calculators {
                 }));
 
         c.add(new Calculator("base", "Transistor switch base resistor", "Circuits",
-                "Base resistor that saturates an NPN switch (forced β ≈ 10).", "transistor-switches",
+                "Base resistor that saturates an NPN switch (forced β ≈ 10).", "m1-pwm",
                 List.of(Input.num("vd", "Drive voltage (pin)", "V", "3.3", ""), Input.num("ic", "Load (collector) current", "A", "100m", ""),
                         Input.num("beta", "Forced β", "", "10", "10 for hard saturation"), Input.num("vbe", "V_BE", "V", "0.7", "")),
                 v -> {
@@ -168,7 +168,7 @@ public final class Calculators {
 
         // ---------------------------------------------------------- analog & sensors
         c.add(new Calculator("adc", "ADC code and resolution", "Analog & sensors",
-                "LSB size and the code an ideal ADC returns for an input voltage.", "adc-dac-principles",
+                "LSB size and the code an ideal ADC returns for an input voltage.", "m2-timers-adc",
                 List.of(Input.num("vref", "Vref", "V", "3.3", ""), Input.choice("bits", "Resolution", "12", List.of("8", "10", "12", "16")),
                         Input.num("vin", "Input voltage", "V", "1.65", "")),
                 v -> {
@@ -183,7 +183,7 @@ public final class Calculators {
                 }));
 
         c.add(new Calculator("ledc-duty", "PWM duty value (analogWrite / LEDC)", "Analog & sensors",
-                "Duty value for a resolution, the duty in percent and the average output voltage (Exp 1: 191/255).", "pwm-actuators",
+                "Duty value for a resolution, the duty in percent and the average output voltage (Exp 1: 191/255).", "m1-pwm",
                 List.of(Input.num("value", "Duty value", "", "191", "0 … 2^bits − 1"), Input.choice("bits", "Resolution", "8", List.of("8", "10", "12")),
                         Input.num("vh", "High level", "V", "3.3", "ESP32 3.3 V, Uno 5 V")),
                 v -> {
@@ -197,7 +197,7 @@ public final class Calculators {
                 }));
 
         c.add(new Calculator("temp-sensor", "TMP36 / LM35 voltage ↔ temperature", "Analog & sensors",
-                "Sensor output for a temperature and the 12-bit ESP32 ADC reading (linear model, 3.3 V full scale).", "analog-sensors",
+                "Sensor output for a temperature and the 12-bit ESP32 ADC reading (linear model, 3.3 V full scale).", "m2-sensors",
                 List.of(Input.choice("sensor", "Sensor", "TMP36", List.of("TMP36", "LM35")), Input.num("t", "Temperature", "°C", "8", ""),
                         Input.num("vref", "ADC full scale", "V", "3.3", "")),
                 v -> {
@@ -212,7 +212,7 @@ public final class Calculators {
                 }));
 
         c.add(new Calculator("i2c-pullup", "I2C pull-up resistor range", "Buses",
-                "Smallest pull-up (3 mA sink limit at V_OL 0.4 V) and largest (rise time t_r = 0.8473 × R × C_bus).", "i2c-bus",
+                "Smallest pull-up (3 mA sink limit at V_OL 0.4 V) and largest (rise time t_r = 0.8473 × R × C_bus).", "m2-i2c",
                 List.of(Input.num("vdd", "Pull-up supply", "V", "3.3", ""), Input.num("cb", "Bus capacitance", "F", "100p", "≈10 pF per device + wiring"),
                         Input.choice("mode", "Mode", "Standard 100 kHz", List.of("Standard 100 kHz", "Fast 400 kHz"))),
                 v -> {
@@ -225,7 +225,7 @@ public final class Calculators {
                 }));
 
         c.add(new Calculator("esp32-timer", "ESP32 timer alarm period", "Timers",
-                "Arduino-ESP32 3.x: timerBegin(frequency) sets the tick rate; timerAlarm(t, count, …) fires every count ticks.", "timers-interrupts",
+                "Arduino-ESP32 3.x: timerBegin(frequency) sets the tick rate; timerAlarm(t, count, …) fires every count ticks.", "m2-timers-adc",
                 List.of(Input.num("freq", "timerBegin frequency", "Hz", "1M", "1 MHz = 1 µs per tick"), Input.num("count", "Alarm value", "", "1000000", "")),
                 v -> {
                     double fr = v.num("freq"), cnt = v.num("count");

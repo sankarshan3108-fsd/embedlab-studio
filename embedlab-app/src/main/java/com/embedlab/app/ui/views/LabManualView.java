@@ -83,6 +83,19 @@ public final class LabManualView implements View {
 
     @Override public void onShow() { window.hideDock(); }
 
+    /** UI-check hooks (registered by MainWindow, which exists before this lazily created view). */
+    public static void registerScriptHooks(AppContext ctx, MainWindow window) {
+        com.embedlab.app.DebugScript.register("guide", id -> {
+            window.navigate(MainWindow.Nav.LAB_MANUAL);
+            if (window.view(MainWindow.Nav.LAB_MANUAL) instanceof LabManualView v) v.open(id);
+        });
+        com.embedlab.app.DebugScript.register("guidescroll", val -> {
+            if (window.view(MainWindow.Nav.LAB_MANUAL) instanceof LabManualView v) v.detail.setVvalue(Double.parseDouble(val));
+        });
+        com.embedlab.app.DebugScript.register("guidenew", id -> LabManual.get().experiment(id).ifPresent(e -> GuideActions.newPractical(ctx, window, e)));
+        com.embedlab.app.DebugScript.register("guidecheck", id -> LabManual.get().experiment(id).ifPresent(e -> GuideActions.checkCircuit(ctx, window, e)));
+    }
+
     /** Select and show an experiment ("exp01" …). */
     public void open(String id) {
         for (TreeItem<Object> m : tree.getRoot().getChildren())

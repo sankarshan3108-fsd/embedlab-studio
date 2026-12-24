@@ -140,9 +140,22 @@ public final class SimulationController implements SimControls.Handler {
     }
 
     @Override public void run() {
-        if (runner == null) build();
+        if (runner == null) { build(); noteExperimentRun(); }
         runner.resume();
         pc.window().simControls().runningProperty().set(true);
+    }
+
+    /** Progress: a Static or Dynamic run of a practical that belongs to a Lab Manual experiment. */
+    private void noteExperimentRun() {
+        String exp = pc.practical().experimentId;
+        if (exp == null || exp.isBlank()) return;
+        var store = pc.app().progress();
+        for (var c : pc.practical().schematic.components) {
+            if (!c.props.containsKey("program")) continue;
+            boolean dyn = "dynamic".equals(c.props.get("active"));
+            store.experimentStep(exp, dyn ? com.embedlab.assess.progress.ProgressStore.Step.DYNAMIC_RUN : com.embedlab.assess.progress.ProgressStore.Step.STATIC_RUN,
+                    (dyn ? "Dynamic" : "Static") + " run of " + exp);
+        }
     }
 
     @Override public void pause() {

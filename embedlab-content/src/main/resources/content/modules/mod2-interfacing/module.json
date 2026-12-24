@@ -1,0 +1,2 @@
+{"id": "mod2-interfacing", "number": 2, "title": "Module II — Design and Hardware Interfacing", "summary": "Timers, ADC, sensors, the I2C bus and IoT messaging with MQTT (CO2). Supports Exp 4–6.",
+ "topicIds": ["m2-timers-adc", "m2-sensors", "m2-i2c", "m2-iot-mqtt"]}

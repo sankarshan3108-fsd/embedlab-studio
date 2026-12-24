@@ -1,0 +1,146 @@
+{
+  "description": "This experiment builds the front-end signal conditioning pipeline required for TinyML inference. Students sample raw vibration/accelerometer signals into fixed-length sliding windows, remove DC bias, and compute normalized root-mean-square (RMS) features so input tensors match training-time feature distributions.",
+  "figureCaption": "Figure 13: Real-time sensor windowing, DC offset removal, and RMS normalization pipeline on microcontroller.",
+  "components": [
+    {
+      "name": "ESP32 DevKit V1",
+      "spec": "12-bit ADC on GPIO 34",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Analog vibration / IMU sensor",
+      "spec": "VCC/2 at rest, click to shake",
+      "type": "VIBRATION"
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "VIBRATION.AO",
+      "to": "ESP32.GPIO34",
+      "note": "Sensor AO → GPIO 34 (ADC)"
+    },
+    {
+      "from": "VIBRATION.VCC",
+      "to": "3V3",
+      "note": "Sensor VCC → 3.3 V"
+    },
+    {
+      "from": "VIBRATION.GND",
+      "to": "GND",
+      "note": "Sensor GND → GND"
+    },
+    {
+      "from": "ESP32.GND",
+      "to": "GND",
+      "note": "ESP32 GND → GND"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Normalization Pipeline Verification on Fixed Buffer)",
+    "language": "cpp",
+    "fileName": "exp13_static.ino"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Live Sliding-Window Acquisition & RMS/Mean Feature Extraction)",
+    "language": "cpp",
+    "fileName": "exp13_dynamic.ino"
+  },
+  "expectedStatic": "Outputs a zero-centered normalized feature vector from the fixed array to verify preprocessing math: [-0.269, -0.119, 0.131, -0.469, 0.631, 0.381, -0.319, 0.031] (mean 107.375).",
+  "expectedDynamic": "Acquires 32 live sensor samples at 100 Hz, normalizes values to [-1, 1], and prints the computed dynamic RMS vibration feature; tapping or shaking the sensor immediately increases the RMS value.",
+  "troubleshooting": [
+    "Check the arithmetic by hand: the eight samples sum to 859, the mean is 107.375, and (102 − 107.375) / 20 = −0.269 (printed with %.3f).",
+    "RMS stays near 0: the vibration sensor is at rest — click it to shake, or raise its Vibration amplitude property.",
+    "Each window takes about 320 ms (32 samples × 10 ms) plus printing time; the Serial Monitor shows one line per window.",
+    "Mean ≈ 0 at rest: the sensor outputs VCC/2 = 1.65 V, which the scaling (x / 4095) × 2 − 1 maps to 0.",
+    "The window values are floats in [−1, 1]; the ADC is 12-bit (0–4095) on the ESP32."
+  ],
+  "viva": [
+    {
+      "q": "Why is the mean subtracted before computing the RMS?",
+      "a": "It removes the DC offset (gravity, sensor bias), so the RMS measures only the vibration around the average."
+    },
+    {
+      "q": "What does (analogRead(VIB_PIN) / 4095.0) * 2.0 - 1.0 do?",
+      "a": "It maps the 12-bit reading 0–4095 linearly to −1 … +1, the range the model was trained on."
+    },
+    {
+      "q": "Why is the sampling rate 100 Hz and what is the Nyquist limit?",
+      "a": "delay(10) gives about 100 samples per second; vibration components above 50 Hz (half the rate) would alias."
+    },
+    {
+      "q": "What is RMS and why is it a good vibration feature?",
+      "a": "The square root of the mean of squared (centred) samples; it measures signal energy and grows with vibration amplitude regardless of phase."
+    },
+    {
+      "q": "What is a window in time-series processing?",
+      "a": "A fixed-length block of consecutive samples (here 32) processed together to produce one feature vector."
+    },
+    {
+      "q": "Why must preprocessing on the device match training?",
+      "a": "The model learned on features computed one way; a different scale or offset at inference shifts the inputs and degrades predictions."
+    },
+    {
+      "q": "What is the correct normalized output of the static program?",
+      "a": "[-0.269, -0.119, 0.131, -0.469, 0.631, 0.381, -0.319, 0.031], computed with mean 107.375 and a divisor of 20."
+    },
+    {
+      "q": "What is the difference between a sliding and a tumbling window?",
+      "a": "A tumbling window does not overlap (this program); a sliding window advances by fewer samples than its length, so consecutive windows overlap."
+    },
+    {
+      "q": "Why is the window stored in float on the ESP32?",
+      "a": "The ESP32 has a hardware single-precision FPU, so float arithmetic is fast; double would be emulated in software."
+    },
+    {
+      "q": "How could the dynamic program avoid pausing acquisition while computing?",
+      "a": "Sample with a timer interrupt into a ring buffer and compute features on the previous window in loop() (double buffering)."
+    }
+  ],
+  "notes": [
+    {
+      "title": "Corrected expected output",
+      "text": "The correct normalized output is [-0.269, -0.119, 0.131, -0.469, 0.631, 0.381, -0.319, 0.031] (mean 107.375). The manual's first values -0.369, -0.219 are off by 0.1. EmbedLab's accuracy tests assert the corrected vector."
+    }
+  ],
+  "topics": [
+    "m5-preprocessing"
+  ],
+  "record": {
+    "significance": "TinyML models only work if the device prepares sensor data exactly as during training. Windowing, DC removal and normalisation turn raw vibration samples into stable features such as RMS. This experiment verifies the preprocessing arithmetic on a fixed buffer and then computes live features from the vibration sensor.",
+    "skills": [
+      "Compute a mean-removed, normalised feature window. (PDO)",
+      "Acquire 32-sample windows at 100 Hz and compute RMS. (PDO)",
+      "Relate the RMS feature to the vibration level. (CDO)"
+    ],
+    "practicalOutcome": "Segment sensor data into fixed windows, remove the DC bias and compute normalised RMS features on the ESP32.",
+    "theory": "A window is a block of N consecutive samples. Subtracting the window mean removes the DC offset; dividing by a scale brings values into the range used in training. For the static buffer the mean is 859 / 8 = 107.375 and the normalised values are (x − 107.375) / 20 = −0.269, −0.119, 0.131, −0.469, 0.631, 0.381, −0.319, 0.031. The dynamic program maps the ADC range 0–4095 to −1…+1, samples at 100 Hz (Nyquist limit 50 Hz) and computes RMS = sqrt(Σ(xᵢ − μ)² / N), which grows with vibration energy.",
+    "safety": [
+      "Mount vibration sensors firmly — loose sensors produce false readings.",
+      "Keep the sensor supply at 3.3 V for the ESP32 ADC.",
+      "Do not touch rotating machinery when collecting real data.",
+      "Save logged data before changing parameters."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 13 (ESP32 DevKit).",
+      "Run the Static code and compare the printed vector with a hand calculation.",
+      "Wire the vibration sensor (AO → GPIO 34, VCC → 3.3 V, GND).",
+      "Run the Dynamic code with the sensor at rest and record mean and RMS.",
+      "Increase the vibration amplitude (or click the sensor) and record the RMS values.",
+      "Plot RMS against amplitude with the Serial Plotter."
+    ],
+    "questions": [
+      "Modify the program to use overlapping windows (step 16) and explain the effect on response time.",
+      "Add a peak feature and a zero-crossing count and discuss which best separates normal from faulty vibration."
+    ],
+    "references": [
+      "Warden and Situnayake, TinyML: Machine Learning with TensorFlow Lite on Arduino and Ultra-Low-Power Microcontrollers.",
+      "Edge Impulse documentation — spectral and statistical features.",
+      "Smith, The Scientist and Engineer's Guide to Digital Signal Processing."
+    ]
+  }
+}

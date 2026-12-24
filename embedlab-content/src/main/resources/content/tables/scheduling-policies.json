@@ -2,7 +2,7 @@
   "id": "scheduling-policies",
   "title": "Scheduling approaches for embedded software",
   "caption": "U = Σ Cᵢ / Tᵢ (execution time / period). Tests assume independent periodic tasks with deadline = period.",
-  "topic": "rt-scheduling",
+  "topic": "m1-realtime",
   "columns": ["Approach", "Priorities", "Preemptive", "Schedulability test", "Strengths", "Weaknesses"],
   "rows": [
     ["Super-loop (round robin)", "none", "no", "one pass of the loop ≤ shortest deadline", "simple, no OS", "one slow task delays all others"],

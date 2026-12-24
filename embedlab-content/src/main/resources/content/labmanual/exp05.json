@@ -1,0 +1,199 @@
+{
+  "description": "This experiment demonstrates multi-device serial bus communication using I2C between a master controller and addressable slave nodes. The master transmits targeted zone commands containing a 7-bit slave address and actuator bitmask, while slaves decode incoming frames and update local lighting outputs. Students verify bus addressing, pull-up termination, and acknowledgement status.",
+  "figureCaption": "Figure 5: Two-wire I2C bus topology with 4.7 kΩ pull-up resistors connecting Master MCU to Slave 0x08.",
+  "components": [
+    {
+      "name": "ESP32 DevKit V1 (master)",
+      "spec": "SDA GPIO 21, SCL GPIO 22",
+      "type": "ESP32_DEVKIT"
+    },
+    {
+      "name": "Arduino Uno (slave 0x08)",
+      "spec": "SDA A4, SCL A5",
+      "type": "ARDUINO_UNO"
+    },
+    {
+      "name": "Pull-up resistors",
+      "spec": "4.7 kΩ × 2 to 3.3 V",
+      "type": "RESISTOR",
+      "quantity": "2"
+    },
+    {
+      "name": "Zone LEDs",
+      "spec": "with 220 Ω each, on Uno D8 and D9",
+      "type": "LED",
+      "quantity": "2"
+    },
+    {
+      "name": "Resistors",
+      "spec": "220 Ω × 2",
+      "type": "RESISTOR",
+      "quantity": "2"
+    },
+    {
+      "name": "Bidirectional level shifter (recommended)",
+      "spec": "BSS138 module — 3.3 V ↔ 5 V",
+      "type": null
+    },
+    {
+      "name": "Ground symbol",
+      "spec": "",
+      "type": "GROUND"
+    }
+  ],
+  "connections": [
+    {
+      "from": "ESP32.GPIO21",
+      "to": "UNO.A4",
+      "note": "SDA: ESP32 GPIO 21 ↔ Uno A4 (through the level shifter on real hardware)"
+    },
+    {
+      "from": "ESP32.GPIO22",
+      "to": "UNO.A5",
+      "note": "SCL: ESP32 GPIO 22 ↔ Uno A5"
+    },
+    {
+      "from": "ESP32.GPIO21",
+      "to": "3V3",
+      "via": "R",
+      "note": "SDA pull-up 4.7 kΩ to 3.3 V"
+    },
+    {
+      "from": "ESP32.GPIO22",
+      "to": "3V3",
+      "via": "R",
+      "note": "SCL pull-up 4.7 kΩ to 3.3 V"
+    },
+    {
+      "from": "UNO.D8",
+      "to": "LED.A",
+      "via": "R",
+      "note": "Uno D8 → zone 1 LED through 220 Ω"
+    },
+    {
+      "from": "UNO.D9",
+      "to": "LED.A",
+      "via": "R",
+      "note": "Uno D9 → zone 2 LED through 220 Ω"
+    },
+    {
+      "from": "LED.K",
+      "to": "GND",
+      "note": "LED cathodes → GND"
+    },
+    {
+      "from": "ESP32.GND",
+      "to": "UNO.GND",
+      "note": "Common ground between the two boards"
+    }
+  ],
+  "staticCode": {
+    "title": "Static Code (Master Broadcast Pattern Test)",
+    "language": "cpp",
+    "fileName": "exp05_static.ino"
+  },
+  "dynamicCode": {
+    "title": "Dynamic Code (Master Interactive Serial Command + Slave Receiver)",
+    "language": "cpp",
+    "fileName": "exp05_dynamic.ino",
+    "secondaryFileName": "exp05_slave.ino",
+    "secondaryBoard": "UNO"
+  },
+  "expectedStatic": "The slave node automatically cycles through four binary LED patterns every second upon receiving I2C frames from the master.",
+  "expectedDynamic": "Entering 0, 1, 2, or 3 in the master's Serial Monitor immediately updates the corresponding lighting zone LEDs on the addressed slave and confirms I2C ACK status (0).",
+  "troubleshooting": [
+    "ACK Status: 2 (address NACK): the Uno is not running the slave program, the address is not 0x08, or SDA/SCL are swapped.",
+    "ACK Status: 2 on every transfer with nothing obviously wrong: check the pull-ups and the common ground.",
+    "An extra \"Sent 0x00\" after each command: set the Serial Monitor to \"No line ending\" — parseInt() returns 0 when it times out on the newline.",
+    "The Uno's Wire.begin() enables its internal pull-ups to 5 V: on a bus with the 3.3 V ESP32 use a level shifter (EmbedLab's ERC warns).",
+    "The slave program goes on the Uno: \"Copy into my practical\" puts it into the Uno's Dynamic program."
+  ],
+  "viva": [
+    {
+      "q": "What are the two I2C lines and who drives the clock?",
+      "a": "SDA (data) and SCL (clock). The master generates SCL; both master and slaves drive SDA, but only by pulling it LOW."
+    },
+    {
+      "q": "Why does I2C need pull-up resistors?",
+      "a": "Both lines are open-drain: devices can only pull them LOW. The pull-ups return the lines to HIGH; without them the bus never goes HIGH and transfers fail."
+    },
+    {
+      "q": "What does Wire.endTransmission() return?",
+      "a": "0 on success, 1 data too long, 2 NACK on the address, 3 NACK on data, 4 other error (5 timeout on the ESP32)."
+    },
+    {
+      "q": "What is an ACK on the I2C bus?",
+      "a": "After every byte the receiver pulls SDA LOW during the ninth clock pulse to acknowledge it; if SDA stays HIGH it is a NACK."
+    },
+    {
+      "q": "Why is a level shifter needed between the ESP32 and the Uno?",
+      "a": "The ESP32 is a 3.3 V device and not 5 V tolerant, while the Uno's Wire library pulls the lines up to 5 V. A bidirectional level shifter keeps each side at its own voltage."
+    },
+    {
+      "q": "What does Wire.begin(0x08) on the Uno do?",
+      "a": "It joins the bus as a slave with 7-bit address 0x08; Wire.onReceive(receiveEvent) registers the function called when the master writes to it."
+    },
+    {
+      "q": "How does the slave decode the bitmask into LEDs?",
+      "a": "Bit 0 (state & 0x01) drives D8 and bit 1 ((state >> 1) & 0x01) drives D9, so 0–3 select all four combinations."
+    },
+    {
+      "q": "Why should the Serial Monitor use \"No line ending\"?",
+      "a": "With a newline, parseInt() reads the number, then times out on the newline and returns 0, so a second command 0x00 is sent and switches the LEDs off."
+    },
+    {
+      "q": "How many devices can share an I2C bus?",
+      "a": "Up to 112 usable 7-bit addresses, limited in practice by bus capacitance (400 pF) and the pull-up values."
+    },
+    {
+      "q": "What is clock stretching?",
+      "a": "A slave holds SCL LOW to make the master wait until it is ready; the master must check that SCL really went HIGH."
+    }
+  ],
+  "notes": [
+    {
+      "title": "3.3 V and 5 V on one bus",
+      "text": "The ESP32 (3.3 V) and the Uno (5 V) share SDA/SCL. The Uno's Wire library switches on internal pull-ups to 5 V, so on real hardware use a bidirectional level shifter (e.g. a BSS138 module) between the two buses. EmbedLab's ERC warns about this connection."
+    },
+    {
+      "title": "Serial Monitor line ending",
+      "text": "Set the Serial Monitor to \"No line ending\". With a newline, Serial.parseInt() returns an extra 0 after the timeout and the master sends 0x00, switching both zones off."
+    }
+  ],
+  "topics": [
+    "m2-i2c"
+  ],
+  "record": {
+    "significance": "Buildings and machines connect many small devices over shared buses. I2C lets one master address many slaves with only two wires, but it relies on correct addressing, pull-ups and compatible logic levels. This experiment builds a two-board lighting-zone controller and teaches students to read ACK status and diagnose bus faults.",
+    "skills": [
+      "Configure an I2C master (ESP32) and an addressed slave (Uno, 0x08). (PDO)",
+      "Wire a two-wire bus with pull-ups, common ground and level shifting. (PDO)",
+      "Interpret Wire.endTransmission() status codes to verify communication. (CDO)"
+    ],
+    "practicalOutcome": "Send zone bitmasks from an I2C master to a slave at address 0x08 and verify ACK status and LED outputs.",
+    "theory": "I2C uses open-drain SDA and SCL lines with pull-up resistors. The master starts a transfer, sends the 7-bit address and a write bit, and the addressed slave acknowledges by pulling SDA low on the ninth clock. Wire.beginTransmission(0x08), Wire.write(cmd) and Wire.endTransmission() return 0 on success or 2 for an address NACK. The slave joins with Wire.begin(0x08) and handles data in an onReceive callback, here decoding bits 0 and 1 into the D8 and D9 LEDs. The ESP32 is a 3.3 V device while the Uno's Wire library pulls the lines to 5 V, so a level shifter is required on real hardware. With Serial.parseInt(), the Serial Monitor must send no line ending.",
+    "safety": [
+      "Never connect 5 V pull-ups directly to ESP32 pins — use a level shifter.",
+      "Connect the grounds of both boards.",
+      "Use 220 Ω resistors with the zone LEDs.",
+      "Power both boards down before rewiring the bus."
+    ],
+    "procedure": [
+      "Create a new practical for Exp 5 (ESP32 DevKit and Arduino Uno).",
+      "Connect SDA (GPIO 21 ↔ A4) and SCL (GPIO 22 ↔ A5) with 4.7 kΩ pull-ups and a common ground.",
+      "Connect the zone LEDs to Uno D8 and D9 through 220 Ω.",
+      "Copy the Static code to the ESP32 and the slave code to the Uno; run and watch the four patterns.",
+      "Copy the Dynamic master code; set the Serial Monitor to No line ending and send 0, 1, 2 and 3.",
+      "Record the ACK status and LED states; remove the Uno program and observe status 2 (NACK)."
+    ],
+    "questions": [
+      "Add a second slave at address 0x09 controlling two more zones and modify the master to address both.",
+      "Calculate the maximum pull-up resistance for a 100 kHz bus with 200 pF capacitance (rise time 1 µs) and comment on 4.7 kΩ."
+    ],
+    "references": [
+      "NXP, UM10204 I2C-bus specification and user manual.",
+      "Arduino reference: Wire library.",
+      "Texas Instruments, application note on bidirectional voltage-level translation for I2C."
+    ]
+  }
+}
