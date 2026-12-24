@@ -10,5 +10,6 @@
     <artifactId>embedlab-isa</artifactId>
     <dependencies>
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-core</artifactId></dependency>
+        <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-mcu</artifactId></dependency>
     </dependencies>
 </project>

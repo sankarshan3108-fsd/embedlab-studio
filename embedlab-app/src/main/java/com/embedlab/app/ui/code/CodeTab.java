@@ -179,8 +179,32 @@ public final class CodeTab implements PracticalTab, EditTarget {
         boardBox.valueProperty().addListener((o, a, v) -> syncActive());
         Button compare = small(org.kordamp.ikonli.feather.Feather.COLUMNS, "Compare", "Run the Static and the Dynamic program and show their outputs side by side",
                 this::compareRuns);
+        javafx.scene.control.MenuButton arm = new javafx.scene.control.MenuButton("ARM");
+        Icons.on(arm, Icons.CHIP);
+        arm.setTooltip(new Tooltip("Assembly tools for the open .s file: listing, call harness, export"));
+        javafx.scene.control.MenuItem listing = new javafx.scene.control.MenuItem("Listing (addresses + machine code)");
+        javafx.scene.control.MenuItem call = new javafx.scene.control.MenuItem("Call routine… (set R0–R3, run until BX LR)");
+        javafx.scene.control.MenuItem export = new javafx.scene.control.MenuItem("Export for arm-none-eabi-as / QEMU…");
+        listing.setOnAction(e -> withAsm(ArmTools::listing));
+        call.setOnAction(e -> withAsm(ArmTools::callHarness));
+        export.setOnAction(e -> withAsm(ArmTools::export));
+        arm.getItems().addAll(listing, call, export);
+        com.embedlab.app.DebugScript.register("armlisting", x -> withAsm(ArmTools::listing));
+        com.embedlab.app.DebugScript.register("armcall", x -> withAsm(ArmTools::callHarness));
         return new ToolBar(new Label("Board"), boardBox, seg, compare, new Separator(), build, new Separator(), cont, pause, into, over, out,
-                new Separator(), hal);
+                new Separator(), hal, arm);
+    }
+
+    private interface AsmAction { void run(PracticalContext ctx, String file, String source); }
+
+    /** Run an assembly tool on the open file (with the editor's current text). */
+    private void withAsm(AsmAction action) {
+        if (current == null || !ArmTools.isAssembly(current)) {
+            Dialogs.info("ARM tools", "Open an ARM assembly file (.s) first — e.g. the ARM7TDMI core board's Static program.");
+            return;
+        }
+        CodeArea a = editors.get(current);
+        action.run(ctx, current, a == null ? p().source(current).map(x -> x.text).orElse("") : a.getText());
     }
 
     private Node debuggerPanel() {
@@ -535,7 +559,11 @@ public final class CodeTab implements PracticalTab, EditTarget {
     private void pushBreakpoints() {
         Set<String> all = new HashSet<>();
         breakpoints.forEach((f, lines) -> lines.forEach(l -> all.add(f + ":" + l)));
-        for (ProgrammableModel b : boards()) if (b.runner() != null) b.runner().setBreakpoints(all);
+        for (ProgrammableModel b : boards()) {
+            if (b.runner() != null) b.runner().setBreakpoints(all);
+            if (b instanceof com.embedlab.workspace.boards.Lpc2148BoardModel arm && arm.core() != null)
+                arm.setAsmBreakpointLines(breakpoints.getOrDefault(arm.programFile(), Set.of()));
+        }
         Map<String, Set<Integer>> copy = new HashMap<>();
         breakpoints.forEach((f, l) -> copy.put(f, Set.copyOf(l)));
     }
@@ -560,6 +588,15 @@ public final class CodeTab implements PracticalTab, EditTarget {
     }
 
     private Debuggable adapt(String id, Object model) {
+        if (model instanceof com.embedlab.workspace.boards.Lpc2148BoardModel arm && arm.core() != null) return new Debuggable() {
+            public String id() { return id; }
+            public boolean paused() { return arm.asmPaused(); }
+            public String pausedFile() { return arm.programFile(); }
+            public int pausedLine() { return arm.asmPausedLine(); }
+            public void requestPause() { arm.asmRequestPause(); }
+            public void resume() { arm.asmResume(); }
+            public void step(String how) { arm.asmStep(); }                 // one instruction
+        };
         if (model instanceof ProgrammableModel b && b.runner() != null) return new Debuggable() {
             public String id() { return id; }
             public boolean paused() { return b.runner().state() == ProgramRunner.State.PAUSED; }

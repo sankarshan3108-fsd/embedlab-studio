@@ -19,6 +19,21 @@ public record Program(Target target, String mainFile, Ast.Unit unit, Map<String,
     /** Bytes of SRAM used by global and static variables. */
     public long globalsBytes() { return globalsEnd - target.memory().sramBase(); }
 
+    /**
+     * Code addresses of the functions (register-level targets: VICVectAddr0 = (unsigned)handler). Functions are placed
+     * in flash 0x40 bytes apart from 0x1000 in declaration order, ISR handlers included.
+     */
+    public Map<String, Long> functionAddresses() {
+        Map<String, Long> m = new java.util.LinkedHashMap<>();
+        long a = target.memory().flashBase() + 0x1000;
+        for (Ast.Function f : unit.functions) {
+            if (f.body == null || m.containsKey(f.name)) continue;
+            m.put(f.name, a);
+            a += 0x40;
+        }
+        return m;
+    }
+
     /** True if a breakpoint on this line would ever be hit. */
     public boolean isStatementLine(String file, int line) {
         Set<Integer> s = statementLines.get(file);

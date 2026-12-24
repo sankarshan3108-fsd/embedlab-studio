@@ -18,6 +18,7 @@
         <module>embedlab-mcu</module>
         <module>embedlab-clang</module>
         <module>embedlab-isa</module>
+        <module>embedlab-hdl</module>
         <module>embedlab-instruments</module>
         <module>embedlab-workspace</module>
         <module>embedlab-assess</module>
@@ -49,6 +50,7 @@
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-mcu</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-clang</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-isa</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-hdl</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-instruments</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-workspace</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-assess</artifactId><version>${project.version}</version></dependency>

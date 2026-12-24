@@ -47,6 +47,18 @@ final class Bench {
         return part(id, type, x, y, "program", st, "programDynamic", dy, "active", active);
     }
 
+    /** A board whose program files have explicit names (".s" assembly, ".c" C …); extra properties as key/value pairs. */
+    Bench boardFiles(String id, String type, int x, int y, String staticName, String staticSrc, String dynamicName, String dynamicSrc,
+                     String active, String... kv) {
+        p.sources.add(new Practical.SourceFile(staticName, staticName.endsWith(".s") ? "arm-asm" : "c", staticSrc));
+        if (dynamicName != null) p.sources.add(new Practical.SourceFile(dynamicName, dynamicName.endsWith(".s") ? "arm-asm" : "c", dynamicSrc));
+        String[] all = new String[6 + kv.length];
+        all[0] = "program"; all[1] = staticName; all[2] = "programDynamic"; all[3] = dynamicName == null ? "" : dynamicName;
+        all[4] = "active"; all[5] = active;
+        System.arraycopy(kv, 0, all, 6, kv.length);
+        return part(id, type, x, y, all);
+    }
+
     /** Connect pins ("U1.GPIO21", "R1.1", …) into one net by placing a net label on each pin. */
     Bench net(String name, String... pins) {
         for (String ref : pins) {

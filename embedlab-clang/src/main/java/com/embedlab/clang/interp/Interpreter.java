@@ -230,12 +230,18 @@ public final class Interpreter implements Runtime {
 
     // ------------------------------------------------------------------ program execution
 
+    private volatile boolean mainReturned;
+
+    /** True once main() has returned (the CPU then only waits for interrupts). */
+    public boolean mainReturned() { return mainReturned; }
+
     /** Run the whole program: initialise globals and objects, then main() or setup()+loop() forever. */
     public void runProgram() {
         initGlobals();
         Function main = prog.main();
         if (main != null) {
             callFunction(main, new long[0], new double[0]);
+            mainReturned = true;
             warn("main() returned. On a microcontroller there is nothing to return to, so the CPU now just waits for interrupts.");
             while (true) idle(1_000_000);
         }
@@ -352,6 +358,11 @@ public final class Interpreter implements Runtime {
             idleUntil = -1;                                   // the handler executes code: the CPU is not idle
             try {
                 Function h = irq.handler() instanceof Function f ? f : irq.vector() != null ? prog.isrs().get(irq.vector()) : null;
+                if (h == null && irq.vector() != null && prog.functions().get(irq.vector()) != null) {
+                    h = prog.functions().get(irq.vector());
+                    warn(h.name + "() runs as an IRQ handler but is not marked __attribute__((interrupt(\"IRQ\"))) — on a real ARM7 it would "
+                            + "return with the wrong instruction and corrupt the interrupted code.");
+                }
                 if (h != null) {
                     long[] ints = new long[h.params.size()];
                     double[] floats = new double[h.params.size()];
@@ -390,6 +401,14 @@ public final class Interpreter implements Runtime {
     }
 
     public void registerInlineAsm(InlineAsmExecutor e) { states.put(InlineAsmExecutor.class, e); }
+
+    private Map<String, Long> functionAddresses;
+
+    /** Code addresses of the program's functions (see {@link Program#functionAddresses()}). */
+    public Map<String, Long> functionAddresses() {
+        if (functionAddresses == null) functionAddresses = prog.functionAddresses();
+        return functionAddresses;
+    }
 
     /** Add CPU cycles (used by the inline-assembly executor). */
     public void addCycles(long c) { pending += c; }
@@ -733,6 +752,11 @@ public final class Interpreter implements Runtime {
             case StrLit s -> { pending += costs.literal(); return s.address; }
             case Ident id -> {
                 if (id.enumValue != null) { pending += costs.literal(); return id.enumValue; }
+                if (id.function != null && id.var == null) {               // a function's code address (register-level C)
+                    pending += costs.literal();
+                    Long a = functionAddresses().get(id.function.name);
+                    return a == null ? 0 : a;
+                }
                 return loadI(evalAddr(id), id.type);
             }
             case Unary u -> { return unaryI(u); }

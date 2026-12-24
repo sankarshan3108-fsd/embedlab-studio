@@ -30,8 +30,9 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | 3 | **ESP32 DevKit V1** (30 pins, 3.3 V, 12-bit ADC, LEDC PWM, input-only GPIO34–39, hardware timers core 3.x) and **Arduino Uno** (5 V, 10-bit ADC, I2C slave with Wire pull-ups to 5 V) replace the VMCU. The manual's sketches run unmodified (range-for, `const int` array sizes, `IRAM_ATTR`, `&callback`, `Serial.printf`/`parseInt` with the real 1 s timeout, `snprintf`, `round` half-away, C-exact `%f`, busy-wait fast-forward, inline-asm syntax). Every board holds a **Static** and a **Dynamic** program with a toggle in the Code tab and a **Compare** view | **done** |
 | 4 | Lab components: capacitive soil sensor, TMP36 (LM35 kept), IRLZ44N/2N7000 MOSFET, BC547/2N2222 NPN, 1N4007, DC pump with flow readout, 4-switch array, 4-LED bank, Li-ion battery, analog vibration sensor (click to shake), pulse generator, **BMP280** and **SHT31** on I2C (real registers, CRC, addresses). New ERC rules. **Stop**, **Reset (EN)** and **Power cycle** controls, and ESP32 **NVS / Preferences** with an NVS inspector | **done** |
 | 5 | Simulated **Wi-Fi** access point and **MQTT broker** (`WiFi.begin/status`, `PubSubClient` `setServer/connect/connected/loop/publish/subscribe/setCallback`), **MQTT panel** with topic tree, live log, publish box and **Drop link** | **done** |
-| 6 | ARM7TDMI core + assembler, LPC2148 register-level C | next |
-| 7–8 | VHDL + FPGA, TinyML tools | planned |
+| 6 | **ARM7TDMI** core (ARMv4T ARM state, banked registers, CPSR/SPSR, all exceptions, datasheet cycle counts), GNU-syntax **assembler**, listing, call harness, `.s` export, and the **LPC2148** board running register-level C (`lpc214x.h`, GPIO, PINSEL, EXTINT, VIC, EINT0 button, inline ARM assembly, printf → UART0) | **done** |
+| 7 | VHDL subset simulator, testbench, waveforms/VCD and FPGA board co-simulation | next |
+| 8 | TinyML tools | planned |
 | 9–12 | Lab Manual guides + Check my circuit, OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the
@@ -40,6 +41,20 @@ amber — plus semantic ok/warn/error/info colours. Wires are colour-blind safe:
 dashed, Hi-Z dotted, conflicts dash-dot. `ThemeContrastTest` checks WCAG AA contrast for both themes on every build.
 Settings → Appearance: Follow the system / Paper / Graphite, compact or comfortable density, UI scale 100–200 %,
 reduce motion. Focus rings appear for keyboard navigation (Ctrl/⌘+1…9 jump between views).
+
+**Phase 6 details.** Two new boards: the **ARM7TDMI core** (for the assembly of Exp 7–9) and the **LPC2148** board
+(Exp 9 dynamic, Exp 11). Either runs a `.s` file on the ARM7TDMI core model or a `.c` file as register-level C, against
+the LPC2148 memory map (flash 0x00000000, SRAM 0x40000000, GPIO/PINSEL/EXTINT at 0xE00xxxxx, VIC at 0xFFFFF000 —
+addresses as in NXP UM10139). The assembler takes GNU syntax (unified and divided condition/S suffixes, all addressing
+modes, LDM/STM/PUSH/POP, MRS/MSR, SWI, literal pools with `LDR Rd, =value`) and produces bit-exact ARM encodings.
+Step runs one instruction; the **Pins / Registers** tab shows R0–R15 with changed registers highlighted, the CPSR as bits
+with the decoded mode, SPSR, the banked registers of every mode and the cycle/instruction counters. **ARM → Call
+routine…** runs one label with chosen R0–R3 and input memory until `BX LR` and shows a before/after diff; **ARM →
+Listing** shows addresses and machine code; **ARM → Export** writes a `.s` for `arm-none-eabi-as` / QEMU. The **Auto
+vector table** (a clearly labelled teaching aid, ON by default, board property) gives the manual's Exp 9 code — which
+has no vector table — a table that branches SWI to `swi_handler` and IRQ to your handler (or `LDR PC, [PC, #-0xFF0]`);
+for C it installs `EINT0_IRQHandler` in the VIC. The VIC behaves like the chip: a handler that does not write
+`VICVectAddr = 0` blocks further IRQs (with a warning), and EINT0 is level-sensitive after reset.
 
 **Phase 5 details.** The ESP32 joins a built-in access point (any SSID/password, ≈ 1.2 s; or tick "Access point
 rejects the password" to see `WL_CONNECT_FAILED`). Every broker host name on port 1883 reaches a built-in MQTT broker

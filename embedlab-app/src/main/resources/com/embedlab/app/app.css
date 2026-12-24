@@ -271,3 +271,10 @@
 .segmented .toggle-button.first { -fx-background-radius: 4 0 0 4; -fx-border-radius: 4 0 0 4; }
 .segmented .toggle-button.last { -fx-background-radius: 0 4 4 0; -fx-border-radius: 0 4 4 0; -fx-border-width: 1; }
 .button.accent .label { -fx-text-fill: -el-on-accent; }
+
+/* ---- ARM inspector (Pins / Registers tab) */
+.table-row-cell.changed-row { -fx-background-color: -el-accent-subtle; }
+.table-row-cell.changed-row .table-cell { -fx-text-fill: -el-text; -fx-font-weight: bold; }
+.psr-bit { -fx-padding: 2 4; -fx-border-color: -el-border; -fx-border-radius: 3; -fx-background-radius: 3; -fx-font-family: "IBM Plex Mono"; -fx-font-size: 11px; }
+.psr-bit-set { -fx-background-color: -el-accent-subtle; -fx-text-fill: -el-accent-text; -fx-border-color: -el-accent; }
+.psr-bit-clear { -fx-background-color: -el-panel; -fx-text-fill: -el-text-muted; }

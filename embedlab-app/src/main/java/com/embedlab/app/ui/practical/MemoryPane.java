@@ -84,6 +84,12 @@ final class MemoryPane extends BorderPane {
             lastType = type;
             mapHint.setText(String.format("SRAM 0x%08X–0x%08X (globals from the bottom, stack from the top) · constants 0x%08X", mm.sramBase(), mm.sramEnd() - 1, mm.flashBase()));
             addr.setText(String.format("0x%08X", mm.sramBase()));
+            if (m instanceof com.embedlab.workspace.boards.Lpc2148BoardModel lm && lm.core() != null) {
+                // assembly: the Exp 8 buffers (input 0x40000100, output 0x40000200); code is in flash from 0x00000000
+                addr.setText("0x40000100");
+                mapHint.setText("Flash (code) 0x00000000–0x0007FFFF · SRAM 0x40000000–0x40007FFF (Exp 8 buffers 0x40000100 / 0x40000200; "
+                        + "stacks at the top) · peripherals 0xE0000000 · VIC 0xFFFFF000");
+            }
         }
         long base;
         try {

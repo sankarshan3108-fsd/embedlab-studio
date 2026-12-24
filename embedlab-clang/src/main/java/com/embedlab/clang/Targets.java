@@ -90,6 +90,29 @@ public final class Targets {
                 () -> ArduinoHal.create(p), costs, Set.of(), true);
     }
 
+    /**
+     * NXP LPC2148 (ARM7TDMI-S, 60 MHz), register-level C: lpc214x.h, printf to UART0, IRQ handlers marked
+     * __attribute__((interrupt("IRQ"))) and dispatched by the VIC (any handler name), GCC-style inline ARM assembly.
+     */
+    public static Target lpc2148() {
+        return CACHE.computeIfAbsent("lpc2148", k -> {
+            Map<String, String> h = commonHeaders();
+            String regs = com.embedlab.mcu.lpc.Lpc2148Mcu.header();
+            h.put("lpc214x.h", regs);
+            h.put("LPC214x.h", regs);
+            h.put("LPC214X.h", regs);
+            h.put("lpc21xx.h", regs);
+            Map<String, String> pre = new LinkedHashMap<>();
+            pre.put("__arm__", "1");
+            pre.put("__ARM_ARCH_4T__", "1");
+            pre.put("__EMBEDLAB__", "1");
+            pre.put("LPC2148", "1");
+            pre.put("CCLK", com.embedlab.mcu.lpc.Lpc2148Mcu.CCLK + "UL");
+            return new Target("lpc2148", "LPC2148 (ARM7TDMI-S)", com.embedlab.mcu.lpc.Lpc2148Mcu.CCLK, 3.3, com.embedlab.mcu.lpc.Lpc2148Mcu.MAP,
+                    Map.copyOf(h), Map.copyOf(pre), com.embedlab.clang.hal.Lpc2148Hal::create, CostModel.ARM7, null, false);
+        });
+    }
+
     /** Forget cached targets (after a library extension was registered). */
     public static void reset() { CACHE.clear(); }
 }

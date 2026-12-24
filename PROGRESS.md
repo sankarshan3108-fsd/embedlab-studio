@@ -16,8 +16,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | 3 | ESP32 DevKit + Arduino Uno boards, C/C++ subset extensions, Static/Dynamic programs + Compare view | done |
 | 4 | Components (soil sensor, IRLZ44N, 1N4007, pump, TMP36/LM35, BMP280/SHT31, vibration, pulse gen…) + Reset/Power cycle + NVS | done |
 | 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | done |
-| 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | next |
-| 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | |
+| 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | done |
+| 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | next |
 | 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | |
 | 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | |
 | 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | |
@@ -138,6 +138,41 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 - Tests: MqttTest (Exp 6 dynamic: publishes at 1.54/4.54/7.54 s with bat_adc 2296 for 1.85 V, link LED, drop link →
   LED off, no publishes, reconnect after restore; wrong password; callback gets panel command through fleet/+/cmd;
   topic filter matching). Writes target/test-practicals/exp6-mqtt.embl (used for the UI check).
+
+### Phase 6 — done
+- mcu: `lpc/Lpc2148Mcu` (60 MHz; MAP flash 0/512K, SRAM 0x40000000/32K; PINSEL0/1/2, IOPIN/IOSET/IODIR/IOCLR 0 and 1,
+  EXTINT (W1C, level flags re-assert while held)/EXTMODE/EXTPOLAR, EINT0 on P0.16 (PINSEL1=01) or P0.1 (PINSEL0=11),
+  VIC with 16 vectored slots + default vector, in-service stack popped by writing VICVectAddr (warning if a handler
+  never acknowledges), U0THR → serial; other APB writes warn; `header()` generates lpc214x.h; REGISTERS docs;
+  autoVectorEint0(); handler names by function address).
+- isa (now depends on mcu): `arm/ArmCore` (ARMv4T ARM state, banks, exceptions, cycle counts, B . = IDLE, return
+  sentinel 0xFFFFFFF0, aborts stop with a message unless the program has its own table), `arm/ArmAssembler` (two
+  passes, Options(autoVectorTable): table at 0x00–0x1C, code from 0x40; MUL/MLA Rd=Rm → Rm/Rs swapped with a note),
+  `arm/ArmDisassembler`, `arm/ArmHarness` (load + call label with R0–R3/memory, before/after, trace).
+- clang: `Targets.lpc2148()` (lpc214x.h, C rules, any IRQ handler name, CostModel.ARM7), `hal/Lpc2148Hal` (C library,
+  printf → UART0, Arduino calls rejected with a hint), function addresses (`Program.functionAddresses()`, flash 0x1000 +
+  0x40·n; `(unsigned)handler` casts), VIC dispatch by name (plain functions run with a warning), `Interpreter.mainReturned()`.
+- workspace: `Lpc2148Board` (LPC2148: P0.0–P0.31 w/o P0.24, P1.16–P1.31; ARM7_CORE: P0.10 bench pin; on-board EINT0
+  button with 10 kΩ pull-up on P0.16; props autoVectors, entry, args, memInit), `Lpc2148BoardModel` (.s → core, .c →
+  interpreter; asm breakpoints by line, step = one instruction, pause), `ArmInlineAsm` (GCC operands → R0…, assembled
+  and executed on an ARM core over board memory, cycles added).
+- app: ArmPane in Pins / Registers (registers + changed highlight, CPSR bit strip, banked view, counters, LPC registers),
+  Code tab ARM menu (Listing, Call routine…, Export for arm-none-eabi-as), asm Debuggable, Memory view starts at
+  0x40000100 for assembly, CSS .changed-row / .psr-bit.
+- Tests: ArmManualTest (Exp 7 R4=76/R5=0/N0 Z1 C1 V0, Exp 8 offsets + R0/R1 += 4N, Exp 9 CPSR 0x10→0x13 (0x93)→0x10,
+  SPSR_svc 0x10, R0 0x55→0x56, gas-identical encodings, flags, errors, disassembler), ArmBoardsTest (Exp 7 dynamic
+  inline MLA → "Filtered MAC Output: 125", call label on the board, Exp 8 with input memory, Exp 9 static on the
+  board, Exp 9 dynamic IRQ count with the EINT0 button, Exp 11 chaser order + switch→LED map), ArmExportTest.
+
+### Phase 7 — in progress (groundwork committed with Phase 6)
+- New module `embedlab-hdl`: VhdlLexer/VhdlParser/VhdlAst (subset of §8), VType/Value/Logic (IEEE 1164 9-value
+  tables), VhdlSim (elaboration with teaching errors: out-port read, two drivers, width/type mismatch, unknown
+  packages; delta-cycle kernel, 1000-delta loop guard), Waveform (+ VCD), VhdlTestbench (clocks + stimulus table, VHDL
+  testbench generation). VhdlManualTest: Exp 10 decoder table, FSM R→G→Y→R with async reset, Exp 12 wrap 15→0 / ovf.
+- workspace: FpgaBoard (FPGA_BOARD: CLK 1 Hz…50 MHz, SW0–SW3, LED0–LED7, IO0–IO15; automatic or explicit pin map),
+  FpgaBoardModel. FpgaBoardsTest: Exp 10 lamps on the board, Exp 12 ESP32 reads the FPGA count (5; 15 + ovf; wrap 0),
+  VHDL errors reach the Problems list.
+- Next: app (VHDL menu: testbench & waveform window, VCD / .vhd + testbench export), help/README, UI check, commit.
 
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without

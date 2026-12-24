@@ -32,6 +32,7 @@ final class PinsPane extends BorderPane {
     private final TableView<Row> table = new TableView<>();
     private final Label info = new Label();
     private long lastRefresh;
+    private final ArmPane arm = new ArmPane();
 
     PinsPane(PracticalContext ctx) {
         this.ctx = ctx;
@@ -75,6 +76,16 @@ final class PinsPane extends BorderPane {
         if (now - lastRefresh < 250 || getScene() == null || !isVisible()) return;
         lastRefresh = now;
         SimulationRunner r = ctx.sim().runner();
+        if (r != null && board.getValue() != null && r.engine().model(board.getValue()) instanceof com.embedlab.workspace.boards.Lpc2148BoardModel lm) {
+            if (getCenter() != arm) setCenter(arm);
+            r.post(e -> {
+                ArmPane.Snapshot s = ArmPane.capture(lm);
+                String head = (lm.coreBoard() ? "ARM7TDMI core" : "LPC2148") + " · " + lm.activeProgramLabel() + " program · " + lm.statusText();
+                javafx.application.Platform.runLater(() -> { arm.show(s); info.setText(head); });
+            });
+            return;
+        }
+        if (getCenter() != table) setCenter(table);
         if (r == null || board.getValue() == null || !(r.engine().model(board.getValue()) instanceof ArduinoBoardModel m)) {
             if (!table.getItems().isEmpty()) table.getItems().clear();
             info.setText("");

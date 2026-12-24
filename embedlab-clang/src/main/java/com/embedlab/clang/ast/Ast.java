@@ -147,7 +147,7 @@ public final class Ast {
 
     public static final class Cast extends Expr {
         public final CType to;
-        public final Expr e;
+        public Expr e;
         public Cast(String f, int l, int c, CType to, Expr e) { super(f, l, c); this.to = to; this.e = e; }
     }
 

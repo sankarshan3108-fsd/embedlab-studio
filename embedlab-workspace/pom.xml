@@ -14,6 +14,7 @@
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-mcu</artifactId></dependency>
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-clang</artifactId></dependency>
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-isa</artifactId></dependency>
+        <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-hdl</artifactId></dependency>
         <dependency><groupId>com.embedlab</groupId><artifactId>embedlab-instruments</artifactId></dependency>
         <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
         <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId></dependency>

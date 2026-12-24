@@ -403,7 +403,12 @@ public final class Sema {
             }
             case Member m -> member(m);
             case Cast c -> {
-                CType from = CType.decay(value(c.e));
+                Expr inner = c.e instanceof Unary u && u.op.equals("&") && u.e instanceof Ident fi && functions.containsKey(fi.name) ? u.e : c.e;
+                CType from = CType.decay(value(inner));
+                if (from == Builtin.FUNCTION && (c.to.isInteger() || c.to.isPointer())) {   // VICVectAddr0 = (unsigned long)EINT0_IRQHandler;
+                    c.e = inner;
+                    yield c.to;
+                }
                 if (c.to.isVoid()) yield CType.VOID;
                 if (!(c.to.isScalar() && from.isScalar()))
                     throw err(c, "Cannot cast " + from + " to " + c.to + ".", "Only numbers and pointers can be cast.");
