@@ -32,8 +32,9 @@ twelve phases; each one is committed as "Phase N complete" and pushed. The 1.1.0
 | 5 | Simulated **Wi-Fi** access point and **MQTT broker** (`WiFi.begin/status`, `PubSubClient` `setServer/connect/connected/loop/publish/subscribe/setCallback`), **MQTT panel** with topic tree, live log, publish box and **Drop link** | **done** |
 | 6 | **ARM7TDMI** core (ARMv4T ARM state, banked registers, CPSR/SPSR, all exceptions, datasheet cycle counts), GNU-syntax **assembler**, listing, call harness, `.s` export, and the **LPC2148** board running register-level C (`lpc214x.h`, GPIO, PINSEL, EXTINT, VIC, EINT0 button, inline ARM assembly, printf → UART0) | **done** |
 | 7 | **VHDL** simulator (IEEE 1164 nine-value logic, numeric_std, delta cycles, clear errors with line numbers), **testbench** (clocks + stimulus table), **waveform viewer** with cursors and VCD export, GHDL testbench export, and the **FPGA board** co-simulated with the microcontrollers | **done** |
-| 8 | TinyML tools | next |
-| 9–12 | Lab Manual guides + Check my circuit, OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
+| 8 | **TinyML tools**: TFLite model inspector (FlatBuffer reader: tensors, shapes, int8 scale/zero point, ops) with `model_data.h` export, the **Mini quantizer** teaching tool (clearly not TensorFlow), the manual's Colab script with an "Open Google Colab" button; Exp 13–15 accuracy tests on the ESP32 | **done** |
+| 9 | Lab Manual guides, Check my circuit, course content | next |
+| 10–12 | OBCFC record PDF/DOCX, Wokwi/real-tool export, accuracy tests and release 2.0.0 | planned |
 
 **Phase 1 details.** All colours are tokens in `embedlab-app/src/main/resources/com/embedlab/app/theme.css` (the
 canvas code reads the same file, so the schematic, instruments and controls always match). One accent colour — signal
@@ -41,6 +42,16 @@ amber — plus semantic ok/warn/error/info colours. Wires are colour-blind safe:
 dashed, Hi-Z dotted, conflicts dash-dot. `ThemeContrastTest` checks WCAG AA contrast for both themes on every build.
 Settings → Appearance: Follow the system / Paper / Graphite, compact or comfortable density, UI scale 100–200 %,
 reduce motion. Focus rings appear for keyboard navigation (Ctrl/⌘+1…9 jump between views).
+
+**Phase 8 details.** Java cannot honestly run TensorFlow, so Exp 14 gets three tools (Tools → TinyML Tools): a
+**model inspector** that reads a `.tflite` file made in Google Colab (FlatBuffer, schema v3 field layout) and lists the
+file size, tensor data vs. FlatBuffer structure, tensors with shapes, types and int8 scale/zero point, and the operators,
+then exports it as `model_data.h` (xxd-style, 16-byte aligned for TensorFlow Lite Micro); the **Mini quantizer**, a
+clearly labelled teaching tool that trains the same 2→8 ReLU→2 softmax network on the same synthetic data in Java,
+quantizes it to int8 the way the converter does and checks integer-only inference against float — it reports the raw
+weight bytes (72 B) and says plainly that a real `.tflite` is larger because of the FlatBuffer; and the manual's Python
+script with **Copy** and **Open Google Colab**. Exp 13 and 15 run on the ESP32 with the vibration sensor, Exp 14's
+dynamic sketch runs as written (`quantize(1.0) = 127`, `quantize(−1.0) = −128`).
 
 **Phase 7 details.** VHDL designs (`.vhd`) run on a new **FPGA board**: a clock source (1 Hz … 50 MHz), switches
 SW0–SW3, LEDs LED0–LED7 (green, yellow, red for the traffic light) and a 3.3 V header IO0–IO15 that is wired to an ESP32

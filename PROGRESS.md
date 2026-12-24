@@ -18,8 +18,8 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
 | 5 | Simulated Wi-Fi AP + MQTT broker + MQTT panel | done |
 | 6 | ARM7TDMI core + GNU assembler + exceptions + LPC2148 (register-level C, VIC, EINT0) + ARM UI | done |
 | 7 | VHDL subset simulator + testbench + waveform viewer/VCD + FPGA board co-simulation | done |
-| 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | next |
-| 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | |
+| 8 | TinyML: TFLite inspector (flatbuffer reader), model_data.h export, Mini quantizer, Colab reference | done |
+| 9 | Lab Manual guides (Modules I–V, Exp 1–15), Check my circuit, course content, progress per experiment | next |
 | 10 | Practicum record PDF (OBCFC layout, PDFBox, Tinos) + DOCX, Record tab with live preview, golden images | |
 | 11 | Real-tool export (Wokwi sketch.ino + diagram.json, .s, .vhd + VCD, model_data.h) | |
 | 12 | Accuracy tests for all 30 programs, screenshot review in both themes, release 2.0.0 (tag, CI installers, local .msi) | |
@@ -177,6 +177,21 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   running FPGA board); WaveformCanvas (rows, bus boxes, time axis, Ctrl+wheel zoom, cursors A/B with Δt and values).
 - VhdlTestbenchTest (FSM driven by a 20 ns clock + table; generated GHDL testbench). FpgaBoardsTest writes
   target/test-practicals/exp12-fpga.embl for the UI check.
+
+### Phase 8 — done
+- core `tinyml`: TfliteModel (hand-written FlatBuffer reader following schema.fbs v3 field ids — Model, OperatorCode
+  (max(deprecated, builtin) code), SubGraph, Tensor, QuantizationParameters, Operator, Buffer; "TFL3" check; damaged
+  offsets → clear error; weight vs structure bytes, activation bytes, fully-int8 flag), BuiltinOps (names 0…126),
+  ModelDataExport (xxd -i layout, alignas(16)/aligned(16), g_model + g_model_len), MiniQuantizer (Keras-default
+  training, TFLite-style PTQ, integer-only inference, quantizeInput half-away rounding + clamp).
+- Decision: Java classes are hand-written from schema.fbs instead of flatc-generated (no code generator in the build);
+  only the tables the inspector needs are read.
+- app: tools/TinyMlTools (Tools menu): inspector + model_data.h export, Mini quantizer (banner "TEACHING TOOL — NOT
+  TensorFlow"), Colab tab (script + download lines, Copy, Open Google Colab via HostServices).
+- Tests: TinyMlTest (reader on a FlatBuffer built in the test per the schema layout, op codes, rejection of non-TFLite
+  files, header format, quantizer bytes 32 + 40 = 72, int8 agreement ≥ 90 %, softmax 1/256 −128, quantize ±1.0),
+  ModuleVTest (Exp 13 static corrected vector, Exp 13 RMS rises with shaking, Exp 14 [127, −128], Exp 15 static alarm
+  at frame 5 only, Exp 15 dynamic latch after 3 windows, stays latched, ACK resets).
 
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without

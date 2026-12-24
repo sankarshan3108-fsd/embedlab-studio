@@ -295,7 +295,9 @@ public final class MainWindow {
 
         Menu tools = new Menu("Tools");
         tools.getItems().addAll(
-                item("Calculator Toolbox…", "Shortcut+Shift+C", () -> Extensions.calculators(ctx, this)));
+                item("Calculator Toolbox…", "Shortcut+Shift+C", () -> Extensions.calculators(ctx, this)),
+                item("TinyML Tools (model inspector, Mini quantizer, Colab)…", null, () -> com.embedlab.app.ui.tools.TinyMlTools.show(ctx, stage)));
+        com.embedlab.app.DebugScript.register("tinyml", x -> com.embedlab.app.ui.tools.TinyMlTools.show(ctx, stage));
 
         Menu help = new Menu("Help");
         help.getItems().addAll(
