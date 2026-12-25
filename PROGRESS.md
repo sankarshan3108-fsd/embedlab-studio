@@ -303,6 +303,21 @@ Task spec for v2.0: `EmbedLab_v2_Claude_Code_Prompt.md` (repo root). References:
   min. New retry-capacity.yml (workflow_run on build, completed + failure, run_attempt < 3): re-runs the failed jobs
   (and dependants, e.g. the Release) only if every failed job carries the "not acquired by Runner" annotation.
 
+- Verified: build #34 (62680c9) green on all four platforms, jobs 1m44s–6m03s. Tag v2.0.0 (run #35): attempt 1 lost the
+  Apple Silicon job to a capacity cancellation, retry-capacity.yml re-ran it, attempt 2 green and the Release job
+  published v2.0.0. #33 (Phase 12 commit, same code) stays red — its only failure is that capacity cancellation and a
+  re-run needs a token this PC does not have.
+
+### Release 2.0.0 — done 2026-12-25
+- https://github.com/sankarshan3108-fsd/embedlab-studio/releases/tag/v2.0.0 with EmbedLab-Studio-2.0.0-Windows-x64.msi,
+  -macOS-AppleSilicon-arm64.dmg, -macOS-Intel-x64.dmg and embedlab-studio_2.0.0-1_amd64.deb; notes = RELEASE_NOTES.md.
+- Local .msi: dist/EmbedLab-Studio-2.0.0-Windows-x64.msi (jpackage + WiX 3.14 on this PC; same size as the CI one).
+  Checked without installing (this PC has 1.0.0 installed for real): ProductVersion 2.0.0, UpgradeCode
+  {B2B1D20F-…-35CB6EA68029} (replaces 1.x), administrative extract into target/msi-extract OK. Two launches of the
+  extracted exe were not sandboxed (the jpackage launcher ignores JDK_JAVA_OPTIONS) and wrote to the real
+  ~/.embedlab: progress.json restored from a backup except one "guide viewed Exp 1" tick; settings.json rewritten in the
+  2.0 format with the same values. Install/launch/uninstall is covered by CI.
+
 ## v2.0 known issues
 - CI: the "macOS Apple Silicon (arm64)" test job of the Phase 2 and Phase 4 runs was cancelled after 15 min without
   ever getting a runner (GitHub capacity; no step ran). It passed for Phase 3, and the Apple Silicon installer job
